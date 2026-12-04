@@ -50,7 +50,6 @@ export function useSusun() {
   const [draft, setDraft] = useState<DraftItem[]>([]);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [monthKey, setMonthKey] = useState(todayKeyWIB().slice(0, 7));
 
   useEffect(() => {
     const t = setTimeout(() => setQDeb(q.trim()), 450);
@@ -62,6 +61,8 @@ export function useSusun() {
     boleh && qDeb.length >= 2 ? { q: qDeb, limit: 20, dateKey: dk } : "skip"
   ) as any[] | undefined;
 
+  // Daftar jadwal mengikuti TANGGAL yang dipilih di langkah 1 (bukan sebulan penuh).
+  const monthKey = dk.slice(0, 7);
   const saved = useQuery(api.jadwal.susunanBulan, boleh ? { monthKey } : "skip") as any;
 
   const susunMut = useMutation(api.jadwal.susunJadwal);
@@ -147,22 +148,17 @@ export function useSusun() {
     }
   };
 
-  // Susunan tersimpan dikelompokkan per tanggal.
-  const savedByDate = useMemo(() => {
-    const m = new Map<string, any[]>();
-    for (const r of saved?.rows ?? []) {
-      const arr = m.get(r.dateKey) ?? [];
-      arr.push(r);
-      m.set(r.dateKey, arr);
-    }
-    return Array.from(m.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-  }, [saved]);
+  // Jadwal pada tanggal terpilih saja (impor sheet + susunan + luar jadwal).
+  const savedDay = useMemo(
+    () => ((saved?.rows ?? []) as any[]).filter((r) => r.dateKey === dk),
+    [saved, dk]
+  );
 
   return {
     viewer, role, boleh, isSuper: role === "supervisor",
     dk, setDk, q, setQ, qDeb, results,
     draft, draftByDate, inDraft, addToDraft, removeDraft, moveDraft, clearDraft,
     save, saving,
-    monthKey, setMonthKey, saved, savedByDate, geser, hapus, busyId,
+    saved, savedDay, geser, hapus, busyId,
   };
 }

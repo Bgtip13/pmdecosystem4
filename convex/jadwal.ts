@@ -1048,7 +1048,7 @@ export const susunJadwal = mutation({
   },
 });
 
-// ===== DAFTAR SUSUNAN SATU BULAN (milik sendiri; supervisor melihat semua) =====
+// ===== DAFTAR JADWAL SATU BULAN: impor sheet + susunan + luar jadwal (sales: miliknya; supervisor: semua) =====
 export const susunanBulan = query({
   args: { monthKey: v.optional(v.string()), area: v.optional(AREA_V) },
   handler: async (ctx, { monthKey, area }) => {
@@ -1062,7 +1062,9 @@ export const susunanBulan = query({
     let rows: any[] = await ctx.db.query("visit_schedules")
       .withIndex("by_month", (q) => q.eq("monthKey", mk))
       .collect();
-    rows = rows.filter((r) => r.isSusun === true && r.status !== "CANCELLED");
+    // Semua jadwal bulan itu (impor sheet + susunan + luar jadwal), kecuali yang dibatalkan.
+    // Hanya baris susunan sendiri (isSusun) yang boleh diubah/dihapus dari sini.
+    rows = rows.filter((r) => r.status !== "CANCELLED");
     if (role === "field") rows = rows.filter((r) => r.salesId && String(r.salesId) === String(userId));
     else if (area) rows = rows.filter((r) => r.area === area);
 
@@ -1074,8 +1076,9 @@ export const susunanBulan = query({
       area: r.area,
       storeName: r.storeName,
       status: String(r.status),
-      // masih bisa diubah/dihapus: belum dikerjakan & belum lewat
-      editable: String(r.status) === "PLANNED" && !r.visitId && r.dateKey >= today,
+      sumber: r.isSusun ? "susun" : r.isAdHoc ? "luar" : "sheet",
+      // masih bisa diubah/dihapus: hanya susunan sendiri, belum dikerjakan & belum lewat
+      editable: r.isSusun === true && String(r.status) === "PLANNED" && !r.visitId && r.dateKey >= today,
       lewat: String(r.status) === "PLANNED" && r.dateKey < today,
     }));
     out.sort((a, b) => a.dateKey.localeCompare(b.dateKey) || a.storeName.localeCompare(b.storeName));

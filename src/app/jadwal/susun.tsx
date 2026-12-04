@@ -9,7 +9,7 @@ import { TOP_PAD } from "../../lib/layout";
 import { useColors, useStyles } from "../../lib/themeContext";
 import type { Colors } from "../../lib/colors";
 import {
-  useSusun, fmtTanggal, fmtShort, addMonths, monthLabel, todayKeyWIB,
+  useSusun, fmtTanggal, fmtShort, todayKeyWIB,
 } from "../../components/jadwal/useSusun";
 
 const { radius: R } = theme;
@@ -195,55 +195,45 @@ export default function SusunJadwal() {
         )}
 
         {/* ===== 3. Susunan tersimpan ===== */}
-        <Text style={[styles.section, { marginTop: 22 }]}>3 · SUSUNAN TERSIMPAN</Text>
-        <View style={styles.monthRow}>
-          <TouchableOpacity style={styles.arrowBtn} onPress={() => S.setMonthKey(addMonths(S.monthKey, -1))}>
-            <Text style={styles.arrowText}>‹</Text>
-          </TouchableOpacity>
-          <Text style={styles.monthText}>{monthLabel(S.monthKey)}</Text>
-          <TouchableOpacity style={styles.arrowBtn} onPress={() => S.setMonthKey(addMonths(S.monthKey, 1))}>
-            <Text style={styles.arrowText}>›</Text>
-          </TouchableOpacity>
-        </View>
+        <Text style={[styles.section, { marginTop: 22 }]}>3 · JADWAL TANGGAL TERPILIH</Text>
+        <Text style={styles.hint}>{fmtTanggal(S.dk)} — ikut tanggal di langkah 1 (sheet + susunan).</Text>
 
         {S.saved === undefined ? (
           <View style={{ padding: 20 }}><IOSSpinner size="small" color={C.primary} /></View>
-        ) : S.savedByDate.length === 0 ? (
-          <Text style={styles.hint}>Belum ada jadwal susunan di bulan ini.</Text>
+        ) : S.savedDay.length === 0 ? (
+          <Text style={styles.hint}>Belum ada jadwal di tanggal ini.</Text>
         ) : (
-          S.savedByDate.map(([dk, rows]) => (
-            <View key={dk} style={styles.group}>
-              <Text style={styles.groupTitle}>{fmtTanggal(dk)} · {rows.length} toko</Text>
-              {rows.map((r: any) => (
-                <View key={r._id} style={styles.row}>
-                  <TouchableOpacity
-                    style={{ flex: 1 }}
-                    activeOpacity={0.8}
-                    onPress={() => router.push(`/jadwal/${r._id}?dk=${r.dateKey}` as any)}
-                  >
-                    <Text style={styles.rowName} numberOfLines={2}>{r.storeName}</Text>
-                    <Text style={styles.rowSub}>
-                      {r.area} · {r.status === "DONE" ? "Selesai" : r.status === "ONGOING" ? "Berjalan" : r.lewat ? "Terlewat" : "Belum"}
-                    </Text>
-                  </TouchableOpacity>
-                  {r.editable ? (
-                    S.busyId === r._id ? (
-                      <IOSSpinner size="small" color={C.primary} />
-                    ) : (
-                      <>
-                        <TouchableOpacity style={styles.miniBtn} onPress={() => setMoveTarget({ kind: "saved", id: r._id, dateKey: r.dateKey })}>
-                          <AppIcon name="calendar" size={13} color={C.primary} />
-                        </TouchableOpacity>
-                        <TouchableOpacity style={[styles.miniBtn, { marginLeft: 6 }]} onPress={() => confirmHapus(r)}>
-                          <AppIcon name="trash" size={13} color={C.status.danger.fg} />
-                        </TouchableOpacity>
-                      </>
-                    )
-                  ) : null}
-                </View>
-              ))}
-            </View>
-          ))
+          <View style={styles.group}>
+            <Text style={styles.groupTitle}>{S.savedDay.length} toko</Text>
+            {S.savedDay.map((r: any) => (
+              <View key={r._id} style={styles.row}>
+                <TouchableOpacity
+                  style={{ flex: 1 }}
+                  activeOpacity={0.8}
+                  onPress={() => router.push(`/jadwal/${r._id}?dk=${r.dateKey}` as any)}
+                >
+                  <Text style={styles.rowName} numberOfLines={2}>{r.storeName}</Text>
+                  <Text style={styles.rowSub}>
+                    {r.sumber === "susun" ? "Susunan" : r.sumber === "luar" ? "Luar jadwal" : "Sheet"} · {r.area} · {r.status === "DONE" ? "Selesai" : r.status === "ONGOING" ? "Berjalan" : r.lewat ? "Terlewat" : "Belum"}
+                  </Text>
+                </TouchableOpacity>
+                {r.editable ? (
+                  S.busyId === r._id ? (
+                    <IOSSpinner size="small" color={C.primary} />
+                  ) : (
+                    <>
+                      <TouchableOpacity style={styles.miniBtn} onPress={() => setMoveTarget({ kind: "saved", id: r._id, dateKey: r.dateKey })}>
+                        <AppIcon name="calendar" size={13} color={C.primary} />
+                      </TouchableOpacity>
+                      <TouchableOpacity style={[styles.miniBtn, { marginLeft: 6 }]} onPress={() => confirmHapus(r)}>
+                        <AppIcon name="trash" size={13} color={C.status.danger.fg} />
+                      </TouchableOpacity>
+                    </>
+                  )
+                ) : null}
+              </View>
+            ))}
+          </View>
         )}
       </ScrollView>
 

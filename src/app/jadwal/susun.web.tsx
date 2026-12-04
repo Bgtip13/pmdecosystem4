@@ -8,7 +8,7 @@ import DatePickerModal from "../../components/DatePickerModal";
 import AppIcon from "../../components/AppIcon";
 import { A, FONT } from "../../components/desktop/tokens";
 import {
-  useSusun, fmtTanggal, fmtShort, addMonths, monthLabel, todayKeyWIB,
+  useSusun, fmtTanggal, fmtShort, todayKeyWIB,
 } from "../../components/jadwal/useSusun";
 
 // ===== SUSUN JADWAL (WEB) =====
@@ -180,54 +180,46 @@ export default function SusunJadwalWeb() {
           <View style={{ height: 16 }} />
 
           <Panel
-            title="3 · Susunan tersimpan"
-            sub="Bisa diubah tanggalnya atau dihapus sendiri selama masih “Belum”"
-            right={
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                <WebButton size="sm" variant="ghost" icon="back" onPress={() => S.setMonthKey(addMonths(S.monthKey, -1))} />
-                <Text style={s.monthText}>{monthLabel(S.monthKey)}</Text>
-                <WebButton size="sm" variant="ghost" icon="chevron" onPress={() => S.setMonthKey(addMonths(S.monthKey, 1))} />
-              </View>
-            }
+            title="3 · Jadwal tanggal terpilih"
+            sub={`${fmtTanggal(S.dk)} — mengikuti tanggal di langkah 1 (sheet + susunan)`}
           >
             {S.saved === undefined ? (
               <View style={{ padding: 20, alignItems: "center" }}><IOSSpinner size="small" /></View>
-            ) : S.savedByDate.length === 0 ? (
-              <Text style={s.hint}>Belum ada jadwal susunan di bulan ini.</Text>
+            ) : S.savedDay.length === 0 ? (
+              <Text style={s.hint}>Belum ada jadwal di tanggal ini.</Text>
             ) : (
-              S.savedByDate.map(([dk, rows]) => (
-                <View key={dk} style={s.group}>
-                  <Text style={s.groupTitle}>{fmtTanggal(dk)} · {rows.length} toko</Text>
-                  {rows.map((r: any) => (
-                    <View key={r._id} style={s.row}>
-                      <Pressable style={{ flex: 1, minWidth: 0 }} onPress={() => router.push(`/jadwal/${r._id}?dk=${r.dateKey}` as any)}>
-                        <Text style={s.rowName} numberOfLines={1}>{r.storeName}</Text>
-                        <View style={{ flexDirection: "row", gap: 6, alignItems: "center", marginTop: 3 }}>
-                          <Text style={s.rowSub}>{r.area}</Text>
-                          <Pill
-                            size="sm"
-                            text={r.status === "DONE" ? "Selesai" : r.status === "ONGOING" ? "Berjalan" : r.lewat ? "Terlewat" : "Belum"}
-                            tone={r.status === "DONE" ? "green" : r.status === "ONGOING" ? "amber" : r.lewat ? "red" : "gray"}
-                          />
+              <View style={s.group}>
+                <Text style={s.groupTitle}>{S.savedDay.length} toko</Text>
+                {S.savedDay.map((r: any) => (
+                  <View key={r._id} style={s.row}>
+                    <Pressable style={{ flex: 1, minWidth: 0 }} onPress={() => router.push(`/jadwal/${r._id}?dk=${r.dateKey}` as any)}>
+                      <Text style={s.rowName} numberOfLines={1}>{r.storeName}</Text>
+                      <View style={{ flexDirection: "row", gap: 6, alignItems: "center", marginTop: 3 }}>
+                        <Text style={s.rowSub}>{r.area}</Text>
+                        <Pill size="sm" text={r.sumber === "susun" ? "Susunan" : r.sumber === "luar" ? "Luar jadwal" : "Sheet"} tone={r.sumber === "susun" ? "blue" : r.sumber === "luar" ? "amber" : "gray"} />
+                        <Pill
+                          size="sm"
+                          text={r.status === "DONE" ? "Selesai" : r.status === "ONGOING" ? "Berjalan" : r.lewat ? "Terlewat" : "Belum"}
+                          tone={r.status === "DONE" ? "green" : r.status === "ONGOING" ? "amber" : r.lewat ? "red" : "gray"}
+                        />
+                      </View>
+                    </Pressable>
+                    {r.editable ? (
+                      S.busyId === r._id ? <IOSSpinner size="small" /> : confirmDel === r._id ? (
+                        <View style={{ flexDirection: "row", gap: 6 }}>
+                          <WebButton size="sm" variant="danger" label="Hapus?" onPress={() => doDelete(r._id)} />
+                          <WebButton size="sm" variant="ghost" label="Batal" onPress={() => setConfirmDel(null)} />
                         </View>
-                      </Pressable>
-                      {r.editable ? (
-                        S.busyId === r._id ? <IOSSpinner size="small" /> : confirmDel === r._id ? (
-                          <View style={{ flexDirection: "row", gap: 6 }}>
-                            <WebButton size="sm" variant="danger" label="Hapus?" onPress={() => doDelete(r._id)} />
-                            <WebButton size="sm" variant="ghost" label="Batal" onPress={() => setConfirmDel(null)} />
-                          </View>
-                        ) : (
-                          <View style={{ flexDirection: "row", gap: 4 }}>
-                            <WebButton size="sm" variant="ghost" icon="calendar" onPress={() => setMoveTarget({ kind: "saved", id: r._id, dateKey: r.dateKey })} />
-                            <WebButton size="sm" variant="ghost" icon="trash" onPress={() => setConfirmDel(r._id)} />
-                          </View>
-                        )
-                      ) : null}
-                    </View>
-                  ))}
-                </View>
-              ))
+                      ) : (
+                        <View style={{ flexDirection: "row", gap: 4 }}>
+                          <WebButton size="sm" variant="ghost" icon="calendar" onPress={() => setMoveTarget({ kind: "saved", id: r._id, dateKey: r.dateKey })} />
+                          <WebButton size="sm" variant="ghost" icon="trash" onPress={() => setConfirmDel(r._id)} />
+                        </View>
+                      )
+                    ) : null}
+                  </View>
+                ))}
+              </View>
             )}
           </Panel>
         </View>

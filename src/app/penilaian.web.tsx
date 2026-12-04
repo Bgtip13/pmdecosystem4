@@ -5,11 +5,12 @@ import { useRouter } from "expo-router";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import DesktopShell from "../components/desktop/DesktopShell";
-import { Kpi, Panel, Bar, WebButton } from "../components/desktop/ui";
+import { Kpi, Panel, WebButton } from "../components/desktop/ui";
 import { A, FONT } from "../components/desktop/tokens";
 import { isOwnerLike } from "../lib/roles";
 import { useRapor } from "../components/rapor/useRapor";
-import { PeriodeBar, LockBanner, SkorHero, RincianInteraktif } from "../components/rapor/RaporParts";
+import { PeriodeBar, LockBanner } from "../components/rapor/RaporParts";
+import { SkorHeroRing, RincianRing, OmsetRings, MingguRings, AktivitasField, SpkDonuts } from "../components/rapor/RaporCharts";
 import { bandingSkor } from "../lib/rapor";
 
 const ON_TRACK_MIN = 70;
@@ -117,7 +118,7 @@ export default function PenilaianSayaWeb() {
         </Panel>
       ) : (
         <>
-          <SkorHero
+          <SkorHeroRing
             person={person}
             label={`${person.name} • ${isField ? "Sales Lapangan" : "Sales & Marketing"} • Area ${person.area || "-"}`}
             banding={bandingSkor(person, prev, isField ? "field" : "tele")}
@@ -146,63 +147,25 @@ export default function PenilaianSayaWeb() {
             )}
           </View>
 
-          <Panel icon="chart" title="Rincian penilaian" right={<Text style={s.panelHint}>klik komponen untuk detail</Text>}>
-            <RincianInteraktif komponen={person.komponen ?? []} />
-          </Panel>
+          <RincianRing komponen={person.komponen ?? []} />
+
+          {isField ? (
+            <Panel icon="chart" title="Aktivitas kunjungan" right={<Text style={s.panelHint}>bulan {monthLabel(mk)}</Text>}>
+              <AktivitasField person={person} />
+            </Panel>
+          ) : null}
 
           <Panel icon="cash" title="Omset & porsi kiriman" right={<Text style={s.panelHint}>9 kiriman / bulan</Text>}>
-            <View style={s.omsetRow}>
-              <View style={s.omsetBox}>
-                <Text style={s.omsetLabel}>OMSET BULANAN</Text>
-                <Text style={s.omsetValue}>{rupiah(person.omsetBulan)}</Text>
-                <Text style={s.omsetSub}>Target {rupiah(person.omsetBulanTarget)} • {pctText(person.omsetBulanPct)}</Text>
-                <Bar pct={person.omsetBulanPct ?? 0} color={warna(person.omsetBulanPct)} />
-              </View>
-              <View style={s.omsetBox}>
-                <Text style={s.omsetLabel}>RATA-RATA MINGGUAN</Text>
-                <Text style={s.omsetValue}>{rupiah(person.omsetMingguAct)}</Text>
-                <Text style={s.omsetSub}>
-                  Target {rupiah(person.omsetMingguTarget)}/minggu • {pctText(person.omsetMingguPct)}
-                </Text>
-                <Bar pct={person.omsetMingguPct ?? 0} color={warna(person.omsetMingguPct)} />
-              </View>
-            </View>
+            <OmsetRings person={person} />
             <Text style={s.note}>
               Rata-rata diambil dari {person.omsetMingguCount ?? 0} minggu yang sudah ada ACT. Target mingguan {rupiah(person.omsetMingguTarget)} diambil dari sheet PCP Mingguan kolom E (TGT/MGG) sesuai nama sales.
             </Text>
-            {(person.omsetMingguWeeks ?? []).length > 0 ? (
-              <View style={s.weeks}>
-                {(person.omsetMingguWeeks ?? []).map((w: any) => (
-                  <View key={w.label} style={s.week}>
-                    <Text style={s.weekLabel}>{w.label}</Text>
-                    <Text style={s.weekValue}>{shortRp(w.act)}</Text>
-                    <Text style={[s.weekPct, { color: warna(w.pct) }]}>{pctText(w.pct)}</Text>
-                  </View>
-                ))}
-              </View>
-            ) : null}
+            <MingguRings weeks={person.omsetMingguWeeks ?? []} />
           </Panel>
 
           {!isField ? (
             <Panel icon="clipboard" title="Riwayat SPK Admin" right={<Text style={s.panelHint}>bulan {monthLabel(mk)}</Text>}>
-              <View style={s.spkGrid}>
-                <View style={s.spkBox}>
-                  <Text style={s.spkTitle}>SPK penagihan</Text>
-                  <Text style={s.spkBig}>{person.tagihTotal ?? 0} tugas</Text>
-                  <Text style={s.spkLine}>CLSD {person.tagihClosed ?? 0} • review {person.tagihInpg ?? 0} • belum {person.tagihOpen ?? 0}</Text>
-                  <Text style={s.spkLine}>
-                    Lunas {person.tagihLunas ?? 0} • cicil {person.tagihCicil ?? 0} • janji {person.tagihJanji ?? 0} • no respon {person.tagihNoRespon ?? 0}
-                  </Text>
-                </View>
-                <View style={s.spkBox}>
-                  <Text style={s.spkTitle}>SPK orderan H+1</Text>
-                  <Text style={s.spkBig}>{person.spkTotal ?? 0} tugas</Text>
-                  <Text style={s.spkLine}>CLSD {person.spkClosed ?? 0} • review {person.spkInpg ?? 0} • belum {person.spkOpen ?? 0}</Text>
-                  <Text style={s.spkLine}>
-                    Order masuk {person.spkOrderMasuk ?? 0} • tambah {person.spkOrderTambah ?? 0} • tidak order {person.spkTidakOrder ?? 0} • no respon {person.spkNoRespon ?? 0}
-                  </Text>
-                </View>
-              </View>
+              <SpkDonuts person={person} />
             </Panel>
           ) : null}
 

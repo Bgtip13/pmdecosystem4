@@ -603,7 +603,7 @@ export default defineSchema({
     cutoffDay: v.string(),         // tanggal akhir bulan acuan, mis. "2026-11-30"
     lockedAt: v.number(),
     lockedLate: v.boolean(),       // true = dikunci setelah tanggal 1 bulan berikutnya
-    omsetIncluded: v.boolean(),    // false = komponen omset tidak ikut (sheet PCP sudah bukan bulan itu)
+    omsetIncluded: v.boolean(),    // false = komponen omset tidak ikut (bulan itu belum ada di tab arsip omset)
     data: v.any(),                 // hasil computeMonthly (semua sales & telemarketing)
   }).index("by_month", ["monthKey"]),
 

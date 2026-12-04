@@ -18,6 +18,10 @@ import { isOwnerLike } from "./lib/roles";
 // Omset diambil langsung dari sheet PCP (bulanan & mingguan) yang juga dipakai
 // halaman Laporan, lalu dicocokkan per nama sales. Kalau sheet tidak bisa
 // ditarik, komponen omset dilewati (bobot dinormalisasi ulang), bukan dianggap 0.
+//
+// Bulan yang sudah lewat TIDAK lagi memakai sheet PCP berjalan (isinya sudah milik bulan
+// lain). Omsetnya dibaca dari tab ARSIP OMSET (kolom BULAN = \"YYYY-MM\"), yang memuat omset
+// bulanan & mingguan per sales untuk bulan-bulan yang telah lalu.
 // ============================================================================
 
 const MIN_KUNJUNGAN = 7;        // target bawaan toko / hari (Senin–Sabtu); Minggu libur
@@ -28,6 +32,10 @@ const PCP_BULANAN_URL =
   "https://docs.google.com/spreadsheets/d/e/2PACX-1vSGlsTx4NinTEqLvG3W7BjDBmlSKY3WqDpUVGxHR4-o5QCaOFrljy92iXGx8sV5tIkPTRy5KeRlGnS4/pub?gid=137493638&single=true&output=csv";
 const PCP_MINGGUAN_URL =
   "https://docs.google.com/spreadsheets/d/e/2PACX-1vSGlsTx4NinTEqLvG3W7BjDBmlSKY3WqDpUVGxHR4-o5QCaOFrljy92iXGx8sV5tIkPTRy5KeRlGnS4/pub?gid=389169579&single=true&output=csv";
+
+// Tab ARSIP OMSET: satu baris per sales per bulan (kolom BULAN = \"YYYY-MM\").
+const PCP_ARSIP_URL =
+  "https://docs.google.com/spreadsheets/d/e/2PACX-1vSGlsTx4NinTEqLvG3W7BjDBmlSKY3WqDpUVGxHR4-o5QCaOFrljy92iXGx8sV5tIkPTRy5KeRlGnS4/pub?gid=965920826&single=true&output=csv";
 
 function dayKeyWIB(now = Date.now()) {
   return new Date(now + 7 * 3600 * 1000).toISOString().slice(0, 10);
@@ -152,6 +160,57 @@ async function fetchPcpMingguan(): Promise<any[] | null> {
       }
       return { sdm: c[3]?.trim() ?? "", area: c[2]?.trim() ?? "", tgtMgg: toInt(c[4]), weeks };
     });
+  } catch {
+    return null;
+  }
+}
+
+// ===== OMSET BULAN LALU (tab ARSIP OMSET) =====
+// Kolom dicari lewat NAMA HEADER (bukan nomor kolom) supaya tetap benar bila kolom bergeser.
+// Mengembalikan null bila tab tidak bisa ditarik ATAU bulan itu belum ada di tab arsip
+// (→ omset dilewati, bukan dianggap 0).
+function normBulan(raw: string): string {
+  const m = String(raw ?? "").trim().match(/^(\d{4})-(\d{1,2})/);
+  return m ? `${m[1]}-${m[2].padStart(2, "0")}` : "";
+}
+
+async function fetchPcpArsip(monthKey: string): Promise<{ bulanan: any[]; mingguan: any[] } | null> {
+  try {
+    const res = await fetch(PCP_ARSIP_URL);
+    if (!res.ok) return null;
+    const grid = parseCsv(await res.text());
+    if (grid.length < 2) return null;
+    const header = grid[0].map((h) => String(h ?? "").trim().toUpperCase());
+    const col = (name: string) => header.indexOf(name);
+    const iBulan = col("BULAN"), iArea = col("AREA"), iSdm = col("NAMA SDM");
+    const iTgt = col("TGT"), iAct = col("ACT"), iPcp = col("PCP %"), iTgtMgg = col("TGT/MGG");
+    if (iBulan < 0 || iSdm < 0 || iTgt < 0 || iAct < 0) return null;
+
+    const rows = grid.slice(1).filter((c) => normBulan(c[iBulan]) === monthKey);
+    if (rows.length === 0) return null;
+
+    const bulanan = rows.map((c) => ({
+      sdm: c[iSdm]?.trim() ?? "",
+      area: iArea >= 0 ? (c[iArea]?.trim() ?? "") : "",
+      tgt: toInt(c[iTgt]),
+      act: toInt(c[iAct]),
+      pcpPct: iPcp >= 0 ? toPct(c[iPcp]) : null,
+    }));
+    const mingguan = rows.map((c) => {
+      const weeks: any[] = [];
+      for (let w = 1; w <= 5; w++) {
+        const ia = col(`ACT M${w}`), ip = col(`M${w}%`);
+        if (ia < 0) continue;
+        weeks.push({ m: `M${w}`, act: toInt(c[ia]), pct: ip >= 0 ? toPct(c[ip]) : null });
+      }
+      return {
+        sdm: c[iSdm]?.trim() ?? "",
+        area: iArea >= 0 ? (c[iArea]?.trim() ?? "") : "",
+        tgtMgg: iTgtMgg >= 0 ? toInt(c[iTgtMgg]) : null,
+        weeks,
+      };
+    });
+    return { bulanan, mingguan };
   } catch {
     return null;
   }
@@ -531,16 +590,25 @@ export const raw = internalQuery({
 });
 
 // ===== HITUNG RAPOR (dipakai aksi publik & pemeriksaan internal) =====
-async function computeMonthly(ctx: any, monthKey: string, opts: { withOmset?: boolean } = {}) {
+// omsetSource:
+//   "live"  = sheet PCP berjalan (bulan berjalan, atau tanggal 1 saat sheet masih memuat bulan lalu)
+//   "arsip" = tab ARSIP OMSET, difilter per bulan (bulan yang sudah lewat)
+//   "none"  = omset dilewati, bobot dinormalisasi ulang
+type OmsetSource = "live" | "arsip" | "none";
+async function computeMonthly(ctx: any, monthKey: string, opts: { omsetSource?: OmsetSource } = {}) {
     const mk = monthKey;
-    const withOmset = opts.withOmset !== false;
+    const omsetSource: OmsetSource = opts.omsetSource ?? "live";
     const raw: any = await ctx.runQuery(internal.penilaian.raw, { monthKey: mk });
 
-    // Sheet PCP hanya memuat bulan berjalan. Untuk arsip yang dikunci terlambat, omset TIDAK diambil
-    // (nilainya sudah milik bulan lain) → komponen omset dilewati & bobot dinormalisasi ulang.
-    const [bulanan, mingguan] = withOmset
-      ? await Promise.all([fetchPcpBulanan(), fetchPcpMingguan()])
-      : [null, null];
+    let bulanan: any[] | null = null;
+    let mingguan: any[] | null = null;
+    if (omsetSource === "live") {
+      [bulanan, mingguan] = await Promise.all([fetchPcpBulanan(), fetchPcpMingguan()]);
+    } else if (omsetSource === "arsip") {
+      const a = await fetchPcpArsip(mk);
+      bulanan = a?.bulanan ?? null;
+      mingguan = a?.mingguan ?? null;
+    }
 
     // Setiap komponen membawa nilai, target, sumber data, dan penjelasan agar
     // halaman detail bisa menjadi rapor yang bisa dibaca sendiri oleh sales.
@@ -710,9 +778,13 @@ async function computeMonthly(ctx: any, monthKey: string, opts: { withOmset?: bo
       fetchedAt: Date.now(),
       batasOnTrack: ON_TRACK_MIN,
       omsetTersedia: bulanan != null || mingguan != null,
-      catatanOmset: withOmset
-        ? "Omset mingguan memakai rata-rata minggu berjalan. Target mingguan diambil dari kolom E (TGT/MGG) tab PCP Mingguan."
-        : "Omset tidak ikut dinilai: arsip bulan ini dikunci setelah pergantian bulan, sehingga sheet PCP sudah tidak memuat data bulan ini. Bobot komponen lain dinormalisasi ulang.",
+      omsetSource,
+      catatanOmset:
+        omsetSource === "arsip"
+          ? "Omset bulan ini diambil dari tab arsip omset (data bulan yang telah lalu). Omset mingguan memakai rata-rata minggu yang sudah ada ACT; target mingguan dari kolom TGT/MGG."
+          : omsetSource === "live"
+            ? "Omset mingguan memakai rata-rata minggu berjalan. Target mingguan diambil dari kolom E (TGT/MGG) tab PCP Mingguan."
+            : "Omset tidak ikut dinilai: bulan ini belum ada di tab arsip omset, dan sheet PCP berjalan sudah memuat bulan lain. Bobot komponen lain dinormalisasi ulang.",
       field,
       tele,
       summary: {
@@ -761,6 +833,30 @@ export const arsipSave = internalMutation({
   },
 });
 
+// Perbaikan arsip lama yang terlanjur terkunci TANPA omset (bug lama): ganti isinya dengan
+// hasil hitung ulang yang memakai omset dari tab arsip. Hanya dipakai bila omsetIncluded=false.
+export const arsipUpgrade = internalMutation({
+  args: { monthKey: v.string(), data: v.any() },
+  handler: async (ctx, { monthKey, data }) => {
+    const ada = await ctx.db.query("penilaian_arsip").withIndex("by_month", (q) => q.eq("monthKey", monthKey)).first();
+    if (!ada || ada.omsetIncluded === true) return ada;
+    await ctx.db.patch(ada._id, { data, omsetIncluded: true });
+    return await ctx.db.get(ada._id);
+  },
+});
+
+// Pilih sumber omset untuk bulan yang sudah lewat: tab arsip dulu; hanya tanggal 1 boleh
+// jatuh ke sheet PCP berjalan (saat itu sheet masih memuat bulan yang baru berakhir).
+async function hitungBulanLalu(ctx: any, mk: string, boleLive: boolean) {
+  let hitung: any = await computeMonthly(ctx, mk, { omsetSource: "arsip" });
+  if (hitung.omsetTersedia) return { hitung, omsetIncluded: true };
+  if (boleLive) {
+    hitung = await computeMonthly(ctx, mk, { omsetSource: "live" });
+    return { hitung, omsetIncluded: hitung.omsetTersedia === true };
+  }
+  return { hitung: await computeMonthly(ctx, mk, { omsetSource: "none" }), omsetIncluded: false };
+}
+
 // Cron harian 00.10 WIB: kunci rapor BULAN LALU kalau belum ada arsipnya.
 // Tanggal 1 → dikunci tepat setelah pergantian bulan (omset ikut). Hari lain (mis. cron baru
 // dipasang / terlewat) → tetap dikunci, tanpa omset, ditandai "terlambat".
@@ -774,9 +870,9 @@ export const kunciBulanLalu = internalAction({
     if (ada) return { monthKey: prev, status: "sudah_ada" };
 
     const tanggalSatu = today.endsWith("-01");
-    const hitung: any = await computeMonthly(ctx, prev, { withOmset: tanggalSatu });
+    const { hitung, omsetIncluded } = await hitungBulanLalu(ctx, prev, tanggalSatu);
     await ctx.runMutation(internal.penilaian.arsipSave, {
-      monthKey: prev, cutoffDay: lastDayOf(prev), lockedLate: !tanggalSatu, omsetIncluded: tanggalSatu && hitung.omsetTersedia === true, data: hitung,
+      monthKey: prev, cutoffDay: lastDayOf(prev), lockedLate: !tanggalSatu, omsetIncluded, data: hitung,
     });
     return { monthKey: prev, status: tanggalSatu ? "dikunci" : "dikunci_terlambat" };
   },
@@ -807,14 +903,23 @@ export const monthly = action({
 
     let full: any;
     if (isPast) {
-      // Bulan lalu: dibaca dari ARSIP terkunci. Belum ada → kunci sekarang (terlambat, tanpa omset).
-      const arsip: any = await ctx.runQuery(internal.penilaian.arsipGet, { monthKey: mk });
+      // Bulan lalu: dibaca dari ARSIP terkunci. Belum ada → kunci sekarang (terlambat),
+      // omset diambil dari tab arsip omset bila bulan itu sudah ada di sana.
+      let arsip: any = await ctx.runQuery(internal.penilaian.arsipGet, { monthKey: mk });
+      if (arsip && arsip.omsetIncluded !== true) {
+        // Arsip lama terkunci tanpa omset → coba lengkapi dari tab arsip omset.
+        const a = await fetchPcpArsip(mk);
+        if (a) {
+          const hitung: any = await computeMonthly(ctx, mk, { omsetSource: "arsip" });
+          arsip = (await ctx.runMutation(internal.penilaian.arsipUpgrade, { monthKey: mk, data: hitung })) ?? arsip;
+        }
+      }
       if (arsip) {
         full = { ...arsip.data, ...arsipInfo(arsip) };
       } else {
-        const hitung: any = await computeMonthly(ctx, mk, { withOmset: false });
+        const { hitung, omsetIncluded } = await hitungBulanLalu(ctx, mk, false);
         const saved: any = await ctx.runMutation(internal.penilaian.arsipSave, {
-          monthKey: mk, cutoffDay: lastDayOf(mk), lockedLate: true, omsetIncluded: false, data: hitung,
+          monthKey: mk, cutoffDay: lastDayOf(mk), lockedLate: true, omsetIncluded, data: hitung,
         });
         full = { ...hitung, ...arsipInfo(saved) };
       }

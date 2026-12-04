@@ -12,7 +12,7 @@ const PIUTANG_JSON_URL =
 
 const AREA_V = v.union(v.literal("SOLO"), v.literal("DIY"), v.literal("SEMARANG"));
 const HASIL_V = v.union(v.literal("janji_bayar"), v.literal("lunas"), v.literal("cicil"), v.literal("no_respon"));
-const WORKFLOW_V = v.union(v.literal("OPEN"), v.literal("INPG"), v.literal("CLSD"));
+const WORKFLOW_V = v.union(v.literal("OPEN"), v.literal("INPG"), v.literal("CLSD"), v.literal("VOID"));
 
 // Hari ini dalam zona WIB (UTC+7) → YYYY-MM-DD
 function dayKeyWIB(now = Date.now()) {
@@ -246,6 +246,9 @@ export const completeTaskInternal = internalMutation({
     if ((task as any).workflowStatus === "CLSD") {
   throw new Error("Sudah disetujui supervisor (CLSD) — tidak bisa diubah.");
 }
+    if ((task as any).workflowStatus === "VOID") {
+      throw new Error("Tugas ini sudah di-VOID supervisor — tidak bisa diisi.");
+    }
     await ctx.db.patch(task._id, {
       status: "done",
       workflowStatus: "INPG",        // masuk antrean review supervisor
@@ -509,6 +512,92 @@ export const supervisorCloseMany = mutation({
   },
 });
 
+// ===== SUPERVISOR: VOID (batalkan tugas) =====
+// VOID = tugas dibatalkan (dobel / salah tarik / tidak relevan). Hanya SUPERVISOR.
+// Boleh dari OPEN maupun INPG; yang sudah CLSD atau sudah VOID ditolak.
+// Tugas berpindah ke Riwayat dengan label VOID + alasan, tidak dihitung di penilaian,
+// dan masih bisa dikembalikan ke "Belum" lewat supervisorReopenTask.
+export const supervisorVoidTask = mutation({
+  args: { taskId: v.id("piutang_tasks"), reason: v.string() },
+  handler: async (ctx, { taskId, reason }) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) throw new Error("Belum login.");
+    const me = await ctx.db.get(userId);
+    if ((me as any)?.role !== "supervisor") throw new Error("VOID khusus supervisor.");
+    const why = (reason ?? "").trim();
+    if (why.length < 3) throw new Error("Alasan VOID wajib diisi (minimal 3 huruf).");
+
+    const task: any = await ctx.db.get(taskId);
+    if (!task) throw new Error("Data tidak ditemukan.");
+    const wf = task.workflowStatus as string | undefined;
+    if (wf === "VOID") throw new Error("Sudah VOID.");
+    if (wf === "CLSD") throw new Error("Sudah CLSD — tidak bisa di-VOID.");
+
+    const now = Date.now();
+    await ctx.db.patch(task._id, {
+      status: "done",              // keluar dari antrean, pindah ke Riwayat
+      workflowStatus: "VOID",
+      doneAt: task.doneAt ?? now,  // supaya tampil di Riwayat pada tanggal VOID
+      reviewedBy: userId,
+      reviewedAt: now,
+      reviewNote: why,
+      updatedAt: now,
+    });
+    await logAudit(ctx, {
+      actorId: userId, action: "piutang.void", entityType: "piutang_task", entityId: task._id,
+      area: task.area, summary: `VOID follow-up piutang ${task.storeName} — ${why}`,
+      before: { workflowStatus: wf ?? "OPEN" }, after: { workflowStatus: "VOID", reason: why },
+    });
+    return { ok: true };
+  },
+});
+
+// ===== SUPERVISOR: VOID BANYAK SEKALIGUS =====
+// Satu transaksi. Yang sudah CLSD / VOID DILEWATI (bukan throw).
+export const supervisorVoidMany = mutation({
+  args: { taskIds: v.array(v.id("piutang_tasks")), reason: v.string() },
+  handler: async (ctx, { taskIds, reason }) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) throw new Error("Belum login.");
+    const me = await ctx.db.get(userId);
+    if ((me as any)?.role !== "supervisor") throw new Error("VOID khusus supervisor.");
+    const why = (reason ?? "").trim();
+    if (why.length < 3) throw new Error("Alasan VOID wajib diisi (minimal 3 huruf).");
+
+    const ids = [...new Set(taskIds)];
+    if (ids.length === 0) throw new Error("Belum ada item yang dipilih.");
+    if (ids.length > 60) throw new Error("Maksimal 60 item sekali VOID.");
+
+    let voided = 0;
+    const skipped: string[] = [];
+    const now = Date.now();
+    for (const taskId of ids) {
+      const task: any = await ctx.db.get(taskId);
+      if (!task) { skipped.push("(data hilang)"); continue; }
+      const wf = task.workflowStatus as string | undefined;
+      if (wf === "VOID") continue;
+      if (wf === "CLSD") { skipped.push(task.storeName); continue; }
+
+      await ctx.db.patch(task._id, {
+        status: "done",
+        workflowStatus: "VOID",
+        doneAt: task.doneAt ?? now,
+        reviewedBy: userId,
+        reviewedAt: now,
+        reviewNote: why,
+        updatedAt: now,
+      });
+      await logAudit(ctx, {
+        actorId: userId, action: "piutang.void", entityType: "piutang_task", entityId: task._id,
+        area: task.area, summary: `VOID massal — piutang ${task.storeName} — ${why}`,
+        before: { workflowStatus: wf ?? "OPEN" }, after: { workflowStatus: "VOID", reason: why },
+      });
+      voided++;
+    }
+    return { voided, skippedCount: skipped.length, skipped };
+  },
+});
+
 // ===== SUPERVISOR: UBAH HASIL RIWAYAT (termasuk No Respon) =====
 export const supervisorEditTaskResult = mutation({
   args: {
@@ -526,6 +615,7 @@ export const supervisorEditTaskResult = mutation({
 
     const task = await ctx.db.get(args.taskId);
     if (!task) throw new Error("Data tidak ditemukan.");
+    if ((task as any).workflowStatus === "VOID") throw new Error("Tugas ini di-VOID. Kembalikan ke Belum dulu kalau mau mengisi hasilnya.");
     if ((args.hasil === "lunas" || args.hasil === "cicil") && !args.payMethod)
       throw new Error("Pilih metode bayar (Tunai/Transfer).");
     if (args.hasil === "janji_bayar" && !args.promiseDate)
@@ -568,6 +658,7 @@ export const supervisorReopenTask = mutation({
     if (!task) throw new Error("Data tidak ditemukan.");
     if (task.status !== "done") throw new Error("Tugas ini belum dikerjakan.");
 
+    const wasVoid = (task as any).workflowStatus === "VOID";
     await ctx.db.patch(task._id, {
       status: "pending",
       workflowStatus: "OPEN",
@@ -577,6 +668,8 @@ export const supervisorReopenTask = mutation({
       payMethod: undefined,
       doneBy: undefined,
       doneAt: undefined,
+      // jejak VOID (alasan & pelaku) dibersihkan saat dikembalikan; riwayatnya tetap ada di audit
+      ...(wasVoid ? { reviewedBy: undefined, reviewedAt: undefined, reviewNote: undefined } : {}),
     });
 
     await logAudit(ctx, {
@@ -710,6 +803,7 @@ export const todayByArea = query({
       if (myArea && area !== myArea) continue;
       const cur = map.get(area) ?? { area, pending: 0, done: 0, open: 0, inpg: 0, closed: 0 };
       const wf = (r.workflowStatus ?? "OPEN") as string;
+      if (wf === "VOID") continue;               // dibatalkan → bukan tugas
       if (wf === "CLSD") { cur.closed++; cur.done++; }
       else if (wf === "INPG") { cur.inpg++; cur.pending++; }
       else { cur.open++; cur.pending++; }

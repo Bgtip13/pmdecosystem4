@@ -314,7 +314,11 @@ export default function JadwalKartuWeb() {
           label="Piutang toko"
           value={rupiah(data.piutang)}
           color={data.piutang ? A.brand : A.ink}
-          hint={data.usia != null ? `usia ${data.usia} hari` : "tidak tercatat"}
+          hint={
+            data.piutang == null
+              ? "tidak ada di ALL PIUTANG"
+              : `usia terlama ${data.usia ?? 0} hari · ${data.piutangTagihan ?? 1} tagihan${data.piutangSyncedAt ? ` · sinkron ${new Date(data.piutangSyncedAt).toLocaleString("id-ID", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""}`
+          }
         />
         <Kpi
           label="Kunjungan bulan ini"

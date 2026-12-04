@@ -175,6 +175,7 @@ export const listDay = query({
         target: r.target ?? null,
         act: r.act ?? null,
         isAdHoc: r.isAdHoc === true,
+        isSusun: r.isSusun === true,
         storeMissing: !r.storeId,
         checkinAt,
         checkoutAt,
@@ -248,27 +249,40 @@ export const getCard = query({
       statusNow = "PLANNED";
     }
 
-    // ---- Piutang & umur dari tab PIUTANG (sumber resmi, sama dengan SPK Admin) ----
-    // Kunci: AREA + NAMA TOKO PERSIS. Tidak ketemu → null (tampil "-"), tidak ditebak.
+    // ---- Piutang & umur dari ALL PIUTANG (snapshot "Piutang Semua Area") ----
+    // Sumber = tabel piutang_all, yang diganti utuh tiap tombol Sinkronkan ditekan
+    // di dashboard semua piutang. Query ini reaktif, jadi kartu SPK ikut berubah
+    // otomatis begitu sinkron selesai — tanpa langkah tambahan.
+    // Satu toko bisa punya beberapa baris tagihan → piutang DIJUMLAHKAN, umur = terlama.
+    // Pencocokan: AREA + nama persis (nama jadwal, lalu nama master toko), baru
+    // cadangan nama ternormalisasi. Tidak ketemu → null (tampil "-"), tidak ditebak.
     let piutang: number | null = null;
     let usia: number | null = null;
     let piutangDay: string | null = null;
+    let piutangTagihan = 0;
+    let piutangSyncedAt: number | null = null;
     {
-      const hits = await ctx.db.query("piutang_tasks")
-        .withIndex("by_storeName", (q) => q.eq("storeName", s.storeName))
-        .collect();
-      const same = (hits as any[]).filter((h) => h.area === s.area);
-      const latestDay = same.reduce((a: string, h: any) => (h.day > a ? h.day : a), "");
-      if (latestDay) {
-        const dayRows = same.filter((h) => h.day === latestDay);
-        let best: any = null;
-        // kalau toko muncul lebih dari sekali di satu hari → ambil usia terbesar
-        for (const h of dayRows) if (!best || (h.usia ?? 0) > (best.usia ?? 0)) best = h;
-        if (best) {
-          piutang = best.piutang ?? best.total ?? null;
-          usia = best.usia ?? null;
-          piutangDay = best.day ?? null;
-        }
+      const tryNames = Array.from(new Set([s.storeName, store?.name].filter(Boolean))) as string[];
+      let hits: any[] = [];
+      for (const nm of tryNames) {
+        hits = (await ctx.db.query("piutang_all")
+          .withIndex("by_area_store", (q) => q.eq("area", s.area).eq("storeName", nm))
+          .collect()) as any[];
+        if (hits.length) break;
+      }
+      if (!hits.length) {
+        const keys = new Set(tryNames.map(normStoreName));
+        const areaRows = (await ctx.db.query("piutang_all")
+          .withIndex("by_area", (q) => q.eq("area", s.area))
+          .collect()) as any[];
+        hits = areaRows.filter((h) => keys.has(normStoreName(h.storeName)));
+      }
+      if (hits.length) {
+        piutang = hits.reduce((a: number, h: any) => a + (h.piutang ?? 0), 0);
+        usia = hits.reduce((a: number, h: any) => Math.max(a, h.usia ?? 0), 0);
+        piutangTagihan = hits.length;
+        piutangSyncedAt = hits[0].syncedAt ?? null;
+        piutangDay = piutangSyncedAt ? dayKeyWIB(piutangSyncedAt) : null;
       }
     }
 
@@ -333,6 +347,8 @@ export const getCard = query({
       piutang,
       usia,
       piutangDay,
+      piutangTagihan,
+      piutangSyncedAt,
       visitCount,
       lockedThisMonth,
       canRevisit,
@@ -540,8 +556,10 @@ export const markDone = mutation({
 // ===== CARI TOKO UNTUK KUNJUNGAN LUAR JADWAL =====
 // Sekaligus menandai toko yang sudah dikunjungi bulan ini (supaya tidak ditembak).
 export const searchStores = query({
-  args: { q: v.string(), limit: v.optional(v.number()) },
-  handler: async (ctx, { q, limit }) => {
+  // dateKey (opsional) = tanggal tujuan; penanda "sudah di jadwal / sudah dikunjungi"
+  // dihitung untuk BULAN tanggal itu (bukan selalu bulan ini).
+  args: { q: v.string(), limit: v.optional(v.number()), dateKey: v.optional(v.string()) },
+  handler: async (ctx, { q, limit, dateKey }) => {
     const userId = await getAuthUserId(ctx);
     if (userId === null) return [];
 
@@ -558,7 +576,7 @@ export const searchStores = query({
 
     if (myArea) found = found.filter((s) => s.area === myArea);
 
-    const today = dayKeyWIB();
+    const today = dateKey && isValidDateKey(dateKey) ? dateKey : dayKeyWIB();
     const { start, end } = monthRangeMs(today);
     const monthKey = today.slice(0, 7);
 
@@ -861,6 +879,271 @@ export const addAdHocSchedule = mutation({
     });
 
     return { ok: true, scheduleId, dateKey: dk };
+  },
+});
+
+// ==========================================================================
+// SUSUN JADWAL — user menyusun sendiri rencana kunjungannya (banyak toko,
+// banyak tanggal) lewat menu SPK Jadwal.
+//
+// BEDA JALUR dari "Tambah toko di luar jadwal" (addAdHocSchedule):
+//   • luar jadwal  → toko dadakan, ditandai isAdHoc, satu-satu.
+//   • susun jadwal → rencana yang disusun sebelumnya, ditandai isSusun,
+//                    bisa banyak toko sekaligus, bisa diubah tanggal / dihapus
+//                    SENDIRI selama masih "Belum" (tanpa pengajuan ke supervisor).
+// Aturan inti sama: 1 toko = 1 baris per bulan & 1x kunjungan per bulan.
+// ==========================================================================
+const SUSUN_MAX_PER_SAVE = 40;
+
+async function susunActor(ctx: any) {
+  const userId = await getAuthUserId(ctx);
+  if (userId === null) throw new Error("Belum login.");
+  const me: any = await ctx.db.get(userId);
+  const role = me?.role;
+  if (role !== "field" && role !== "supervisor" && role !== "owner") {
+    throw new Error("Hanya sales lapangan dan supervisor yang bisa menyusun jadwal.");
+  }
+  return { userId, me, role };
+}
+
+// Boleh mengubah/menghapus baris susunan? Pemilik baris atau supervisor.
+function bolehUbahSusunan(row: any, userId: any, role: string) {
+  if (role === "supervisor" || role === "owner") return true;
+  return !!row.salesId && String(row.salesId) === String(userId);
+}
+
+// ===== SIMPAN SUSUNAN (banyak toko sekaligus) =====
+// Setiap item divalidasi sendiri: yang gagal dilaporkan, yang lolos tetap tersimpan.
+export const susunJadwal = mutation({
+  args: {
+    items: v.array(v.object({ storeId: v.id("stores"), dateKey: v.string() })),
+    salesId: v.optional(v.id("users")),
+  },
+  handler: async (ctx, { items, salesId }) => {
+    const { userId, me, role } = await susunActor(ctx);
+    if (!items.length) throw new Error("Belum ada toko yang dipilih.");
+    if (items.length > SUSUN_MAX_PER_SAVE) {
+      throw new Error(`Maksimal ${SUSUN_MAX_PER_SAVE} toko per simpan. Simpan dulu, lalu lanjut tambah.`);
+    }
+
+    const today = dayKeyWIB();
+    const now = Date.now();
+    const added: { scheduleId: any; storeName: string; dateKey: string }[] = [];
+    const failed: { storeName: string; dateKey: string; reason: string }[] = [];
+    const notifyMap = new Map<string, { n: number; first: string; scheduleId: any }>();
+
+    for (const it of items) {
+      const store: any = await ctx.db.get(it.storeId);
+      const name = store?.name ?? "(toko)";
+      const fail = (reason: string) => failed.push({ storeName: name, dateKey: it.dateKey, reason });
+
+      if (!store) { fail("Toko tidak ditemukan."); continue; }
+      if (store.status !== "active") { fail("Toko tidak aktif."); continue; }
+      if (role === "field" && me.area && store.area !== me.area) {
+        fail(`Di luar area kamu (${store.area}).`); continue;
+      }
+      const dk = it.dateKey;
+      if (!isValidDateKey(dk)) { fail("Tanggal tidak valid."); continue; }
+      if (dk < START_DATE_KEY) { fail("Jadwal baru aktif mulai 1 Oktober."); continue; }
+      if (dk < today) { fail("Tanggal sudah lewat."); continue; }
+
+      // pemilik baris
+      let ownerSalesId: any = role === "field" ? userId : (salesId ?? null);
+      if (!ownerSalesId) {
+        const users: any[] = await ctx.db.query("users").collect();
+        const cands = users.filter((u) => u.role === "field" && u.area === store.area);
+        if (cands.length === 1) ownerSalesId = cands[0]._id;
+      }
+
+      const monthKey = dk.slice(0, 7);
+      const nk = nameKeyOf(store.name);
+      const storeKey = store.area + "||" + nk;
+
+      const { start, end } = monthRangeMs(dk);
+      const vs = await ctx.db.query("visits")
+        .withIndex("by_store_checkin", (q) => q.eq("storeId", it.storeId).gte("checkinAt", start))
+        .collect();
+      const inMonth = (vs as any[]).filter((v) => v.status === "done" && v.checkinAt < end);
+      if (inMonth.some((v) => (v.metWith ?? "") !== "toko_tutup")) {
+        fail("Sudah dikunjungi bulan ini (1 toko 1x per bulan)."); continue;
+      }
+
+      const existing: any = await ctx.db.query("visit_schedules")
+        .withIndex("by_month_store_key", (q) => q.eq("monthKey", monthKey).eq("storeKey", storeKey))
+        .first();
+      if (existing && existing.status !== "CANCELLED") {
+        fail(`Sudah ada di jadwal bulan ini (${existing.tanggal}).`); continue;
+      }
+
+      let scheduleId: any;
+      if (existing) {
+        await ctx.db.patch(existing._id, {
+          dateKey: dk,
+          tanggal: tanggalOf(dk),
+          salesId: existing.salesId ?? ownerSalesId ?? undefined,
+          storeId: it.storeId,
+          status: "PLANNED",
+          visitId: undefined,
+          isSusun: true,
+          dateLocked: true,
+          editedAt: now,
+          editedBy: userId,
+          editKind: "move",
+          editReason: "Disusun dari aplikasi",
+          updatedAt: now,
+        } as any);
+        scheduleId = existing._id;
+      } else {
+        scheduleId = await ctx.db.insert("visit_schedules", {
+          monthKey,
+          dateKey: dk,
+          tanggal: tanggalOf(dk),
+          area: store.area,
+          storeKey,
+          storeName: store.name,
+          nameKey: nk,
+          salesId: ownerSalesId ?? undefined,
+          storeId: it.storeId,
+          status: "PLANNED",
+          isSusun: true,
+          dateLocked: true,
+          createdAt: now,
+        } as any);
+      }
+      added.push({ scheduleId, storeName: store.name, dateKey: dk });
+
+      if (ownerSalesId && String(ownerSalesId) !== String(userId)) {
+        const k = String(ownerSalesId);
+        const cur = notifyMap.get(k);
+        if (cur) cur.n++;
+        else notifyMap.set(k, { n: 1, first: store.name, scheduleId });
+      }
+    }
+
+    // Satu notifikasi per sales (bukan per toko) kalau supervisor yang menyusun.
+    for (const [uid, info] of notifyMap) {
+      await ctx.db.insert("notifications", {
+        userId: uid as any,
+        fromUserId: userId,
+        fromName: me?.name ?? "Supervisor",
+        title: "Jadwal disusun untukmu",
+        body: info.n === 1 ? `${info.first} ditambahkan ke jadwalmu.` : `${info.n} toko ditambahkan ke jadwalmu.`,
+        kind: "jadwal_added",
+        link: "/jadwal/susun",
+        createdAt: now,
+      });
+    }
+
+    if (added.length) {
+      await logAudit(ctx, {
+        actorId: userId, actorName: me?.name ?? "User", actorRole: role,
+        action: "jadwal.susun", entityType: "visit_schedule",
+        entityId: String(added[0].scheduleId),
+        summary: `Menyusun jadwal: ${added.length} toko` + (failed.length ? ` (${failed.length} ditolak)` : ""),
+        after: { stores: added.slice(0, 20).map((a) => `${a.storeName} @ ${a.dateKey}`) },
+      });
+    }
+
+    return { ok: added.length > 0, added: added.length, failed };
+  },
+});
+
+// ===== DAFTAR SUSUNAN SATU BULAN (milik sendiri; supervisor melihat semua) =====
+export const susunanBulan = query({
+  args: { monthKey: v.optional(v.string()), area: v.optional(AREA_V) },
+  handler: async (ctx, { monthKey, area }) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) return null;
+    const me: any = await ctx.db.get(userId);
+    const role = me?.role;
+    if (role !== "field" && role !== "supervisor" && role !== "owner") return null;
+
+    const mk = monthKey ?? dayKeyWIB().slice(0, 7);
+    let rows: any[] = await ctx.db.query("visit_schedules")
+      .withIndex("by_month", (q) => q.eq("monthKey", mk))
+      .collect();
+    rows = rows.filter((r) => r.isSusun === true && r.status !== "CANCELLED");
+    if (role === "field") rows = rows.filter((r) => r.salesId && String(r.salesId) === String(userId));
+    else if (area) rows = rows.filter((r) => r.area === area);
+
+    const today = dayKeyWIB();
+    const out = rows.map((r) => ({
+      _id: r._id,
+      dateKey: r.dateKey,
+      tanggal: r.tanggal,
+      area: r.area,
+      storeName: r.storeName,
+      status: String(r.status),
+      // masih bisa diubah/dihapus: belum dikerjakan & belum lewat
+      editable: String(r.status) === "PLANNED" && !r.visitId && r.dateKey >= today,
+      lewat: String(r.status) === "PLANNED" && r.dateKey < today,
+    }));
+    out.sort((a, b) => a.dateKey.localeCompare(b.dateKey) || a.storeName.localeCompare(b.storeName));
+    return { monthKey: mk, today, rows: out };
+  },
+});
+
+// ===== UBAH TANGGAL BARIS SUSUNAN (tanpa pengajuan) =====
+export const geserSusunan = mutation({
+  args: { scheduleId: v.id("visit_schedules"), dateKey: v.string() },
+  handler: async (ctx, { scheduleId, dateKey }) => {
+    const { userId, me, role } = await susunActor(ctx);
+    const s: any = await ctx.db.get(scheduleId);
+    if (!s) throw new Error("Jadwal tidak ditemukan.");
+    if (!s.isSusun) throw new Error("Hanya jadwal hasil susunan yang bisa diubah di sini. Untuk jadwal dari sheet, ajukan geser dari kartu SPK.");
+    if (!bolehUbahSusunan(s, userId, role)) throw new Error("Jadwal ini bukan milikmu.");
+    if (String(s.status) !== "PLANNED" || s.visitId) throw new Error("Toko ini sudah dikunjungi / sedang berjalan, tanggalnya tidak bisa diubah.");
+
+    const today = dayKeyWIB();
+    if (!isValidDateKey(dateKey)) throw new Error("Tanggal tidak valid.");
+    if (dateKey < START_DATE_KEY) throw new Error("Jadwal baru aktif mulai 1 Oktober.");
+    if (dateKey < today) throw new Error("Tidak bisa memindah ke tanggal yang sudah lewat.");
+    if (dateKey.slice(0, 7) !== s.monthKey) {
+      throw new Error("Tanggal harus di bulan yang sama (1 toko 1 baris per bulan). Hapus lalu susun ulang kalau mau pindah bulan.");
+    }
+    if (dateKey === s.dateKey) return { ok: true };
+
+    const now = Date.now();
+    await ctx.db.patch(scheduleId, {
+      previousDateKey: s.dateKey,
+      dateKey,
+      tanggal: tanggalOf(dateKey),
+      dateLocked: true,
+      editedAt: now,
+      editedBy: userId,
+      editKind: "move",
+      editReason: "Tanggal susunan diubah sendiri",
+      updatedAt: now,
+    } as any);
+    await logAudit(ctx, {
+      actorId: userId, actorName: me?.name ?? "User", actorRole: role,
+      action: "jadwal.susun_geser", entityType: "visit_schedule", entityId: String(scheduleId),
+      area: s.area,
+      summary: `Ubah tanggal susunan ${s.storeName}: ${tanggalOf(s.dateKey)} → ${tanggalOf(dateKey)}`,
+    });
+    return { ok: true };
+  },
+});
+
+// ===== HAPUS BARIS SUSUNAN (tanpa pengajuan) =====
+export const hapusSusunan = mutation({
+  args: { scheduleId: v.id("visit_schedules") },
+  handler: async (ctx, { scheduleId }) => {
+    const { userId, me, role } = await susunActor(ctx);
+    const s: any = await ctx.db.get(scheduleId);
+    if (!s) throw new Error("Jadwal tidak ditemukan.");
+    if (!s.isSusun) throw new Error("Hanya jadwal hasil susunan yang bisa dihapus di sini.");
+    if (!bolehUbahSusunan(s, userId, role)) throw new Error("Jadwal ini bukan milikmu.");
+    if (String(s.status) !== "PLANNED" || s.visitId) throw new Error("Toko ini sudah dikunjungi / sedang berjalan, tidak bisa dihapus.");
+
+    await ctx.db.delete(scheduleId);
+    await logAudit(ctx, {
+      actorId: userId, actorName: me?.name ?? "User", actorRole: role,
+      action: "jadwal.susun_hapus", entityType: "visit_schedule", entityId: String(scheduleId),
+      area: s.area,
+      summary: `Hapus susunan ${s.storeName} (${s.tanggal})`,
+    });
+    return { ok: true };
   },
 });
 

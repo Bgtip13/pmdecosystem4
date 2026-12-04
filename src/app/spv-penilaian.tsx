@@ -2,12 +2,16 @@ import IOSSpinner from "../components/IOSSpinner";
 import { useEffect, useState } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from "react-native";
 import { useRouter } from "expo-router";
-import { useQuery, useAction } from "convex/react";
+import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import TabBar from "../components/TabBar";
 import { theme } from "../lib/theme";
 import { TOP_PAD } from "../lib/layout";
 import { isOwnerLike } from "../lib/roles";
+import { useRapor } from "../components/rapor/useRapor";
+import { PeriodeBar, LockBanner, SkorHero, RincianInteraktif, ListToolbar, SkorMini, LIST_DEFAULT, terapkanFilter, selisihPrev } from "../components/rapor/RaporParts";
+import { bandingSkor } from "../lib/rapor";
+import type { ListState } from "../components/rapor/RaporParts";
 
 
 import { useColors, useStyles } from "../lib/themeContext";
@@ -78,27 +82,14 @@ export default function SpvPenilaian() {
   const s = useStyles(createS);
   const router = useRouter();
   const viewer = useQuery(api.users.viewer) as any;
-  const run = useAction(api.penilaian.monthly);
   const boleh = viewer?.role === "supervisor" || isOwnerLike(viewer?.role);
 
   const now = monthKeyNow();
   const [mk, setMk] = useState(now);
-  const [data, setData] = useState<any>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
   const [sel, setSel] = useState<{ kind: Kind; id: string } | null>(null);
+  const [lst, setLst] = useState<ListState>(LIST_DEFAULT);
 
-  useEffect(() => {
-    if (!boleh) return;
-    let alive = true;
-    setErr(null);
-    setLoading(true);
-    run({ monthKey: mk })
-      .then((r: any) => { if (alive) setData(r); })
-      .catch((e: any) => { if (alive) setErr(e?.message ? String(e.message) : "Gagal memuat penilaian."); })
-      .finally(() => { if (alive) setLoading(false); });
-    return () => { alive = false; };
-  }, [boleh, mk]);
+  const { data, prev, err, loading, reload } = useRapor(mk, boleh);
 
   useEffect(() => { setSel(null); }, [mk]);
 
@@ -116,21 +107,13 @@ export default function SpvPenilaian() {
   const field: any[] = data?.field ?? [];
   const tele: any[] = data?.tele ?? [];
   const sum = data?.summary;
+  const fieldShown = terapkanFilter(field, lst, prev?.field);
+  const teleShown = terapkanFilter(tele, lst, prev?.tele);
   const person = sel ? (sel.kind === "field" ? field : tele).find((p) => String(p.id) === sel.id) : null;
 
   const monthBar = (
-    <View style={s.monthBar}>
-      <TouchableOpacity style={s.monthBtn} onPress={() => setMk((k) => shiftMonth(k, -1))}>
-        <Text style={s.monthArrow}>‹</Text>
-      </TouchableOpacity>
-      <Text style={s.monthLabel}>{monthLabel(mk)}</Text>
-      <TouchableOpacity
-        style={[s.monthBtn, mk >= now && { opacity: 0.35 }]}
-        onPress={() => mk < now && setMk((k) => shiftMonth(k, 1))}
-        disabled={mk >= now}
-      >
-        <Text style={s.monthArrow}>›</Text>
-      </TouchableOpacity>
+    <View style={{ marginTop: 10 }}>
+      <PeriodeBar mk={mk} now={now} onChange={setMk} />
     </View>
   );
 
@@ -150,20 +133,8 @@ export default function SpvPenilaian() {
         </View>
 
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120 }}>
-          <View style={s.hero}>
-            <View style={{ alignItems: "center" }}>
-              <Text style={[s.heroScore, { color: person.skor >= ON_TRACK_MIN ? C.greenDeep : C.status.warning.fg }]}>{person.skor}</Text>
-              <Text style={s.heroScoreUnit}>dari 100</Text>
-            </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Status skor={person.skor} />
-              <Text style={s.heroHint}>
-                {person.skor >= ON_TRACK_MIN
-                  ? "Sudah melewati ambang on track bulan ini."
-                  : `Butuh ${ON_TRACK_MIN - person.skor} poin lagi untuk on track.`}
-              </Text>
-            </View>
-          </View>
+          <SkorHero person={person} banding={bandingSkor(person, prev, isField ? "field" : "tele")} />
+          <LockBanner data={data} mk={mk} />
 
           <Text style={s.section}>Ringkasan</Text>
           <View style={s.card}>
@@ -187,23 +158,8 @@ export default function SpvPenilaian() {
             <Line label="Rata-rata mingguan" value={`${shortRp(person.omsetMingguAct)} (${pctText(person.omsetMingguPct)})`} />
           </View>
 
-          <Text style={s.section}>Rincian penilaian</Text>
-          {(person.komponen ?? []).map((k: any) => (
-            <View key={k.key} style={s.comp}>
-              <View style={s.compHead}>
-                <Text style={s.compLabel}>{k.label}</Text>
-                <Text style={[s.compPct, { color: warna(C, k.pct) }]}>{pctText(k.pct)}</Text>
-              </View>
-              <Bar pct={k.pct ?? 0} color={warna(C, k.pct)} />
-              <View style={s.compMeta}>
-                <Text style={s.compNilai}>{k.nilai}</Text>
-                <Text style={s.compWeight}>bobot {k.bobot}%</Text>
-              </View>
-              {k.target ? <Text style={s.compTarget}>Target: {k.target}</Text> : null}
-              <Text style={s.compNote}>{k.penjelasan}</Text>
-              <Text style={s.compSource}>Sumber: {k.sumber}</Text>
-            </View>
-          ))}
+          <Text style={s.section}>Rincian penilaian · ketuk untuk detail</Text>
+          <RincianInteraktif komponen={person.komponen ?? []} />
 
           <Text style={s.section}>Omset & porsi kiriman</Text>
           <View style={s.card}>
@@ -285,7 +241,7 @@ export default function SpvPenilaian() {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120 }}>
-        {err ? <Text style={s.err}>{err}</Text> : null}
+        {err ? <Text style={s.err} onPress={reload}>{err} · ketuk untuk coba lagi</Text> : null}
 
         {!data ? (
           <View style={[s.card, { flexDirection: "row", alignItems: "center", gap: 8 }]}>
@@ -307,13 +263,17 @@ export default function SpvPenilaian() {
               </View>
             </View>
 
+            <LockBanner data={data} mk={mk} />
+
             {!data.omsetTersedia ? (
-              <Text style={s.warn}>Sheet omset (PCP) tidak bisa ditarik — komponen omset dilewati.</Text>
+              <Text style={[s.warn, { marginTop: 8 }]}>{data.terkunci ? "Omset tidak ikut dinilai pada arsip bulan ini." : "Sheet omset (PCP) tidak bisa ditarik — komponen omset dilewati."}</Text>
             ) : null}
+
+            <ListToolbar st={lst} onChange={setLst} total={field.length + tele.length} shown={fieldShown.length + teleShown.length} />
 
             <Text style={s.section}>Sales Field</Text>
             {field.length === 0 ? <Text style={s.meta}>Belum ada sales lapangan.</Text> : null}
-            {field.map((p: any) => (
+            {fieldShown.map((p: any) => (
               <TouchableOpacity key={p.id} style={s.person} onPress={() => setSel({ kind: "field", id: String(p.id) })} activeOpacity={0.85}>
                 <View style={s.avatar}><Text style={s.avatarText}>{String(p.name || "?").slice(0, 2).toUpperCase()}</Text></View>
                 <View style={{ flex: 1, minWidth: 0 }}>
@@ -321,16 +281,13 @@ export default function SpvPenilaian() {
                   <Text style={s.personMeta}>{p.area || "-"} • {p.hariMemenuhi}/{p.hariWajib} hari • {p.orderCount} toko order</Text>
                   <Text style={s.personMeta}>Omset {pctText(p.omsetBulanPct)} • mingguan {pctText(p.omsetMingguPct)}</Text>
                 </View>
-                <View style={{ alignItems: "flex-end", gap: 4 }}>
-                  <Text style={[s.personScore, { color: p.skor >= ON_TRACK_MIN ? C.greenDeep : C.status.warning.fg }]}>{p.skor}</Text>
-                  <Status skor={p.skor} />
-                </View>
+                <SkorMini skor={p.skor} delta={selisihPrev(p, prev?.field)} />
               </TouchableOpacity>
             ))}
 
             <Text style={s.section}>Sales & Marketing / Telemarketing</Text>
             {tele.length === 0 ? <Text style={s.meta}>Belum ada telemarketing.</Text> : null}
-            {tele.map((p: any) => (
+            {teleShown.map((p: any) => (
               <TouchableOpacity key={p.id} style={s.person} onPress={() => setSel({ kind: "tele", id: String(p.id) })} activeOpacity={0.85}>
                 <View style={[s.avatar, { backgroundColor: C.purpleSoft }]}>
                   <Text style={[s.avatarText, { color: C.role.supervisor }]}>{String(p.name || "?").slice(0, 2).toUpperCase()}</Text>
@@ -342,10 +299,7 @@ export default function SpvPenilaian() {
                   </Text>
                   <Text style={s.personMeta}>FU {p.fuOrder}/{p.fuTotal} order • Omset {pctText(p.omsetBulanPct)}</Text>
                 </View>
-                <View style={{ alignItems: "flex-end", gap: 4 }}>
-                  <Text style={[s.personScore, { color: p.skor >= ON_TRACK_MIN ? C.greenDeep : C.status.warning.fg }]}>{p.skor}</Text>
-                  <Status skor={p.skor} />
-                </View>
+                <SkorMini skor={p.skor} delta={selisihPrev(p, prev?.tele)} />
               </TouchableOpacity>
             ))}
 

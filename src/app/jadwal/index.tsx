@@ -355,8 +355,13 @@ export default function JadwalList() {
             {item.noSpk}{!isField && item.area ? ` · ${item.area}` : ""}
           </Text>
 
-          {item.isAdHoc || item.edited || item.storeMissing || req ? (
+          {item.isAdHoc || item.isSusun || item.edited || item.storeMissing || req ? (
             <View style={styles.badgeRow}>
+              {item.isSusun ? (
+                <View style={[styles.badge, { backgroundColor: C.primaryTint }]}>
+                  <Text style={[styles.badgeText, { color: C.primary }]}>Susunan</Text>
+                </View>
+              ) : null}
               {item.isAdHoc ? (
                 <View style={[styles.badge, { backgroundColor: C.chip.warning.bg }]}>
                   <Text style={[styles.badgeText, { color: C.status.warning.fg }]}>Luar jadwal</Text>
@@ -475,12 +480,22 @@ export default function JadwalList() {
           </TouchableOpacity>
         </View>
 
-        {/* ===== Aksi utama: tambah toko di luar jadwal ===== */}
+        {/* ===== Aksi: susun jadwal sendiri · tambah toko di luar jadwal (dua jalur terpisah) ===== */}
         {canAdd ? (
-          <TouchableOpacity style={styles.addBtn} onPress={() => router.push("/jadwal/luar" as any)} activeOpacity={0.85}>
-            <AppIcon name="plus" size={16} color={C.primary} style={{ marginRight: 6 }} />
-            <Text style={styles.addBtnText}>Tambah toko di luar jadwal</Text>
-          </TouchableOpacity>
+          <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
+            <TouchableOpacity
+              style={[styles.addBtn, { flex: 1, marginTop: 0, backgroundColor: C.primary, borderColor: C.primary }]}
+              onPress={() => router.push("/jadwal/susun" as any)}
+              activeOpacity={0.85}
+            >
+              <AppIcon name="calendar" size={15} color={C.onPrimary} style={{ marginRight: 6 }} />
+              <Text style={[styles.addBtnText, { color: C.onPrimary }]}>Susun Jadwal</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.addBtn, { flex: 1, marginTop: 0 }]} onPress={() => router.push("/jadwal/luar" as any)} activeOpacity={0.85}>
+              <AppIcon name="plus" size={15} color={C.status.danger.fg} style={{ marginRight: 6 }} />
+              <Text style={styles.addBtnText}>Toko luar jadwal</Text>
+            </TouchableOpacity>
+          </View>
         ) : null}
       </View>
 

@@ -70,10 +70,10 @@ export default function SpkDetailOrderWeb() {
   const t = data.task;
   const wf = (t.workflowStatus ?? "OPEN") as string;
   const hasil = HASIL[t.hasil] ?? { label: t.hasil ?? "-", fg: A.muted, bg: A.surfaceAlt };
-  const items: any[] = t.orderItems ?? [];
+  const items: any[] = data.orderDetail?.items ?? t.orderItems ?? [];
   const isSuper = viewer?.role === "supervisor";
   const canClose = isSuper && wf === "INPG";
-  const canReopen = isSuper && wf === "CLSD";
+  const canReopen = isSuper && (wf === "CLSD" || wf === "VOID");
 
   const doClose = async () => {
     setBusy(true);

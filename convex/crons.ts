@@ -20,6 +20,11 @@ crons.daily("sync jadwal 08.05 WIB", { hourUTC: 1, minuteUTC: 5 }, internal.jadw
 // Hanya bulan berjalan + bulan sebelumnya; kalau isi sheet tidak berubah, tidak ada yang ditulis.
 crons.cron("sync produk per toko", "0 1,3,5,7,9,11 * * *", internal.produkSync.autoSync);
 
+// ===== ARSIP RAPOR PENILAIAN =====
+// 00.10 WIB (17.10 UTC) tiap hari: kalau rapor bulan lalu belum diarsipkan, kunci sekarang.
+// Efektifnya terjadi tanggal 1 pagi → nilai November beku sesuai keadaan 30 November, dst.
+crons.daily("kunci rapor bulan lalu", { hourUTC: 17, minuteUTC: 10 }, internal.penilaian.kunciBulanLalu);
+
 // ============================================================================
 // NOTIFIKASI SISTEM — hanya 5 aturan.
 // Semua pengingat lama SUDAH DIHENTIKAN: janji bayar 08.00, FU Toko bulanan

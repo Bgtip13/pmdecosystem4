@@ -6,19 +6,21 @@ import type { Colors } from "../lib/colors";
 // OPEN  = belum dikerjakan (oranye)
 // INPG  = sudah diisi, menunggu review supervisor (biru)
 // CLSD  = sudah disetujui supervisor / terkunci (hijau)
+// VOID  = dibatalkan supervisor, tidak dihitung (abu-abu)
 
-export type WorkflowStatus = "OPEN" | "INPG" | "CLSD";
+export type WorkflowStatus = "OPEN" | "INPG" | "CLSD" | "VOID";
 
 const makeTONE = (C: Colors): Record<WorkflowStatus, { bg: string; fg: string; border: string }> => (
   {
   OPEN: { bg: C.status.warning.bg, fg: C.status.warning.fg, border: C.status.warning.border },
   INPG: { bg: C.status.info.bg, fg: C.status.info.fg, border: C.status.info.border },
   CLSD: { bg: C.status.success.bg, fg: C.status.success.fg, border: C.status.success.border },
+  VOID: { bg: C.status.neutral.bg, fg: C.inkMuted, border: C.status.neutral.border },
 }
 );
 // Data lama (belum punya workflowStatus) dianggap OPEN.
 export function normalizeWf(w?: string | null): WorkflowStatus {
-  return w === "INPG" || w === "CLSD" ? w : "OPEN";
+  return w === "INPG" || w === "CLSD" || w === "VOID" ? w : "OPEN";
 }
 
 export function SpkStatusBadge({

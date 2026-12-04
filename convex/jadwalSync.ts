@@ -173,7 +173,7 @@ export const finishRun = internalMutation({
 //                                       dan malah mengunci toko itu sebulan)
 //  • baris yang punya kunjungan       → CANCELLED (tidak dihapus, jejak kerja aman)
 //  • ONGOING / DONE / CANCELLED       → TIDAK PERNAH disentuh
-//  • isAdHoc (dibuat dari app)        → TIDAK PERNAH dibatalkan sync
+//  • isAdHoc / isSusun (dari app)     → TIDAK PERNAH dibatalkan sync
 //  • tanggal < 01-10-2026             → ditolak (September pakai sistem lama)
 export const importRows = internalMutation({
   args: { rows: v.array(ROW_V) },
@@ -333,7 +333,7 @@ export const importRows = internalMutation({
     //    Baris yang MASIH punya kunjungan tidak dihapus (dipertahankan sebagai jejak).
     for (const e of existing) {
       if (e.status !== "PLANNED") continue;
-      if (e.isAdHoc) continue;                                        // jangan sentuh kunjungan dari app
+      if (e.isAdHoc || e.isSusun) continue;                           // jangan sentuh kunjungan/susunan dari app
       if (e.dateLocked || e.editedAt != null) { keptManual++; continue; } // keputusan supervisor di app
       if (fresh.has(e.monthKey + "||" + e.storeKey)) continue;
       if (e.visitId) {
@@ -353,7 +353,7 @@ export const importRows = internalMutation({
     for (const e of existing) {
       if (purged >= PURGE_MAX) break;
       if (e.status !== "CANCELLED") continue;
-      if (e.isAdHoc || e.visitId) continue;                           // jangan buang jejak kerja
+      if (e.isAdHoc || e.isSusun || e.visitId) continue;              // jangan buang jejak kerja
       if (e.dateLocked || e.editedAt != null) continue;               // jangan buang pembatalan dari app
       await ctx.db.delete(e._id);
       purged++;

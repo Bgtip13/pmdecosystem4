@@ -58,7 +58,7 @@ export default function TambahLuarJadwal() {
 
   const results = useQuery(
     api.jadwal.searchStores,
-    qDeb.length >= 2 ? { q: qDeb, limit: 20 } : "skip"
+    qDeb.length >= 2 ? { q: qDeb, limit: 20, dateKey: dk } : "skip"
   ) as any;
 
   const back = () => {

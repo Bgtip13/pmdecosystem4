@@ -422,6 +422,12 @@ export default function JadwalKartu() {
             value={data.piutang == null ? "-" : `${rupiah(data.piutang)}${data.usia != null ? `  •  ${data.usia} hari` : ""}`}
             color={data.piutang == null ? C.inkMuted : C.status.danger.fg}
           />
+          {data.piutang != null && data.piutangSyncedAt ? (
+            <Row
+              label="Sumber piutang"
+              value={`ALL PIUTANG · ${data.piutangTagihan ?? 1} tagihan · sinkron ${new Date(data.piutangSyncedAt).toLocaleString("id-ID", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}`}
+            />
+          ) : null}
           <Row label="Omset Bln ini" value={rupiah(s.act)} />
           <Row label="Target" value={rupiah(s.target)} last />
         </View>

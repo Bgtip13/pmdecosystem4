@@ -51,20 +51,30 @@ export function BulkToggle({ onPress }: { onPress: () => void }) {
   );
 }
 
-// ===== Bar bawah: jumlah + tombol setujui =====
+// ===== Bar bawah: jumlah + aksi =====
 // Menempel di bawah layar; TabBar disembunyikan saat mode pilih agar tidak bertumpuk.
+// Tanpa onVoid → satu tombol (CLSD) seperti semula. Dengan onVoid → DUA aksi:
+//   CLSD (setujui, hijau) dan VOID (batalkan, merah — khusus supervisor).
+// closeCount / voidCount = jumlah tugas yang benar-benar akan diproses tiap aksi
+// (CLSD hanya menyentuh INPG; VOID menyentuh OPEN + INPG).
 export function BulkBar({
   count, label = "Setujui (CLSD)", onAll, onClose, onCancel,
+  onVoid, closeCount, voidCount,
 }: {
   count: number;
   label?: string;
   onAll: () => void;
   onClose: () => void;
   onCancel: () => void;
+  onVoid?: () => void;
+  closeCount?: number;
+  voidCount?: number;
 }) {
   const C = useColors();
   const b = useStyles(createB);
   const insets = useSafeAreaInsets();
+  const nClose = closeCount ?? count;
+  const nVoid = voidCount ?? count;
   return (
     <View style={[b.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
       <View style={b.row}>
@@ -76,13 +86,32 @@ export function BulkBar({
           <Text style={b.link}>Batal</Text>
         </TouchableOpacity>
       </View>
-      <TouchableOpacity
-        style={[b.btn, !count && { opacity: 0.45 }]}
-        onPress={onClose}
-        disabled={!count}
-      >
-        <Text style={b.btnText}>{label}{count ? ` (${count})` : ""}</Text>
-      </TouchableOpacity>
+      {onVoid ? (
+        <View style={b.btnRow}>
+          <TouchableOpacity
+            style={[b.btn, b.btnHalf, !nClose && { opacity: 0.45 }]}
+            onPress={onClose}
+            disabled={!nClose}
+          >
+            <Text style={b.btnText}>CLSD{nClose ? ` (${nClose})` : ""}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[b.btn, b.btnHalf, b.btnVoid, !nVoid && { opacity: 0.45 }]}
+            onPress={onVoid}
+            disabled={!nVoid}
+          >
+            <Text style={b.btnText}>VOID{nVoid ? ` (${nVoid})` : ""}</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <TouchableOpacity
+          style={[b.btn, !count && { opacity: 0.45 }]}
+          onPress={onClose}
+          disabled={!count}
+        >
+          <Text style={b.btnText}>{label}{count ? ` (${count})` : ""}</Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 }
@@ -108,4 +137,7 @@ const createB = (C: Colors) => StyleSheet.create({
   count: { fontSize: 12, fontWeight: "800", color: C.ink },
   btn: { backgroundColor: C.status.success.fg, borderRadius: R.md, paddingVertical: 12, alignItems: "center", marginTop: 8 },
   btnText: { color: C.onPrimary, fontWeight: "800", fontSize: 14 },
+  btnRow: { flexDirection: "row", gap: 10, marginTop: 8 },
+  btnHalf: { flex: 1, marginTop: 0 },
+  btnVoid: { backgroundColor: C.status.danger.fg },
 });

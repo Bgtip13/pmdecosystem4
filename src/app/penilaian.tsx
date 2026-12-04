@@ -2,13 +2,16 @@ import IOSSpinner from "../components/IOSSpinner";
 import { useEffect, useState } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from "react-native";
 import { useRouter } from "expo-router";
-import { useQuery, useAction } from "convex/react";
+import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import TabBar from "../components/TabBar";
 import AppIcon from "../components/AppIcon";
 import { theme } from "../lib/theme";
 import { TOP_PAD } from "../lib/layout";
 import { isOwnerLike } from "../lib/roles";
+import { useRapor } from "../components/rapor/useRapor";
+import { PeriodeBar, LockBanner, SkorHero, RincianInteraktif } from "../components/rapor/RaporParts";
+import { bandingSkor } from "../lib/rapor";
 
 import { useColors, useStyles } from "../lib/themeContext";
 import type { Colors } from "../lib/colors";
@@ -72,29 +75,15 @@ export default function PenilaianSaya() {
   const s = useStyles(createS);
   const router = useRouter();
   const viewer = useQuery(api.users.viewer) as any;
-  const run = useAction(api.penilaian.monthly);
 
   const now = monthKeyNow();
   const [mk, setMk] = useState(now);
-  const [data, setData] = useState<any>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
 
   const role = viewer?.role;
   const bolehSendiri = role === "field" || role === "telemarketing";
   const boleh = bolehSendiri || role === "supervisor" || isOwnerLike(role);
 
-  useEffect(() => {
-    if (!bolehSendiri) return;
-    let alive = true;
-    setErr(null);
-    setLoading(true);
-    run({ monthKey: mk })
-      .then((r: any) => { if (alive) setData(r); })
-      .catch((e: any) => { if (alive) setErr(e?.message ? String(e.message) : "Gagal memuat penilaian."); })
-      .finally(() => { if (alive) setLoading(false); });
-    return () => { alive = false; };
-  }, [bolehSendiri, mk]);
+  const { data, prev, err, loading, reload } = useRapor(mk, bolehSendiri);
 
   if (!viewer) return <View style={s.center}><IOSSpinner size="large" color={C.primary} /></View>;
 
@@ -115,18 +104,8 @@ export default function PenilaianSaya() {
   const isField = (data?.selfKind ?? (role === "field" ? "field" : "tele")) === "field";
 
   const monthBar = (
-    <View style={s.monthBar}>
-      <TouchableOpacity style={s.monthBtn} onPress={() => setMk((k) => shiftMonth(k, -1))}>
-        <Text style={s.monthArrow}>‹</Text>
-      </TouchableOpacity>
-      <Text style={s.monthLabel}>{monthLabel(mk)}</Text>
-      <TouchableOpacity
-        style={[s.monthBtn, mk >= now && { opacity: 0.35 }]}
-        onPress={() => mk < now && setMk((k) => shiftMonth(k, 1))}
-        disabled={mk >= now}
-      >
-        <Text style={s.monthArrow}>›</Text>
-      </TouchableOpacity>
+    <View style={{ marginTop: 10 }}>
+      <PeriodeBar mk={mk} now={now} onChange={setMk} />
     </View>
   );
 
@@ -156,7 +135,7 @@ export default function PenilaianSaya() {
             </TouchableOpacity>
           </View>
         ) : err ? (
-          <Text style={s.err}>{err}</Text>
+          <Text style={s.err} onPress={reload}>{err} · ketuk untuk coba lagi</Text>
         ) : !data ? (
           <View style={[s.card, { flexDirection: "row", alignItems: "center", gap: 8 }]}>
             <IOSSpinner size="small" color={C.primary} />
@@ -173,27 +152,11 @@ export default function PenilaianSaya() {
         ) : (
           <>
             {/* ===== Skor ===== */}
-            <View style={s.hero}>
-              <View style={{ alignItems: "center" }}>
-                <Text style={[s.heroScore, { color: person.skor >= ON_TRACK_MIN ? C.status.success.fg : C.status.warning.fg }]}>{person.skor}</Text>
-                <Text style={s.heroUnit}>dari 100</Text>
-              </View>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <View style={[s.badge, { backgroundColor: person.skor >= ON_TRACK_MIN ? C.status.success.bg : C.status.warning.bg, borderColor: person.skor >= ON_TRACK_MIN ? C.status.success.border : C.status.warning.border }]}>
-                  <Text style={[s.badgeText, { color: person.skor >= ON_TRACK_MIN ? C.status.success.fg : C.status.warning.fg }]}>
-                    {person.skor >= ON_TRACK_MIN ? "ON TRACK" : "PERLU PERHATIAN"}
-                  </Text>
-                </View>
-                <Text style={s.heroHint}>
-                  {person.skor >= ON_TRACK_MIN
-                    ? "Kinerja bulan ini sudah melewati ambang on track. Pertahankan!"
-                    : `Butuh ${ON_TRACK_MIN - person.skor} poin lagi untuk on track. Lihat komponen di bawah untuk tahu yang perlu dinaikkan.`}
-                </Text>
-              </View>
-            </View>
+            <SkorHero person={person} banding={bandingSkor(person, prev, isField ? "field" : "tele")} />
+            <LockBanner data={data} mk={mk} />
 
             {!data.omsetTersedia ? (
-              <Text style={s.warn}>Sheet omset (PCP) tidak bisa ditarik — komponen omset dilewati sementara.</Text>
+              <Text style={s.warn}>{data.terkunci ? "Omset tidak ikut dinilai pada arsip bulan ini — bobot komponen lain dinormalisasi ulang." : "Sheet omset (PCP) tidak bisa ditarik — komponen omset dilewati sementara."}</Text>
             ) : null}
 
             {/* ===== Ringkasan ===== */}
@@ -219,24 +182,9 @@ export default function PenilaianSaya() {
               <Line label="Rata-rata mingguan" value={`${shortRp(person.omsetMingguAct)} (${pctText(person.omsetMingguPct)})`} />
             </View>
 
-            {/* ===== Rincian komponen ===== */}
-            <Text style={s.section}>Rincian penilaian</Text>
-            {(person.komponen ?? []).map((k: any) => (
-              <View key={k.key} style={s.comp}>
-                <View style={s.compHead}>
-                  <Text style={s.compLabel}>{k.label}</Text>
-                  <Text style={[s.compPct, { color: warna(C, k.pct) }]}>{pctText(k.pct)}</Text>
-                </View>
-                <Bar pct={k.pct ?? 0} color={warna(C, k.pct)} />
-                <View style={s.compMeta}>
-                  <Text style={s.compNilai}>{k.nilai}</Text>
-                  <Text style={s.compWeight}>bobot {k.bobot}%</Text>
-                </View>
-                {k.target ? <Text style={s.compTarget}>Target: {k.target}</Text> : null}
-                <Text style={s.compNote}>{k.penjelasan}</Text>
-                <Text style={s.compSource}>Sumber: {k.sumber}</Text>
-              </View>
-            ))}
+            {/* ===== Rincian komponen (interaktif) ===== */}
+            <Text style={s.section}>Rincian penilaian · ketuk untuk detail</Text>
+            <RincianInteraktif komponen={person.komponen ?? []} />
 
             {/* ===== Omset ===== */}
             <Text style={s.section}>Omset & porsi kiriman</Text>

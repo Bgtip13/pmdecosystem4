@@ -8,6 +8,11 @@ const AREA = v.union(v.literal("SOLO"), v.literal("DIY"), v.literal("SEMARANG"))
 // OPEN = belum dikerjakan · INPG = sudah diisi, menunggu review · CLSD = sudah disetujui
 const WORKFLOW = v.union(v.literal("OPEN"), v.literal("INPG"), v.literal("CLSD"));
 
+// SPK Admin (piutang + follow-up orderan) punya satu status tambahan:
+// VOID = tugas dibatalkan supervisor (mis. dobel / salah tarik / tidak relevan).
+// VOID tidak dihitung sebagai tugas, tidak ikut penilaian, dan bisa dikembalikan ke OPEN.
+const TASK_WORKFLOW = v.union(v.literal("OPEN"), v.literal("INPG"), v.literal("CLSD"), v.literal("VOID"));
+
 export default defineSchema({
   ...authTables,
 
@@ -144,8 +149,8 @@ export default defineSchema({
     usia: v.optional(v.number()),
     day: v.string(),
     status: v.union(v.literal("pending"), v.literal("done")),
-    // ← FASE 1: OPEN (status pending) · INPG (status pending) · CLSD (status done → riwayat)
-    workflowStatus: v.optional(WORKFLOW),
+    // ← FASE 1: OPEN (status pending) · INPG (status pending) · CLSD (status done → riwayat) · VOID (status done, dibatalkan supervisor)
+    workflowStatus: v.optional(TASK_WORKFLOW),
     hasil: v.optional(v.union(v.literal("janji_bayar"), v.literal("lunas"), v.literal("cicil"), v.literal("no_respon"))),
     promiseDate: v.optional(v.string()),
     payMethod: v.optional(v.union(v.literal("tunai"), v.literal("transfer"))),
@@ -196,7 +201,7 @@ export default defineSchema({
     visitMetWith: v.optional(v.string()),
     status: v.union(v.literal("pending"), v.literal("done")),
     // ← FASE 1: aturan sama seperti piutang
-    workflowStatus: v.optional(WORKFLOW),
+    workflowStatus: v.optional(TASK_WORKFLOW),
     hasil: v.optional(v.union(
       v.literal("order_masuk"), v.literal("order_tambah"),
       v.literal("tidak_order"), v.literal("no_respon")
@@ -301,7 +306,8 @@ export default defineSchema({
     retur: v.optional(v.number()),
     usia: v.optional(v.number()),
     syncedAt: v.number(),
-  }).index("by_area", ["area"]),
+  }).index("by_area", ["area"])
+    .index("by_area_store", ["area", "storeName"]),
 
   // Satu baris = metadata snapshot terakhir (sumber, waktu, jumlah).
   piutang_all_meta: defineTable({
@@ -504,6 +510,10 @@ export default defineSchema({
     ),
     visitId: v.optional(v.id("visits")),
     isAdHoc: v.optional(v.boolean()),       // true = kunjungan luar jadwal (dibuat dari app)
+    // true = jadwal SUSUNAN sendiri (menu "Susun Jadwal"). Beda jalur dari isAdHoc:
+    // bukan toko "luar jadwal", melainkan rencana kunjungan yang disusun user
+    // sebelum harinya. Tidak pernah dibatalkan/dihapus oleh sync sheet.
+    isSusun: v.optional(v.boolean()),
     noSpk: v.optional(v.string()),          // mis. "SPK-20261005-SOLO-03" — dibentuk sekali, TIDAK berubah saat digeser
 
     // ===== Suntingan supervisor dari aplikasi (sheet hanya untuk input) =====
@@ -583,6 +593,20 @@ export default defineSchema({
   })
     .index("by_requested", ["requestedAt"])
     .index("by_status", ["status", "requestedAt"]),
+  // ===== ARSIP RAPOR PENILAIAN (terkunci per bulan) =====
+  // Rapor bulan yang SUDAH LEWAT dibekukan sesuai keadaan di akhir bulan itu
+  // (mis. November → 30 Nov, Oktober → 31 Okt). Setelah ada arsip, rapor bulan itu
+  // dibaca dari sini, bukan dihitung ulang — jadi CLSD/VOID/sheet yang berubah
+  // belakangan tidak ikut mengubah nilai.
+  penilaian_arsip: defineTable({
+    monthKey: v.string(),          // "YYYY-MM"
+    cutoffDay: v.string(),         // tanggal akhir bulan acuan, mis. "2026-11-30"
+    lockedAt: v.number(),
+    lockedLate: v.boolean(),       // true = dikunci setelah tanggal 1 bulan berikutnya
+    omsetIncluded: v.boolean(),    // false = komponen omset tidak ikut (sheet PCP sudah bukan bulan itu)
+    data: v.any(),                 // hasil computeMonthly (semua sales & telemarketing)
+  }).index("by_month", ["monthKey"]),
+
   // ===== PRODUK PER TOKO (disinkron dari sheet "PRODUK" tiap tab bulan) =====
   // HP tidak pernah membaca Google Sheet. Server menyinkron sheet → tiga tabel kecil
   // di bawah, lalu layar membaca bertahap: toko → bulan → brand → barang.

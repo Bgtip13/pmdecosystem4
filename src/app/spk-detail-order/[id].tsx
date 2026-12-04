@@ -55,13 +55,14 @@ export default function SpkDetailOrder() {
 
   const t = data.task;
   const hasil = HASIL[t.hasil] ?? { label: t.hasil ?? "-", color: C.inkMuted, bg: C.status.neutral.bg };
-  const jmlOrder = t.orderItems?.length ?? 0;
+  const orderItems: any[] = data.orderDetail?.items ?? t.orderItems ?? [];
+  const jmlOrder = orderItems.length;
 
   // ===== FASE 1: status pekerjaan =====
   const wf = (t.workflowStatus ?? "OPEN") as string;
   const isSuper = viewer?.role === "supervisor";
   const canClose = isSuper && wf === "INPG";
-  const canReopen = isSuper && wf === "CLSD";
+  const canReopen = isSuper && (wf === "CLSD" || wf === "VOID");
 
   const doClose = () => {
     Alert.alert(
@@ -137,8 +138,11 @@ export default function SpkDetailOrder() {
           <Row label="Jumlah kunjungan" value={t.visitCount != null ? `${t.visitCount}×` : "-"} />
           <Row
             label="Hasil kunjungan"
-            value={t.ordered ? `Order ${jmlOrder} produk` : t.visitReason ? (REASON[t.visitReason] ?? t.visitReason) : "Tidak order"}
+            value={(data.orderDetail?.ordered ?? t.ordered) ? `Order ${jmlOrder} produk` : t.visitReason ? (REASON[t.visitReason] ?? t.visitReason) : "Tidak order"}
           />
+          {jmlOrder > 0 ? (
+            <Row label="Item diorder" value={orderItems.map((it: any, i: number) => `${i + 1}. ${it.product}${it.qty != null ? ` × ${it.qty}` : ""}`).join("\n")} />
+          ) : null}
           <Row label="Bertemu" value={t.visitMetWith ? (MET[t.visitMetWith] ?? t.visitMetWith) : "-"} />
         </View>
 

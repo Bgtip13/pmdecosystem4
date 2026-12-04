@@ -9,7 +9,8 @@ import { fetch as expoFetch } from "expo/fetch";
 import { api } from "../../../convex/_generated/api";
 import TabBar from "../../components/TabBar";
 import AppIcon from "../../components/AppIcon";
-import { SpkStatusBadge } from "../../components/SpkWorkflow";
+import { SpkStatusBadge, normalizeWf } from "../../components/SpkWorkflow";
+import VoidReasonModal from "../../components/VoidReasonModal";
 import { useBulkSelect, BulkBar, BulkToggle, SelectBox } from "../../components/BulkSelect";
 import { toFriendlyError } from "../../lib/msg";
 import { theme } from "../../lib/theme";
@@ -150,6 +151,9 @@ export default function Spk() {
   const closeTaskMany = useMutation(api.piutang.supervisorCloseMany);
   const closeOrderTaskMany = useMutation(api.orderFollowups.supervisorCloseMany);
   const closeVisitMany = useMutation(api.visits.supervisorCloseMany);
+  // ← VOID (batalkan tugas) — khusus supervisor; dipakai untuk satu kartu maupun pilih banyak
+  const voidTaskMany = useMutation(api.piutang.supervisorVoidMany);
+  const voidOrderMany = useMutation(api.orderFollowups.supervisorVoidMany);
 
   const generateUploadUrl = useMutation(api.files.generateUploadUrl);
 
@@ -177,6 +181,11 @@ export default function Spk() {
   const bulkJenis: "p" | "o" | null =
     adminFilter === "piutang" ? "p" : adminFilter === "order" ? "o" : null;
   const bulkKey = `${bulk.pilih}|${[...bulk.terpilih].join(",")}`; // extraData FlatList
+  // ← VOID: modal alasan. kind = jenis tugas, ids = tugas yang akan di-VOID, fromBulk = dari mode pilih banyak
+  const [voidReq, setVoidReq] = useState<{ kind: "p" | "o"; ids: any[]; label: string; fromBulk: boolean } | null>(null);
+  const [voidBusy, setVoidBusy] = useState(false);
+  // Tugas yang masih bisa di-VOID: Belum (OPEN) atau menunggu review (INPG). CLSD/VOID tidak.
+  const bisaVoid = (x: any) => !!x && (normalizeWf(x.workflowStatus) === "OPEN" || normalizeWf(x.workflowStatus) === "INPG");
   // ← Bulk select Riwayat Kunjungan (setujui banyak kunjungan INPG sekaligus)
   const bulkV = useBulkSelect();
   const bulkVKey = `${bulkV.pilih}|${[...bulkV.terpilih].join(",")}`;
@@ -699,11 +708,10 @@ export default function Spk() {
     // Status gabungan semua tagihan (INPG > OPEN > CLSD)
     const wfs = [...ps.map((x: any) => x.workflowStatus), od?.workflowStatus].filter(Boolean) as string[];
     const st = wfs.includes("INPG") ? "INPG" : wfs.includes("OPEN") ? "OPEN" : wfs.includes("CLSD") ? "CLSD" : "OPEN";
-    const jenisWf =
-      bulkJenis === "p"
-        ? psInpg.length > 0 ? "INPG" : ps[0]?.workflowStatus
-        : od?.workflowStatus;
-    const bisaPilih = bulk.pilih && !!bulkJenis && jenisWf === "INPG";
+    // Bisa dipilih kalau ada tugas yang bisa di-CLSD (INPG) ATAU di-VOID (OPEN/INPG) pada jenis terpilih.
+    const psVoidable = ps.filter(bisaVoid);
+    const bisaPilih =
+      bulk.pilih && !!bulkJenis && (bulkJenis === "p" ? psVoidable.length > 0 : bisaVoid(od));
 
     return (
       <View style={styles.admCard}>
@@ -813,13 +821,39 @@ export default function Spk() {
                 <Text style={styles.admBodyLine}>
                   Kunjungan {od.visitDay || "H-1"} • {od.salesName || "-"}{od.visitCount > 1 ? ` (${od.visitCount}x)` : ""}
                 </Text>
-                <Text style={styles.admBodyLine}>
-                  {od.ordered === true
-                    ? `Order ${od.orderItems?.length ?? 0} produk`
-                    : od.visitMetWith === "toko_tutup"
-                      ? "Toko tutup saat dikunjungi"
-                      : (od.visitReason ? (REASON_LABEL[od.visitReason] ?? od.visitReason) : "Tidak order")}
-                </Text>
+                {(() => {
+                  const dt: any = od.orderDetail;
+                  const isOrdered = dt ? dt.ordered === true : od.ordered === true;
+                  const its: any[] = dt?.items ?? od.orderItems ?? [];
+                  if (!isOrdered) {
+                    return (
+                      <Text style={styles.admBodyLine}>
+                        {od.visitMetWith === "toko_tutup"
+                          ? "Toko tutup saat dikunjungi"
+                          : (od.visitReason ? (REASON_LABEL[od.visitReason] ?? od.visitReason) : "Tidak order")}
+                      </Text>
+                    );
+                  }
+                  return (
+                    <View style={styles.orderBox}>
+                      <Text style={styles.orderBoxTitle}>
+                        ORDER {its.length} PRODUK{dt?.totalQty ? ` • ${dt.totalQty} pcs` : ""}
+                      </Text>
+                      {its.length === 0 ? (
+                        <Text style={styles.admBodyLine}>Rincian produk tidak tercatat di kunjungan.</Text>
+                      ) : (
+                        its.map((it: any, i: number) => (
+                          <View key={`${it.product}-${i}`} style={styles.orderItemRow}>
+                            <Text style={styles.orderItemNo}>{i + 1}.</Text>
+                            <Text style={styles.orderItemName}>{it.product}</Text>
+                            {it.qty != null ? <Text style={styles.orderItemQty}>× {it.qty}</Text> : null}
+                          </View>
+                        ))
+                      )}
+                      <Text style={styles.orderBoxSrc}>Dari data SPK kunjungan sales {od.visitDay || "H-1"}</Text>
+                    </View>
+                  );
+                })()}
 
                 {(od as any).workflowStatus === "INPG" ? (
                   <View style={styles.reviewBox}>
@@ -878,6 +912,35 @@ export default function Spk() {
               <TouchableOpacity style={styles.actBtn} onPress={() => onCloseOrder(od)}>
                 <AppIcon name="check" size={13} color={C.status.success.fg} style={{ marginRight: 5 }} />
                 <Text style={[styles.actBtnText, { color: C.status.success.fg }]}>Setujui Orderan</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        ) : null}
+
+        {/* ← VOID satu kartu (khusus supervisor): batalkan tugas yang masih Belum / menunggu review */}
+        {!bulk.pilih && isSuper && (psVoidable.length > 0 || bisaVoid(od)) ? (
+          <View style={styles.actRow}>
+            {psVoidable.length > 0 ? (
+              <TouchableOpacity
+                style={[styles.actBtn, { borderColor: C.status.danger.border }]}
+                onPress={() => setVoidReq({
+                  kind: "p", ids: psVoidable.map((x: any) => x._id), fromBulk: false,
+                  label: `Piutang "${g.storeName}"${psVoidable.length > 1 ? ` (${psVoidable.length} tagihan)` : ""}`,
+                })}
+              >
+                <AppIcon name="close" size={13} color={C.status.danger.fg} style={{ marginRight: 5 }} />
+                <Text style={[styles.actBtnText, { color: C.status.danger.fg }]}>
+                  {psVoidable.length > 1 ? `VOID Piutang (${psVoidable.length})` : "VOID Piutang"}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+            {bisaVoid(od) ? (
+              <TouchableOpacity
+                style={[styles.actBtn, { borderColor: C.status.danger.border }]}
+                onPress={() => setVoidReq({ kind: "o", ids: [od._id], fromBulk: false, label: `Orderan "${g.storeName}"` })}
+              >
+                <AppIcon name="close" size={13} color={C.status.danger.fg} style={{ marginRight: 5 }} />
+                <Text style={[styles.actBtnText, { color: C.status.danger.fg }]}>VOID Orderan</Text>
               </TouchableOpacity>
             ) : null}
           </View>
@@ -1034,7 +1097,9 @@ export default function Spk() {
       ? "INPG"
       : allRows.some((r: any) => r?.task?.workflowStatus === "OPEN")
         ? "OPEN"
-        : "CLSD";
+        : allRows.length > 0 && allRows.every((r: any) => r?.task?.workflowStatus === "VOID")
+          ? "VOID"
+          : "CLSD";
 
     return (
       <View style={styles.histCard}>
@@ -1083,9 +1148,9 @@ export default function Spk() {
                   <View style={[styles.typeChip, { backgroundColor: C.dangerTint }]}>
                     <Text style={[styles.typeChipText, { color: C.status.danger.fg }]}>PIUTANG</Text>
                   </View>
-                  <View style={[styles.hasilChip, { backgroundColor: HASIL_BG[t.hasil] ?? C.status.neutral.bg }]}>
-                    <Text style={[styles.hasilText, { color: HASIL_TX[t.hasil] ?? C.inkMuted }]}>
-                      {HASIL_LABEL[t.hasil] ?? t.hasil ?? "-"}
+                  <View style={[styles.hasilChip, { backgroundColor: t.workflowStatus === "VOID" ? C.chip.danger.bg : (HASIL_BG[t.hasil] ?? C.status.neutral.bg) }]}>
+                    <Text style={[styles.hasilText, { color: t.workflowStatus === "VOID" ? C.status.danger.fg : (HASIL_TX[t.hasil] ?? C.inkMuted) }]}>
+                      {t.workflowStatus === "VOID" ? `VOID${t.reviewNote ? " • " + t.reviewNote : ""}` : (HASIL_LABEL[t.hasil] ?? t.hasil ?? "-")}
                       {t.hasil === "janji_bayar" && t.promiseDate ? " • " + t.promiseDate : ""}
                       {t.payMethod ? " • " + t.payMethod : ""}
                     </Text>
@@ -1115,10 +1180,10 @@ export default function Spk() {
                     <AppIcon name="refresh" size={13} color={C.inkSoft} style={{ marginRight: 5 }} />
                     <Text style={styles.actBtnText}>Buka Kembali</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.actBtn} onPress={() => openEdit(t)}>
+                  {t.workflowStatus !== "VOID" ? <TouchableOpacity style={styles.actBtn} onPress={() => openEdit(t)}>
                     <AppIcon name="edit" size={13} color={C.inkSoft} style={{ marginRight: 5 }} />
                     <Text style={styles.actBtnText}>Edit Hasil</Text>
-                  </TouchableOpacity>
+                  </TouchableOpacity> : null}
                 </View>
               ) : null}
             </View>
@@ -1136,9 +1201,9 @@ export default function Spk() {
                   <View style={[styles.typeChip, { backgroundColor: C.chip.info.bg }]}>
                     <Text style={[styles.typeChipText, { color: C.chip.info.fg }]}>ORDERAN</Text>
                   </View>
-                  <View style={[styles.hasilChip, { backgroundColor: ORDER_HASIL_BG[t.hasil] ?? C.status.neutral.bg }]}>
-                    <Text style={[styles.hasilText, { color: ORDER_HASIL_TX[t.hasil] ?? C.inkMuted }]}>
-                      {ORDER_HASIL_LABEL[t.hasil] ?? t.hasil ?? "-"}
+                  <View style={[styles.hasilChip, { backgroundColor: t.workflowStatus === "VOID" ? C.chip.danger.bg : (ORDER_HASIL_BG[t.hasil] ?? C.status.neutral.bg) }]}>
+                    <Text style={[styles.hasilText, { color: t.workflowStatus === "VOID" ? C.status.danger.fg : (ORDER_HASIL_TX[t.hasil] ?? C.inkMuted) }]}>
+                      {t.workflowStatus === "VOID" ? `VOID${t.reviewNote ? " • " + t.reviewNote : ""}` : (ORDER_HASIL_LABEL[t.hasil] ?? t.hasil ?? "-")}
                     </Text>
                   </View>
                 </View>
@@ -1168,10 +1233,10 @@ export default function Spk() {
                     <AppIcon name="refresh" size={13} color={C.inkSoft} style={{ marginRight: 5 }} />
                     <Text style={styles.actBtnText}>Buka Kembali</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.actBtn} onPress={() => openOrder(t, true, shot, oleh)}>
+                  {t.workflowStatus !== "VOID" ? <TouchableOpacity style={styles.actBtn} onPress={() => openOrder(t, true, shot, oleh)}>
                     <AppIcon name="edit" size={13} color={C.inkSoft} style={{ marginRight: 5 }} />
                     <Text style={styles.actBtnText}>Edit Hasil</Text>
-                  </TouchableOpacity>
+                  </TouchableOpacity> : null}
                 </View>
               ) : null}
             </View>
@@ -1304,7 +1369,10 @@ export default function Spk() {
           : [g.order?._id]
       )
       .filter(Boolean) as any[];
-    if (!ids.length) return;
+    if (!ids.length) {
+      Alert.alert("Tidak ada yang bisa di-CLSD", "CLSD hanya untuk tugas yang menunggu review (INPG). Untuk tugas yang masih Belum, pakai VOID kalau memang mau dibatalkan.");
+      return;
+    }
     Alert.alert(
       `Setujui ${ids.length} tugas sekaligus? (CLSD)`,
       "Tugas terpilih akan ditutup dan pindah ke Riwayat. Petugas tidak bisa mengedit lagi.",
@@ -1329,6 +1397,48 @@ export default function Spk() {
         },
       ]
     );
+  };
+
+  // ===== Hitungan untuk bar pilih banyak: CLSD hanya INPG, VOID = OPEN + INPG =====
+  const bulkPicked = adminShown.filter((g: any) => bulk.terpilih.has(g.key));
+  const bulkInpgIds: any[] = !bulkJenis ? [] : bulkPicked.flatMap((g: any) =>
+    bulkJenis === "p"
+      ? g.piutang.filter((x: any) => x.workflowStatus === "INPG").map((x: any) => x._id)
+      : g.order?.workflowStatus === "INPG" ? [g.order._id] : []);
+  const bulkVoidIds: any[] = !bulkJenis ? [] : bulkPicked.flatMap((g: any) =>
+    bulkJenis === "p"
+      ? g.piutang.filter(bisaVoid).map((x: any) => x._id)
+      : bisaVoid(g.order) ? [g.order._id] : []);
+
+  // ===== VOID massal: buka modal alasan =====
+  const onVoidMany = () => {
+    if (!bulkJenis || !bulkVoidIds.length) return;
+    setVoidReq({
+      kind: bulkJenis, ids: bulkVoidIds, fromBulk: true,
+      label: `${bulkVoidIds.length} tugas ${bulkJenis === "p" ? "piutang" : "orderan"}`,
+    });
+  };
+
+  // ===== VOID: eksekusi setelah alasan diisi =====
+  const doVoid = async (reason: string) => {
+    if (!voidReq) return;
+    setVoidBusy(true);
+    try {
+      const r: any = voidReq.kind === "p"
+        ? await voidTaskMany({ taskIds: voidReq.ids, reason })
+        : await voidOrderMany({ taskIds: voidReq.ids, reason });
+      const fromBulk = voidReq.fromBulk;
+      setVoidReq(null);
+      if (fromBulk) bulk.reset();
+      Alert.alert(
+        "VOID selesai",
+        `${r?.voided ?? voidReq.ids.length} tugas di-VOID${r?.skippedCount ? `, ${r.skippedCount} dilewati (sudah CLSD).` : "."}\nBisa dikembalikan dari Riwayat.`
+      );
+    } catch (e: any) {
+      Alert.alert("Gagal VOID", toFriendlyError(e));
+    } finally {
+      setVoidBusy(false);
+    }
   };
 
   // ===== Riwayat Kunjungan: setujui banyak kunjungan sekaligus =====
@@ -1605,7 +1715,7 @@ export default function Spk() {
                     <View style={{ marginBottom: 10 }}>
                       <BulkToggle onPress={bulk.buka} />
                       <Text style={styles.cronNote}>
-                        Hanya tugas berstatus menunggu review (INPG) yang bisa dipilih.
+                        Pilih banyak tugas lalu pilih aksi: CLSD (setujui, hanya yang menunggu review/INPG) atau VOID (batalkan, untuk Belum & INPG).
                       </Text>
                     </View>
                   ) : (
@@ -1716,26 +1826,35 @@ export default function Spk() {
 
       <TabBar active="spk" />
 
-      {/* ================= BULK BAR (CLSD massal) ================= */}
+      {/* ================= BULK BAR (CLSD + VOID massal) ================= */}
       {bulk.pilih && bulkJenis ? (
         <BulkBar
-          label={bulkJenis === "p" ? "Setujui tagihan" : "Setujui orderan"}
           count={bulk.terpilih.size}
+          closeCount={bulkInpgIds.length}
+          voidCount={bulkVoidIds.length}
           onAll={() =>
             bulk.pilihSemua(
               adminShown
                 .filter((g: any) =>
-                  bulkJenis === "p"
-                    ? g.piutang.some((x: any) => x.workflowStatus === "INPG")
-                    : g.order?.workflowStatus === "INPG"
+                  bulkJenis === "p" ? g.piutang.some(bisaVoid) : bisaVoid(g.order)
                 )
                 .map((g: any) => g.key)
             )
           }
           onCancel={bulk.reset}
           onClose={onCloseMany}
+          onVoid={onVoidMany}
         />
       ) : null}
+
+      <VoidReasonModal
+        visible={!!voidReq}
+        title="VOID tugas?"
+        subtitle={voidReq ? `${voidReq.label} akan dibatalkan dan keluar dari antrean.` : undefined}
+        busy={voidBusy}
+        onClose={() => setVoidReq(null)}
+        onConfirm={doVoid}
+      />
 
       {/* ================= BULK BAR (CLSD massal kunjungan) ================= */}
       {bulkV.pilih && effSec === "riwayat" ? (
@@ -2133,6 +2252,13 @@ const createStyles = (C: Colors) => StyleSheet.create({
   admBodyRow: { paddingTop: 10 },
   admBodyTitle: { fontSize: 10, fontWeight: "900", color: C.status.danger.fg, letterSpacing: 0.4 },
   admBodyLine: { fontSize: 12, color: C.inkSoft, marginTop: 3, lineHeight: 17 },
+  orderBox: { backgroundColor: C.chip.info.bg, borderWidth: 1, borderColor: C.status.info.border, borderRadius: R.md, padding: 10, marginTop: 6 },
+  orderBoxTitle: { fontSize: 10.5, fontWeight: "900", color: C.chip.info.fg, letterSpacing: 0.4, marginBottom: 4 },
+  orderItemRow: { flexDirection: "row", alignItems: "flex-start", paddingVertical: 2 },
+  orderItemNo: { width: 20, fontSize: 12, fontWeight: "800", color: C.inkMuted },
+  orderItemName: { flex: 1, fontSize: 12.5, fontWeight: "700", color: C.ink, lineHeight: 18 },
+  orderItemQty: { fontSize: 12, fontWeight: "800", color: C.chip.info.fg, marginLeft: 8 },
+  orderBoxSrc: { fontSize: 10, color: C.inkMuted, marginTop: 6 },
   reviewBox: { backgroundColor: C.status.warning.bg, borderWidth: 1, borderColor: C.status.warning.border, borderRadius: R.md, padding: 10, marginTop: 8 },
   reviewTitle: { fontSize: 10, fontWeight: "900", color: C.status.warning.fg, letterSpacing: 0.4 },
   reviewLine: { fontSize: 12, color: C.warnDeep, marginTop: 3 },

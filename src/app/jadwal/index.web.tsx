@@ -216,7 +216,10 @@ export default function JadwalWeb() {
             </>
           ) : null}
           {canAdd ? (
-            <WebButton label="Tambah toko" icon="plus" onPress={() => router.push("/jadwal/luar" as any)} />
+            <>
+              <WebButton label="Toko luar jadwal" icon="plus" variant="ghost" onPress={() => router.push("/jadwal/luar" as any)} />
+              <WebButton label="Susun jadwal" icon="calendar" onPress={() => router.push("/jadwal/susun" as any)} />
+            </>
           ) : null}
         </View>
       }
@@ -408,6 +411,7 @@ export default function JadwalWeb() {
                     <View style={s.badgeRow}>
                       <Chip text={st.label} bg={st.bg} fg={st.fg} />
                       {!isField && r.area ? <Chip text={r.area} bg={A.surfaceAlt} fg={A.inkSoft} /> : null}
+                      {r.isSusun ? <Chip text="Susunan" bg={A.infoSoft} fg={A.info} /> : null}
                       {r.isAdHoc ? <Chip text="Luar jadwal" bg={A.orangeSoft} fg={A.orange} /> : null}
                       {r.edited ? <Chip text="Diubah" bg={A.infoSoft} fg={A.info} /> : null}
                       {r.storeMissing ? <Chip text="Belum terhubung" bg={A.brandSoft} fg={A.brandDark} /> : null}

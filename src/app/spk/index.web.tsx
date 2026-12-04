@@ -9,6 +9,7 @@ import { Kpi, Panel, Chip } from "../../components/desktop/ui";
 import { A } from "../../components/desktop/tokens";
 import { SpkStatusBadge, normalizeWf } from "../../components/SpkWorkflow";
 import AppIcon from "../../components/AppIcon";
+import VoidReasonModal from "../../components/VoidReasonModal";
 import { theme } from "../../lib/theme";
 import { toFriendlyError } from "../../lib/msg";
 import { isOwnerLike } from "../../lib/roles";
@@ -69,6 +70,11 @@ export default function SpkAdminWeb() {
   const ensureOrder = useMutation(api.orderFollowups.ensureToday);
   const closePiutang = useMutation(api.piutang.supervisorCloseTask);
   const closeOrder = useMutation(api.orderFollowups.supervisorCloseTask);
+  const voidPiutangMany = useMutation(api.piutang.supervisorVoidMany);
+  const voidOrderMany = useMutation(api.orderFollowups.supervisorVoidMany);
+  // VOID: modal alasan. ids = tugas yang akan di-VOID
+  const [voidReq, setVoidReq] = useState<{ kind: "p" | "o"; ids: string[]; label: string; bulk: boolean } | null>(null);
+  const [voidBusy, setVoidBusy] = useState(false);
 
   const back = () => { if (router.canGoBack()) router.back(); else router.replace("/beranda" as any); };
 
@@ -125,7 +131,8 @@ export default function SpkAdminWeb() {
 
   // Aturan anti-campur: centang hanya aktif kalau sudah pilih Piutang atau Orderan
   const bolehCentang = pilih && jenis !== "all";
-  const bisaDipilih = (r: Row) => bolehCentang && wfOf(r.t) === "INPG";
+  // Dipilih untuk CLSD (hanya INPG) atau VOID (OPEN + INPG)
+  const bisaDipilih = (r: Row) => bolehCentang && (wfOf(r.t) === "INPG" || wfOf(r.t) === "OPEN");
   const nTerpilih = Array.from(terpilih).length;
 
   const toggle = (r: Row) =>
@@ -142,8 +149,12 @@ export default function SpkAdminWeb() {
     setTerpilih(next);
   };
   function canSelectInline(r: Row) {
-    return bolehCentang && wfOf(r.t) === "INPG";
+    return bolehCentang && (wfOf(r.t) === "INPG" || wfOf(r.t) === "OPEN");
   }
+  // Hitungan per aksi dari baris yang dicentang
+  const pickedRows = rows.filter((r) => terpilih.has(r.key));
+  const nClsd = pickedRows.filter((r) => wfOf(r.t) === "INPG").length;
+  const nVoid = pickedRows.length;
 
   const onSync = async () => {
     setSyncing(true);
@@ -176,8 +187,43 @@ export default function SpkAdminWeb() {
     }
   };
 
+  const openVoidSatu = (r: Row) =>
+    setVoidReq({ kind: r.kind, ids: [r.id], bulk: false, label: `${r.kind === "p" ? "Piutang" : "Orderan"} "${r.t.storeName}"` });
+
+  const openVoidMassal = () => {
+    if (jenis === "all") return;
+    const ids = pickedRows.filter((r) => r.kind === jenis).map((r) => r.id);
+    if (!ids.length) return;
+    setVoidReq({ kind: jenis, ids, bulk: true, label: `${ids.length} tugas ${jenis === "p" ? "piutang" : "orderan"}` });
+  };
+
+  const doVoid = async (reason: string) => {
+    if (!voidReq) return;
+    setVoidBusy(true);
+    setNotice(null);
+    try {
+      const r: any = voidReq.kind === "p"
+        ? await voidPiutangMany({ taskIds: voidReq.ids as any, reason })
+        : await voidOrderMany({ taskIds: voidReq.ids as any, reason });
+      setNotice({
+        tone: "ok",
+        text: `${r?.voided ?? voidReq.ids.length} tugas di-VOID${r?.skippedCount ? `, ${r.skippedCount} dilewati (sudah CLSD)` : ""}. Bisa dikembalikan dari Riwayat.`,
+      });
+      if (voidReq.bulk) { setTerpilih(new Set()); setPilih(false); }
+      setVoidReq(null);
+    } catch (e: any) {
+      setNotice({ tone: "err", text: toFriendlyError(e) });
+    } finally {
+      setVoidBusy(false);
+    }
+  };
+
   const tutupMassal = async () => {
-    const keys = Array.from(terpilih).filter((k) => (jenis === "p" ? k.startsWith("p:") : k.startsWith("o:")));
+    // CLSD hanya menyentuh yang menunggu review (INPG); yang Belum dilewati
+    const inpgKeys = new Set(rows.filter((r) => wfOf(r.t) === "INPG").map((r) => r.key));
+    const keys = Array.from(terpilih)
+      .filter((k) => (jenis === "p" ? k.startsWith("p:") : k.startsWith("o:")))
+      .filter((k) => inpgKeys.has(k));
     if (keys.length === 0) return;
     setBusy(true);
     setKonfirmasi(false);
@@ -299,7 +345,7 @@ export default function SpkAdminWeb() {
           <Text style={sty.bulkHint}>Pilih filter <Text style={{ fontWeight: "900" }}>Piutang</Text> atau <Text style={{ fontWeight: "900" }}>Orderan</Text> dulu — supaya tidak tercampur dalam satu kali setujui.</Text>
         ) : konfirmasi ? (
           <>
-            <Text style={sty.bulkCount}>Setujui {nTerpilih} tugas jadi CLSD?</Text>
+            <Text style={sty.bulkCount}>Setujui {nClsd} tugas jadi CLSD?</Text>
             <TouchableOpacity style={[sty.btnGreen, busy && { opacity: 0.6 }]} onPress={tutupMassal} disabled={busy}>
               <Text style={sty.btnGreenText}>{busy ? "Memproses…" : "Ya, setujui"}</Text>
             </TouchableOpacity>
@@ -311,15 +357,23 @@ export default function SpkAdminWeb() {
           <>
             <Text style={sty.bulkCount}>{nTerpilih} dipilih</Text>
             <TouchableOpacity style={sty.btnGhostSm} onPress={pilihSemuaInpg}>
-              <Text style={sty.btnGhostSmText}>Pilih semua yang menunggu review</Text>
+              <Text style={sty.btnGhostSmText}>Pilih semua</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={[sty.btnGreen, (nTerpilih === 0 || busy) && { opacity: 0.45 }]}
+              style={[sty.btnGreen, (nClsd === 0 || busy) && { opacity: 0.45 }]}
               onPress={() => setKonfirmasi(true)}
-              disabled={nTerpilih === 0 || busy}
+              disabled={nClsd === 0 || busy}
             >
               <AppIcon name="check" size={14} color="#fff" />
-              <Text style={sty.btnGreenText}>Setujui ({nTerpilih})</Text>
+              <Text style={sty.btnGreenText}>CLSD ({nClsd})</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[sty.btnVoid, (nVoid === 0 || busy) && { opacity: 0.45 }]}
+              onPress={openVoidMassal}
+              disabled={nVoid === 0 || busy || !isSuper}
+            >
+              <AppIcon name="close" size={14} color="#fff" />
+              <Text style={sty.btnGreenText}>VOID ({nVoid})</Text>
             </TouchableOpacity>
             {pilih ? (
               <TouchableOpacity style={sty.btnGhostSm} onPress={() => { setPilih(false); setTerpilih(new Set()); }}>
@@ -370,8 +424,8 @@ export default function SpkAdminWeb() {
 
               const ringkas = isP
                 ? `${rupiah(t.piutang ?? t.total)}${t.usia != null ? ` • ${t.usia} hari` : ""}${t.tanggal ? ` • tagihan ${tanggal(t.tanggal)}` : ""}`
-                : t.ordered
-                  ? `Order ${(t.orderItems ?? []).length ?? 0} produk`
+                : (t.orderDetail?.ordered ?? t.ordered)
+                  ? `Order ${(t.orderDetail?.jumlahProduk ?? (t.orderItems ?? []).length) || 0} produk${t.orderDetail?.totalQty ? ` • ${t.orderDetail.totalQty} pcs` : ""}`
                   : `Tidak order${t.visitReason ? ` • ${REASON_LABEL[t.visitReason] ?? t.visitReason}` : ""}`;
 
               const sub = isP
@@ -417,6 +471,19 @@ export default function SpkAdminWeb() {
                   <View style={{ flex: 1.2, paddingRight: 10 }}>
                     <Text style={sty.tVal} numberOfLines={2}>{ringkas}</Text>
                     {sub ? <Text style={sty.tSub} numberOfLines={1}>{sub}</Text> : null}
+                    {!isP && (t.orderDetail?.ordered ?? t.ordered) ? (
+                      <View style={sty.itemBox}>
+                        {(t.orderDetail?.items ?? t.orderItems ?? []).length === 0 ? (
+                          <Text style={sty.itemLine}>Rincian produk tidak tercatat di kunjungan.</Text>
+                        ) : (
+                          (t.orderDetail?.items ?? t.orderItems ?? []).map((it: any, k: number) => (
+                            <Text key={k} style={sty.itemLine}>
+                              {k + 1}. {it.product}{it.qty != null ? `  × ${it.qty}` : ""}
+                            </Text>
+                          ))
+                        )}
+                      </View>
+                    ) : null}
                   </View>
 
                   <View style={{ width: 62, alignItems: "center" }}>
@@ -446,6 +513,11 @@ export default function SpkAdminWeb() {
                         <Text style={sty.btnGreenText}>Setujui</Text>
                       </TouchableOpacity>
                     ) : null}
+                    {isSuper && (wf === "INPG" || wf === "OPEN") ? (
+                      <TouchableOpacity style={[sty.btnVoid, busy && { opacity: 0.5 }]} onPress={() => openVoidSatu(r)} disabled={busy}>
+                        <Text style={sty.btnGreenText}>VOID</Text>
+                      </TouchableOpacity>
+                    ) : null}
                   </View>
                 </View>
               );
@@ -457,8 +529,18 @@ export default function SpkAdminWeb() {
       <Text style={sty.footNote}>
         Aturan: tugas yang sudah diisi petugas masuk status <Text style={{ fontWeight: "900" }}>INPG</Text> dan menunggu
         persetujuan supervisor. Setelah disetujui jadi <Text style={{ fontWeight: "900" }}>CLSD</Text> dan pindah ke Riwayat.
-        Tugas yang belum diisi (<Text style={{ fontWeight: "900" }}>OPEN</Text>) belum bisa disetujui.
+        Tugas yang belum diisi (<Text style={{ fontWeight: "900" }}>OPEN</Text>) belum bisa disetujui. Supervisor bisa{" "}
+        <Text style={{ fontWeight: "900" }}>VOID</Text> tugas Belum maupun INPG (alasan wajib); tugas VOID tidak dihitung di penilaian.
       </Text>
+
+      <VoidReasonModal
+        visible={!!voidReq}
+        title="VOID tugas?"
+        subtitle={voidReq ? `${voidReq.label} akan dibatalkan dan keluar dari antrean.` : undefined}
+        busy={voidBusy}
+        onClose={() => setVoidReq(null)}
+        onConfirm={doVoid}
+      />
 
       <TouchableOpacity style={sty.btnGhost} onPress={back} >
         <Text style={sty.btnGhostText}>Kembali</Text>
@@ -516,6 +598,12 @@ const sty = StyleSheet.create({
     flexDirection: "row", alignItems: "center", backgroundColor: GREEN,
     borderRadius: 3, paddingHorizontal: 11, paddingVertical: 7,
   },
+  btnVoid: {
+    flexDirection: "row", alignItems: "center", backgroundColor: "#D92D20",
+    borderRadius: 3, paddingHorizontal: 11, paddingVertical: 7,
+  },
+  itemBox: { marginTop: 6, backgroundColor: A.infoSoft, borderRadius: 8, padding: 8 },
+  itemLine: { fontSize: 12, color: A.ink, lineHeight: 18, fontWeight: "600" },
   btnGreenText: { color: "#fff", fontWeight: "700", fontSize: 13, marginLeft: 4 },
   btnGhostSm: { flexDirection: "row", alignItems: "center", backgroundColor: A.surface, borderWidth: 1, borderColor: A.border, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 7 },
   btnGhostSmText: { color: A.inkSoft, fontWeight: "700", fontSize: 13 },

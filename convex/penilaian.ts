@@ -1,4 +1,4 @@
-import { action, internalQuery } from "./_generated/server";
+import { action, internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { v } from "convex/values";
 import { loadJadwalAct, orderInfoOf } from "./lib/fuTokoAct";
 import { api, internal } from "./_generated/api";
@@ -248,6 +248,27 @@ export const raw = internalQuery({
     const today = dayKeyWIB();
     const days = monthDayKeys(monthKey, today);
 
+    // ===== KEADAAN "PER AKHIR BULAN" untuk bulan yang sudah lewat =====
+    // Tugas yang baru disetujui/diisi/di-VOID SESUDAH akhir bulan dikembalikan ke keadaannya
+    // saat itu, supaya rapor bulan lalu tidak berubah karena pekerjaan bulan berikutnya.
+    const cutoff: number | null = monthKey < today.slice(0, 7) ? end : null;
+    const asOf = (r: any): any | null => {
+      if (cutoff == null) return r;
+      const wf = (r.workflowStatus ?? "OPEN") as string;
+      const doneAt = r.doneAt ?? null;
+      const doneBefore = doneAt != null && doneAt <= cutoff && r.hasil != null;
+      const buka = (x: any) => ({ ...x, workflowStatus: "OPEN", hasil: undefined, doneAt: undefined });
+      if (wf === "VOID") {
+        if ((r.reviewedAt ?? 0) <= cutoff) return null;               // di-VOID sebelum akhir bulan → tidak dinilai
+        return doneBefore ? { ...r, workflowStatus: "INPG" } : buka(r); // VOID sesudahnya → keadaan sebelum VOID
+      }
+      if (wf === "CLSD" && (r.reviewedAt ?? 0) > cutoff) {
+        return doneBefore ? { ...r, workflowStatus: "INPG" } : buka(r);
+      }
+      if (wf !== "CLSD" && doneAt != null && doneAt > cutoff) return buka(r);
+      return r;
+    };
+
     // Event target kunjungan bulan ini (dibuat supervisor).
     const evRows: any[] = await ctx.db
       .query("visit_events")
@@ -344,7 +365,8 @@ export const raw = internalQuery({
     const piutangDaily = new Map<string, Map<string, any[]>>();
     const followupDaily = new Map<string, Map<string, any[]>>();
     for (const d of days) {
-      const pRows: any[] = await ctx.db.query("piutang_tasks").withIndex("by_day", (q) => q.eq("day", d)).collect();
+      const pRows: any[] = (await ctx.db.query("piutang_tasks").withIndex("by_day", (q) => q.eq("day", d)).collect())
+        .map(asOf).filter(Boolean);
       const pm = new Map<string, any[]>();
       for (const r of pRows) {
         const a = String(r.area ?? "");
@@ -353,7 +375,8 @@ export const raw = internalQuery({
       }
       piutangDaily.set(d, pm);
 
-      const fRows: any[] = await ctx.db.query("order_followups").withIndex("by_day_status", (q) => q.eq("day", d)).collect();
+      const fRows: any[] = (await ctx.db.query("order_followups").withIndex("by_day_status", (q) => q.eq("day", d)).collect())
+        .map(asOf).filter(Boolean);
       const fm = new Map<string, any[]>();
       for (const r of fRows) {
         const a = String(r.area ?? "");
@@ -383,6 +406,7 @@ export const raw = internalQuery({
         if (!piutangByArea.has(area)) piutangByArea.set(area, new Map());
         const bucket = piutangByArea.get(area)!;
         for (const r of rows) {
+          if (r.workflowStatus === "VOID") continue;   // dibatalkan supervisor → tidak dinilai
           const key = piutangKey(r);
           const prev = bucket.get(key);
           if (!prev || rankWf(r) > rankWf(prev) || (rankWf(r) === rankWf(prev) && (r.updatedAt ?? r.createdAt ?? 0) > (prev.updatedAt ?? prev.createdAt ?? 0))) {
@@ -399,16 +423,21 @@ export const raw = internalQuery({
       for (const [area, rows] of dayMap) {
         if (!orderByArea.has(area)) orderByArea.set(area, new Map());
         const bucket = orderByArea.get(area)!;
-        for (const r of rows) bucket.set(String(r.dedupeKey ?? r._id), r);
+        for (const r of rows) {
+          if (r.workflowStatus === "VOID") continue;   // dibatalkan supervisor → tidak dinilai
+          bucket.set(String(r.dedupeKey ?? r._id), r);
+        }
       }
     }
 
     const metricsForArea = async (area: string) => {
       // ===== FU Toko (sheet Toko_aktif) =====
-      const fuRows: any[] = await ctx.db
+      const fuRows: any[] = (await ctx.db
         .query("active_store_tasks")
         .withIndex("by_month_area", (q) => q.eq("monthKey", monthKey).eq("area", area as any))
-        .collect();
+        .collect())
+        // bulan lalu: hasil FU yang baru diisi sesudah akhir bulan tidak ikut
+        .map((r: any) => (cutoff != null && r.doneAt != null && r.doneAt > cutoff ? { ...r, result: undefined } : r));
       const fuHasil = fuRows.filter((r) => r.result != null);
       // Toko yang ACT-nya sudah ada di SPK Jadwal (atau punya penjualan di data Produk)
       // dihitung BERHASIL ORDER setelah di-FU, apa pun hasil manual yang tertulis.
@@ -502,11 +531,16 @@ export const raw = internalQuery({
 });
 
 // ===== HITUNG RAPOR (dipakai aksi publik & pemeriksaan internal) =====
-async function computeMonthly(ctx: any, monthKey: string) {
+async function computeMonthly(ctx: any, monthKey: string, opts: { withOmset?: boolean } = {}) {
     const mk = monthKey;
+    const withOmset = opts.withOmset !== false;
     const raw: any = await ctx.runQuery(internal.penilaian.raw, { monthKey: mk });
 
-    const [bulanan, mingguan] = await Promise.all([fetchPcpBulanan(), fetchPcpMingguan()]);
+    // Sheet PCP hanya memuat bulan berjalan. Untuk arsip yang dikunci terlambat, omset TIDAK diambil
+    // (nilainya sudah milik bulan lain) → komponen omset dilewati & bobot dinormalisasi ulang.
+    const [bulanan, mingguan] = withOmset
+      ? await Promise.all([fetchPcpBulanan(), fetchPcpMingguan()])
+      : [null, null];
 
     // Setiap komponen membawa nilai, target, sumber data, dan penjelasan agar
     // halaman detail bisa menjadi rapor yang bisa dibaca sendiri oleh sales.
@@ -676,8 +710,9 @@ async function computeMonthly(ctx: any, monthKey: string) {
       fetchedAt: Date.now(),
       batasOnTrack: ON_TRACK_MIN,
       omsetTersedia: bulanan != null || mingguan != null,
-      catatanOmset:
-        "Omset mingguan memakai rata-rata minggu berjalan. Target mingguan diambil dari kolom E (TGT/MGG) tab PCP Mingguan.",
+      catatanOmset: withOmset
+        ? "Omset mingguan memakai rata-rata minggu berjalan. Target mingguan diambil dari kolom E (TGT/MGG) tab PCP Mingguan."
+        : "Omset tidak ikut dinilai: arsip bulan ini dikunci setelah pergantian bulan, sehingga sheet PCP sudah tidak memuat data bulan ini. Bobot komponen lain dinormalisasi ulang.",
       field,
       tele,
       summary: {
@@ -686,6 +721,66 @@ async function computeMonthly(ctx: any, monthKey: string) {
       },
     };
 }
+
+// ===== ARSIP RAPOR TERKUNCI =====
+function lastDayOf(monthKey: string) {
+  const [y, m] = monthKey.split("-").map((x) => parseInt(x, 10));
+  const d = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${monthKey}-${String(d).padStart(2, "0")}`;
+}
+function arsipInfo(a: any) {
+  return {
+    terkunci: true,
+    cutoffDay: a.cutoffDay,
+    lockedAt: a.lockedAt,
+    lockedLate: a.lockedLate === true,
+    omsetIncluded: a.omsetIncluded === true,
+  };
+}
+
+export const arsipGet = internalQuery({
+  args: { monthKey: v.string() },
+  handler: async (ctx, { monthKey }) =>
+    await ctx.db.query("penilaian_arsip").withIndex("by_month", (q) => q.eq("monthKey", monthKey)).first(),
+});
+
+// Satu bulan = satu arsip. Kalau sudah ada, TIDAK ditimpa (itulah arti "terkunci").
+export const arsipSave = internalMutation({
+  args: {
+    monthKey: v.string(),
+    cutoffDay: v.string(),
+    lockedLate: v.boolean(),
+    omsetIncluded: v.boolean(),
+    data: v.any(),
+  },
+  handler: async (ctx, args) => {
+    const ada = await ctx.db.query("penilaian_arsip").withIndex("by_month", (q) => q.eq("monthKey", args.monthKey)).first();
+    if (ada) return ada;
+    const id = await ctx.db.insert("penilaian_arsip", { ...args, lockedAt: Date.now() });
+    return await ctx.db.get(id);
+  },
+});
+
+// Cron harian 00.10 WIB: kunci rapor BULAN LALU kalau belum ada arsipnya.
+// Tanggal 1 → dikunci tepat setelah pergantian bulan (omset ikut). Hari lain (mis. cron baru
+// dipasang / terlewat) → tetap dikunci, tanpa omset, ditandai "terlambat".
+export const kunciBulanLalu = internalAction({
+  args: {},
+  handler: async (ctx): Promise<{ monthKey: string; status: string }> => {
+    const today = dayKeyWIB();
+    const [y, m] = today.split("-").map((x) => parseInt(x, 10));
+    const prev = new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
+    const ada: any = await ctx.runQuery(internal.penilaian.arsipGet, { monthKey: prev });
+    if (ada) return { monthKey: prev, status: "sudah_ada" };
+
+    const tanggalSatu = today.endsWith("-01");
+    const hitung: any = await computeMonthly(ctx, prev, { withOmset: tanggalSatu });
+    await ctx.runMutation(internal.penilaian.arsipSave, {
+      monthKey: prev, cutoffDay: lastDayOf(prev), lockedLate: !tanggalSatu, omsetIncluded: tanggalSatu && hitung.omsetTersedia === true, data: hitung,
+    });
+    return { monthKey: prev, status: tanggalSatu ? "dikunci" : "dikunci_terlambat" };
+  },
+});
 
 // ===== PENILAIAN BULANAN =====
 // Supervisor & owner: daftar semua sales + rapor lengkap.
@@ -706,7 +801,26 @@ export const monthly = action({
       throw new Error("Rapor penilaian hanya untuk sales, telemarketing, supervisor, dan owner.");
     }
 
-    const full: any = await computeMonthly(ctx, monthKey ?? dayKeyWIB().slice(0, 7));
+    const nowMonth = dayKeyWIB().slice(0, 7);
+    const mk = monthKey ?? nowMonth;
+    const isPast = mk < nowMonth;
+
+    let full: any;
+    if (isPast) {
+      // Bulan lalu: dibaca dari ARSIP terkunci. Belum ada → kunci sekarang (terlambat, tanpa omset).
+      const arsip: any = await ctx.runQuery(internal.penilaian.arsipGet, { monthKey: mk });
+      if (arsip) {
+        full = { ...arsip.data, ...arsipInfo(arsip) };
+      } else {
+        const hitung: any = await computeMonthly(ctx, mk, { withOmset: false });
+        const saved: any = await ctx.runMutation(internal.penilaian.arsipSave, {
+          monthKey: mk, cutoffDay: lastDayOf(mk), lockedLate: true, omsetIncluded: false, data: hitung,
+        });
+        full = { ...hitung, ...arsipInfo(saved) };
+      }
+    } else {
+      full = { ...(await computeMonthly(ctx, mk)), terkunci: false, cutoffDay: null, asOfDay: dayKeyWIB() };
+    }
 
     if (isManager) {
       return {

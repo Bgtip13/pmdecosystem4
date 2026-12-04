@@ -51,6 +51,63 @@ function nameKeyOf(s: string) {
   return (s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
+
+// ===== RINCIAN ITEM ORDER (dari data SPK kunjungan sales H-1) =====
+// Tugas follow-up hanya menyimpan salinan ringkas saat dibuat. Supaya rinciannya
+// selalu sesuai kunjungan (mis. sales mengoreksi hasil kunjungan sesudahnya), item
+// dibaca ULANG dari kunjungan sumber, digabung dengan kunjungan lain ke toko yang
+// sama pada hari yang sama. Kunjungan sudah dihapus → pakai salinan di tugas.
+async function orderDetailOf(ctx: any, t: any) {
+  const merged = new Map<string, { product: string; qty: number | null }>();
+  let ordered: boolean | undefined = t.ordered;
+  let sumber: "kunjungan" | "salinan" = "salinan";
+  let visitCount = t.visitCount ?? 1;
+
+  const addItems = (items: any[] | undefined) => {
+    for (const it of items ?? []) {
+      const name = String(it?.product ?? "").trim();
+      if (!name) continue;
+      const key = name.toLowerCase();
+      const cur = merged.get(key);
+      const qty = typeof it?.qty === "number" ? it.qty : null;
+      if (cur) {
+        if (qty != null) cur.qty = (cur.qty ?? 0) + qty;
+      } else merged.set(key, { product: name, qty });
+    }
+  };
+
+  try {
+    const [y, m, d] = String(t.visitDay).split("-").map(Number);
+    const start = Date.UTC(y, m - 1, d) - WIB;
+    const end = start + DAY;
+    const visits: any[] = await ctx.db.query("visits")
+      .withIndex("by_store_checkin", (q: any) =>
+        q.eq("storeId", t.storeId).gte("checkinAt", start).lt("checkinAt", end))
+      .collect();
+    const done = visits.filter((v: any) => v.status === "done");
+    if (done.length) {
+      sumber = "kunjungan";
+      visitCount = done.length;
+      ordered = done.some((v: any) => v.ordered === true);
+      for (const v of done) if (v.ordered === true) addItems(v.orderItems);
+    }
+  } catch {
+    // tanggal rusak / indeks gagal → jatuh ke salinan di bawah
+  }
+
+  if (sumber === "salinan") addItems(t.orderItems);
+
+  const items = Array.from(merged.values());
+  return {
+    ordered: ordered === true,
+    items,
+    jumlahProduk: items.length,
+    totalQty: items.reduce((a, it) => a + (it.qty ?? 0), 0),
+    visitCount,
+    sumber,
+  };
+}
+
 // ===== GENERATOR =====
 // Sumber: kunjungan sales H-1 saja (hari kerja terakhir sebelum hari ini).
 //   Senin  → kunjungan Sabtu
@@ -206,7 +263,8 @@ export const listActive = query({
     const nameCache = new Map<string, string>();
     const out: any[] = [];
     for (const t of items) {
-      if (t.workflowStatus !== "INPG") { out.push(t); continue; }
+      const orderDetail = await orderDetailOf(ctx, t);   // ← rincian item order H-1 (semua baris)
+      if (t.workflowStatus !== "INPG") { out.push({ ...t, orderDetail }); continue; }
 
       let doneByName = "";
       if (t.doneBy) {
@@ -215,7 +273,7 @@ export const listActive = query({
         doneByName = nameCache.get(key) ?? "";
       }
       const photoUrl = t.screenshot ? await ctx.storage.getUrl(t.screenshot) : null;
-      out.push({ ...t, photoUrl, doneByName });
+      out.push({ ...t, photoUrl, doneByName, orderDetail });
     }
     return out;
   },
@@ -322,8 +380,10 @@ export const listDone = query({
       }
     }
 
-    return items.map((t: any) => ({
+    const details = await Promise.all(items.map((t: any) => orderDetailOf(ctx, t)));
+    return items.map((t: any, i: number) => ({
       task: t,
+      orderDetail: details[i],
       salesName: names.get(t.doneBy ? String(t.doneBy) : "") ?? "",
       reviewerName: t.reviewedBy ? names.get(String(t.reviewedBy)) ?? "" : "",
       screenshotUrl: t.screenshot ? urls.get(String(t.screenshot)) ?? null : null,
@@ -352,6 +412,9 @@ export const completeTask = mutation({
  if ((task as any).workflowStatus === "CLSD") {
   throw new Error("Sudah disetujui supervisor (CLSD) — tidak bisa diubah.");
 }
+    if ((task as any).workflowStatus === "VOID") {
+      throw new Error("Tugas ini sudah di-VOID supervisor — tidak bisa diisi.");
+    }
     if (!args.screenshot) throw new Error("Screenshot WhatsApp wajib dilampirkan.");
 
     await ctx.db.patch(task._id, {
@@ -466,6 +529,88 @@ export const supervisorCloseMany = mutation({
 });
 
 
+// ===== SUPERVISOR: VOID (batalkan tugas) =====
+// Sama aturannya dengan piutang: hanya SUPERVISOR, dari OPEN atau INPG, alasan wajib.
+// Dedupe key tetap ada, jadi orderan yang di-VOID TIDAK dibuat ulang oleh generator H+1.
+export const supervisorVoidTask = mutation({
+  args: { taskId: v.id("order_followups"), reason: v.string() },
+  handler: async (ctx, { taskId, reason }) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) throw new Error("Belum login.");
+    const me = await ctx.db.get(userId);
+    if ((me as any)?.role !== "supervisor") throw new Error("VOID khusus supervisor.");
+    const why = (reason ?? "").trim();
+    if (why.length < 3) throw new Error("Alasan VOID wajib diisi (minimal 3 huruf).");
+
+    const task: any = await ctx.db.get(taskId);
+    if (!task) throw new Error("Data tidak ditemukan.");
+    const wf = task.workflowStatus as string | undefined;
+    if (wf === "VOID") throw new Error("Sudah VOID.");
+    if (wf === "CLSD") throw new Error("Sudah CLSD — tidak bisa di-VOID.");
+
+    const now = Date.now();
+    await ctx.db.patch(task._id, {
+      status: "done",
+      workflowStatus: "VOID",
+      doneAt: task.doneAt ?? now,
+      reviewedBy: userId,
+      reviewedAt: now,
+      reviewNote: why,
+      updatedAt: now,
+    });
+    await logAudit(ctx, {
+      actorId: userId, action: "order.void", entityType: "order_followup", entityId: task._id,
+      area: task.area, summary: `VOID follow-up orderan ${task.storeName} — ${why}`,
+      before: { workflowStatus: wf ?? "OPEN" }, after: { workflowStatus: "VOID", reason: why },
+    });
+    return { ok: true };
+  },
+});
+
+export const supervisorVoidMany = mutation({
+  args: { taskIds: v.array(v.id("order_followups")), reason: v.string() },
+  handler: async (ctx, { taskIds, reason }) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) throw new Error("Belum login.");
+    const me = await ctx.db.get(userId);
+    if ((me as any)?.role !== "supervisor") throw new Error("VOID khusus supervisor.");
+    const why = (reason ?? "").trim();
+    if (why.length < 3) throw new Error("Alasan VOID wajib diisi (minimal 3 huruf).");
+
+    const ids = [...new Set(taskIds)];
+    if (ids.length === 0) throw new Error("Belum ada item yang dipilih.");
+    if (ids.length > 60) throw new Error("Maksimal 60 item sekali VOID.");
+
+    let voided = 0;
+    const skipped: string[] = [];
+    const now = Date.now();
+    for (const taskId of ids) {
+      const task: any = await ctx.db.get(taskId);
+      if (!task) { skipped.push("(data hilang)"); continue; }
+      const wf = task.workflowStatus as string | undefined;
+      if (wf === "VOID") continue;
+      if (wf === "CLSD") { skipped.push(task.storeName); continue; }
+
+      await ctx.db.patch(task._id, {
+        status: "done",
+        workflowStatus: "VOID",
+        doneAt: task.doneAt ?? now,
+        reviewedBy: userId,
+        reviewedAt: now,
+        reviewNote: why,
+        updatedAt: now,
+      });
+      await logAudit(ctx, {
+        actorId: userId, action: "order.void", entityType: "order_followup", entityId: task._id,
+        area: task.area, summary: `VOID massal — orderan ${task.storeName} — ${why}`,
+        before: { workflowStatus: wf ?? "OPEN" }, after: { workflowStatus: "VOID", reason: why },
+      });
+      voided++;
+    }
+    return { voided, skippedCount: skipped.length, skipped };
+  },
+});
+
 // ===== SUPERVISOR: KEMBALIKAN KE BELUM =====
 export const supervisorReopen = mutation({
   args: { taskId: v.id("order_followups") },
@@ -479,6 +624,7 @@ export const supervisorReopen = mutation({
     if (!task) throw new Error("Data tidak ditemukan.");
     if (task.status !== "done") throw new Error("Tugas ini belum dikerjakan.");
 
+    const wasVoid = (task as any).workflowStatus === "VOID";
     await ctx.db.patch(task._id, {
       status: "pending",
       workflowStatus: "OPEN",
@@ -488,6 +634,7 @@ export const supervisorReopen = mutation({
       screenshot: undefined,
       doneBy: undefined,
       doneAt: undefined,
+      ...(wasVoid ? { reviewedBy: undefined, reviewedAt: undefined, reviewNote: undefined } : {}),
     });
     return { ok: true };
   },
@@ -509,6 +656,7 @@ export const supervisorEditResult = mutation({
 
     const task = await ctx.db.get(args.taskId);
     if (!task) throw new Error("Data tidak ditemukan.");
+    if ((task as any).workflowStatus === "VOID") throw new Error("Tugas ini di-VOID. Kembalikan ke Belum dulu kalau mau mengisi hasilnya.");
 
     await ctx.db.patch(task._id, {
       status: "done",
@@ -547,6 +695,7 @@ export const getTaskDetail = query({
       salesName: (sales as any)?.name ?? "",
       reviewerName: (reviewer as any)?.name ?? "",
       photoUrl,
+      orderDetail: await orderDetailOf(ctx, task),
     };
   },
 });
@@ -579,6 +728,7 @@ export const todayByArea = query({
       if (myArea && area !== myArea) continue;
       const cur = map.get(area) ?? { area, pending: 0, done: 0, open: 0, inpg: 0, closed: 0 };
       const wf = (r.workflowStatus ?? "OPEN") as string;
+      if (wf === "VOID") continue;               // dibatalkan → bukan tugas
       if (wf === "CLSD") { cur.closed++; cur.done++; }
       else if (wf === "INPG") { cur.inpg++; cur.pending++; }
       else { cur.open++; cur.pending++; }

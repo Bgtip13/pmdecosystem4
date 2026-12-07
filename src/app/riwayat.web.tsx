@@ -10,6 +10,7 @@ import { SpkStatusBadge, normalizeWf } from "../components/SpkWorkflow";
 import AppIcon from "../components/AppIcon";
 import { A, FONT, SHADOW } from "../components/desktop/tokens";
 import { isOwnerLike } from "../lib/roles";
+import { useDebounced } from "../lib/useDebounced";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 const DOW = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
@@ -43,6 +44,8 @@ const rupiah = (n: any) => (n == null || isNaN(n) ? "-" : "Rp" + Number(n).toLoc
 const time = (ms: any) => (ms ? new Date(ms).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : "-");
 const dateShort = (ms: any) =>
   ms ? new Date(ms).toLocaleDateString("id-ID", { day: "2-digit", month: "short" }) : "-";
+const dateFull = (ms: any) =>
+  ms ? new Date(ms).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" }) : "-";
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 const monthNow = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 7);
 const labelMonth = (mk: string) => {
@@ -102,6 +105,9 @@ export default function RiwayatWeb() {
   const [salesId, setSalesId] = useState<string | undefined>(undefined);
   const [area, setArea] = useState("ALL");
   const [q, setQ] = useState("");
+  const qDeb = useDebounced(q.trim(), 400);
+  // Ketik ≥ 2 huruf di tab Kunjungan / Follow-up Admin → cari di SEMUA tanggal (abaikan navigasi hari)
+  const searchGlobal = tab !== "fu" && q.trim().length >= 2;
   const [monthKey, setMonthKey] = useState(monthNow());
   const [fuWf, setFuWf] = useState("ALL");
   const [shownFu, setShownFu] = useState(50);
@@ -133,21 +139,39 @@ export default function RiwayatWeb() {
 
   const areaArg = isSuper && area !== "ALL" ? { area } : {};
 
-  const hist = useQuery(
+  const histDay = useQuery(
     api.visits.listHistory,
-    viewer && canSee && !isAkunting
+    viewer && canSee && !isAkunting && !searchGlobal
       ? { from: start, to: end, ...(salesId ? { salesId: salesId as any } : {}) }
       : "skip"
   ) as any;
+  const histFound = useQuery(
+    api.visits.searchHistory,
+    viewer && canSee && !isAkunting && searchGlobal && qDeb.length >= 2
+      ? { q: qDeb, ...(salesId ? { salesId: salesId as any } : {}) }
+      : "skip"
+  ) as any;
+  const hist = searchGlobal ? histFound : histDay;
 
-  const doneP = useQuery(
+  const donePDay = useQuery(
     api.piutang.listDone,
-    viewer && canSee ? ({ from: start, to: end, ...areaArg } as any) : "skip"
+    viewer && canSee && !searchGlobal ? ({ from: start, to: end, ...areaArg } as any) : "skip"
   ) as any;
-  const doneO = useQuery(
+  const donePFound = useQuery(
+    api.piutang.searchDone,
+    viewer && canSee && searchGlobal && qDeb.length >= 2 ? ({ q: qDeb, ...areaArg } as any) : "skip"
+  ) as any;
+  const doneP = searchGlobal ? donePFound : donePDay;
+  const doneODay = useQuery(
     api.orderFollowups.listDone,
-    viewer && canSee ? ({ from: start, to: end, ...areaArg } as any) : "skip"
+    viewer && canSee && !searchGlobal ? ({ from: start, to: end, ...areaArg } as any) : "skip"
   ) as any;
+  const doneOFound = useQuery(
+    api.orderFollowups.searchDone,
+    viewer && canSee && searchGlobal && qDeb.length >= 2 ? ({ q: qDeb, ...areaArg } as any) : "skip"
+  ) as any;
+  const doneO = searchGlobal ? doneOFound : doneODay;
+  const rangeLabel = searchGlobal ? "Semua tanggal" : dayLabel;
 
   // Ringkasan FU Toko selalu dimuat (query ringan) supaya jumlah di tab tidak berubah-ubah.
   const fuCounts = useQuery(
@@ -166,14 +190,14 @@ export default function RiwayatWeb() {
     if (area !== "ALL") {
       rows = rows.filter((it) => String(it.store?.area ?? "").toUpperCase() === area);
     }
-    if (needle) {
+    if (needle && !searchGlobal) {
       rows = rows.filter((it) =>
         String(it.store?.name ?? "").toLowerCase().includes(needle) ||
         String(it.salesName ?? "").toLowerCase().includes(needle)
       );
     }
     return rows;
-  }, [hist, area, needle]);
+  }, [hist, area, needle, searchGlobal]);
 
   const adminRows = useMemo(() => {
     const p: AdminRow[] = ((doneP ?? []) as any[]).map((it) => ({
@@ -183,14 +207,14 @@ export default function RiwayatWeb() {
       key: "o:" + String(it.task?._id), kind: "o", task: it.task, salesName: it.salesName, reviewerName: it.reviewerName,
     }));
     let rows = [...p, ...o].sort((a, b) => (b.task?.doneAt ?? 0) - (a.task?.doneAt ?? 0));
-    if (needle) {
+    if (needle && !searchGlobal) {
       rows = rows.filter((r) =>
         String(r.task?.storeName ?? "").toLowerCase().includes(needle) ||
         String(r.salesName ?? "").toLowerCase().includes(needle)
       );
     }
     return rows;
-  }, [doneP, doneO, needle]);
+  }, [doneP, doneO, needle, searchGlobal]);
 
   const fuRows = useMemo(() => {
     let rows: any[] = (fuList?.items ?? []) as any[];
@@ -235,7 +259,7 @@ export default function RiwayatWeb() {
     if (tab === "kunjungan") {
       if (!visitRows.length) return setNotice("Tidak ada kunjungan untuk diekspor.");
       const ok = downloadCsv(
-        `riwayat-kunjungan_${day.getFullYear()}${String(day.getMonth() + 1).padStart(2, "0")}${String(day.getDate()).padStart(2, "0")}.csv`,
+        (searchGlobal ? `riwayat-kunjungan_cari-${qDeb}.csv` : `riwayat-kunjungan_${day.getFullYear()}${String(day.getMonth() + 1).padStart(2, "0")}${String(day.getDate()).padStart(2, "0")}.csv`),
         ["Tanggal", "Toko", "Area", "Sales", "Check-in", "Check-out", "Durasi (menit)", "Bertemu", "Order", "Order (Rp)", "Status"],
         visitRows.map((it) => {
           const v = it.visit;
@@ -253,7 +277,7 @@ export default function RiwayatWeb() {
     if (tab === "admin") {
       if (!adminRows.length) return setNotice("Tidak ada follow-up untuk diekspor.");
       const ok = downloadCsv(
-        `riwayat-followup_${day.getFullYear()}${String(day.getMonth() + 1).padStart(2, "0")}${String(day.getDate()).padStart(2, "0")}.csv`,
+        (searchGlobal ? `riwayat-followup_cari-${qDeb}.csv` : `riwayat-followup_${day.getFullYear()}${String(day.getMonth() + 1).padStart(2, "0")}${String(day.getDate()).padStart(2, "0")}.csv`),
         ["Waktu CLSD", "Jenis", "Toko", "Area", "Petugas", "Hasil", "Nominal", "Catatan"],
         adminRows.map((r) => [
           new Date(r.task?.doneAt ?? 0).toLocaleString("id-ID"),
@@ -339,14 +363,14 @@ export default function RiwayatWeb() {
       {/* ===== KPI ===== */}
       {tab === "kunjungan" ? (
         <View style={s.kpiRow}>
-          <Kpi label="Kunjungan" value={visitKpi.total} color={A.brand} hint={dayLabel} />
+          <Kpi label="Kunjungan" value={visitKpi.total} color={A.brand} hint={rangeLabel} />
           <Kpi label="Menunggu review" value={visitKpi.inpg} color={A.info} hint="Status INPG" />
           <Kpi label="Hasil order" value={visitKpi.ordered} color={A.green} hint="Kunjungan dengan order" />
           <Kpi label="Pembayaran" value={visitKpi.paid} color={A.orange} hint={rupiah(visitKpi.revenue)} />
         </View>
       ) : tab === "admin" ? (
         <View style={s.kpiRow}>
-          <Kpi label="Total CLSD" value={adminKpi.total} color={A.green} hint={dayLabel} />
+          <Kpi label="Total CLSD" value={adminKpi.total} color={A.green} hint={rangeLabel} />
           <Kpi label="Piutang" value={adminKpi.piutang} color={A.brand} hint="Tugas tertutup" />
           <Kpi label="Orderan" value={adminKpi.order} color={A.info} hint="Tugas tertutup" />
           <Kpi label="Nilai piutang" value={rupiah(adminKpi.nominal)} color={A.orange} hint={`${adminKpi.areas} area`} />
@@ -377,6 +401,11 @@ export default function RiwayatWeb() {
               </TouchableOpacity>
             ) : null}
           </View>
+        ) : searchGlobal ? (
+          <View style={s.globalChip}>
+            <AppIcon name="search" size={13} color={A.brandDark} style={{ marginRight: 6 }} />
+            <Text style={s.globalChipText}>Hasil pencarian — semua tanggal</Text>
+          </View>
         ) : (
           <View style={s.dateNav}>
             <TouchableOpacity style={s.navBtn} onPress={() => shiftDay(-1)}>
@@ -403,7 +432,7 @@ export default function RiwayatWeb() {
           <AppIcon name="search" size={14} color={A.mutedSoft} style={{ marginRight: 6 }} />
           <TextInput
             style={s.searchInput}
-            placeholder={tab === "fu" ? "Cari toko / petugas…" : "Cari toko / sales…"}
+            placeholder={tab === "fu" ? "Cari toko / petugas…" : "Cari toko / sales (semua tanggal)…"}
             placeholderTextColor={A.mutedSoft}
             value={q}
             onChangeText={setQ}
@@ -489,7 +518,7 @@ export default function RiwayatWeb() {
               <Text style={[s.th, { width: 74, textAlign: "right" }]}>Aksi</Text>
             </View>
             {visitRows.length === 0 ? (
-              <EmptyState title="Belum ada kunjungan" desc="Tidak ada kunjungan pada tanggal ini. Coba pindah tanggal atau ubah filter." />
+              <EmptyState title={searchGlobal ? "Tidak ditemukan" : "Belum ada kunjungan"} desc={searchGlobal ? "Tidak ada kunjungan yang cocok di semua tanggal. Coba kata kunci lain." : "Tidak ada kunjungan pada tanggal ini. Coba pindah tanggal atau ubah filter."} />
             ) : (
               visitRows.map((it: any, i: number) => {
                 const v = it.visit;
@@ -516,6 +545,7 @@ export default function RiwayatWeb() {
                     </View>
                     <Text style={[s.tdText, { flex: 1.1 }]} numberOfLines={1}>{it.salesName || "-"}</Text>
                     <View style={{ width: 150 }}>
+                      {searchGlobal ? <Text style={[s.tdText, { fontWeight: "800" }]}>{dateFull(v.checkinAt)}</Text> : null}
                       <Text style={s.tdText}>{time(v.checkinAt)} → {v.checkoutAt ? time(v.checkoutAt) : "—"}</Text>
                       <Text style={s.tdSub}>{v.durationMin ?? 0} menit</Text>
                     </View>
@@ -551,7 +581,7 @@ export default function RiwayatWeb() {
               <Text style={[s.th, { width: 104, textAlign: "center" }]}>Bukti</Text>
             </View>
             {adminRows.length === 0 ? (
-              <EmptyState title="Belum ada follow-up CLSD" desc="Tidak ada follow-up yang disetujui pada tanggal ini." />
+              <EmptyState title={searchGlobal ? "Tidak ditemukan" : "Belum ada follow-up CLSD"} desc={searchGlobal ? "Tidak ada follow-up selesai yang cocok di semua tanggal. Coba kata kunci lain." : "Tidak ada follow-up yang disetujui pada tanggal ini."} />
             ) : (
               adminRows.map((r, i) => {
                 const isP = r.kind === "p";
@@ -724,9 +754,15 @@ const s = StyleSheet.create({
   },
   todayText: { fontSize: 11, fontWeight: "700", color: A.brandDark, fontFamily: FONT },
 
+  globalChip: {
+    flexDirection: "row", alignItems: "center",
+    backgroundColor: A.cream, borderWidth: 1, borderColor: A.brandBorder,
+    borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7,
+  },
+  globalChipText: { fontSize: 12, fontWeight: "800", color: A.brandDark, fontFamily: FONT },
   searchWrap: {
     flexDirection: "row", alignItems: "center",
-    minWidth: 200, maxWidth: 280, flexGrow: 1,
+    minWidth: 220, maxWidth: 420, flexGrow: 1,
     height: 34, paddingHorizontal: 10,
     backgroundColor: A.surfaceAlt, borderWidth: 1, borderColor: A.borderSoft, borderRadius: 12,
   },

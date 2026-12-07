@@ -389,6 +389,61 @@ export const listDone = query({
   },
 });
 
+// ===== CARI RIWAYAT (lintas tanggal, tidak terikat tanggal) =====
+// Bentuk hasil sama dengan listDone supaya kartu riwayat bisa dipakai ulang.
+export const searchDone = query({
+  args: { q: v.string(), area: v.optional(AREA_V) },
+  handler: async (ctx, { q, area }) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) return [];
+    const keyword = (q ?? "").trim();
+    if (keyword.length < 2) return [];
+    const me = await ctx.db.get(userId);
+    const role = (me as any)?.role;
+    if (role !== "telemarketing" && role !== "supervisor" && !isOwnerLike(role) && role !== "field") return [];
+
+    const myArea = role === "supervisor" || isOwnerLike(role) ? (area ?? null) : (me as any)?.area;
+    const found: any[] = await ctx.db
+      .query("piutang_tasks")
+      .withSearchIndex("search_store", (s) => {
+        const base: any = s.search("storeName", keyword).eq("status", "done");
+        return myArea ? base.eq("area", myArea) : base;
+      })
+      .take(120);
+
+    // Cocokkan juga nama petugas (dari 300 follow-up selesai terbaru)
+    const kw = keyword.toLowerCase();
+    const matchedUsers = new Set<string>(
+      (await ctx.db.query("users").collect())
+        .filter((u: any) => (u.name ?? "").toLowerCase().includes(kw))
+        .map((u: any) => String(u._id))
+    );
+    const merged = new Map<string, any>();
+    for (const t of found) merged.set(String(t._id), t);
+    if (matchedUsers.size > 0) {
+      const recent: any[] = myArea
+        ? await ctx.db.query("piutang_tasks")
+            .withIndex("by_area_status_done", (x) => x.eq("area", myArea).eq("status", "done"))
+            .order("desc").take(300)
+        : await ctx.db.query("piutang_tasks")
+            .withIndex("by_status_done", (x) => x.eq("status", "done"))
+            .order("desc").take(300);
+      for (const t of recent) if (t.doneBy && matchedUsers.has(String(t.doneBy))) merged.set(String(t._id), t);
+    }
+    const items: any[] = Array.from(merged.values());
+    items.sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0));
+    if (items.length > 120) items.length = 120;
+
+    const names = await namesOfUsers(ctx, items.map((t) => t.doneBy).filter(Boolean));
+    const reviewers = await namesOfUsers(ctx, items.map((t: any) => t.reviewedBy).filter(Boolean));
+    return items.map((t: any) => ({
+      task: t,
+      salesName: t.doneBy ? names.get(String(t.doneBy)) ?? "" : "",
+      reviewerName: t.reviewedBy ? reviewers.get(String(t.reviewedBy)) ?? "" : "",
+    }));
+  },
+});
+
 // ===== DETAIL TUGAS (dipakai SPK Detail & Riwayat) =====
 export const getTaskDetail = query({
   args: { taskId: v.id("piutang_tasks") },

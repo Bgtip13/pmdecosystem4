@@ -472,6 +472,112 @@ export const listHistory = query({
 
 
 
+// ===== ATURAN LIHAT RIWAYAT (sama dengan listHistory) =====
+function canSeeVisitRow(me: any, userId: any, sales: any, visit: any, salesId?: any): boolean {
+  if (sales?.role === "supervisor" && me.role !== "supervisor") return false;
+  if (salesId && visit.salesId !== salesId) return false;
+  if (me.role === "field" && visit.salesId !== userId) return false;
+  if (me.role === "telemarketing") {
+    if (sales?.role !== "field") return false;
+    if (sales?.area !== me.area) return false;
+  }
+  return true;
+}
+
+async function buildHistoryRows(ctx: any, visits: any[], byUser: Map<string, any>) {
+  const stores = new Map<string, any>();
+  for (const sid of Array.from(new Set(visits.map((v: any) => String(v.storeId))))) {
+    stores.set(sid, await ctx.db.get(sid as any));
+  }
+  return visits.map((v: any) => ({
+    visit: v,
+    store: stores.get(String(v.storeId)) ?? null,
+    salesName: byUser.get(String(v.salesId))?.name ?? "",
+    reviewerName: v.reviewedBy ? byUser.get(String(v.reviewedBy))?.name ?? "" : "",
+    hasSelfie: !!v.photoSelfie,
+  }));
+}
+
+// ===== CARI RIWAYAT KUNJUNGAN (lintas tanggal, tidak terikat tanggal) =====
+// Cocokkan nama toko (search index) ATAU nama sales. Bentuk hasil sama dengan listHistory.
+export const searchHistory = query({
+  args: { q: v.string(), salesId: v.optional(v.id("users")) },
+  handler: async (ctx, { q, salesId }) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) return [];
+    const me = (await ctx.db.get(userId)) as any;
+    if (!me || me.role === "akunting") return [];
+    const keyword = (q ?? "").trim();
+    if (keyword.length < 2) return [];
+    const kw = keyword.toLowerCase();
+
+    const allUsers = await ctx.db.query("users").collect();
+    const byUser = new Map<string, any>();
+    for (const u of allUsers) byUser.set(String(u._id), u);
+
+    // 1) toko yang namanya cocok (aktif + nonaktif)
+    const storeIds: any[] = [];
+    for (const status of ["active", "disabled"] as const) {
+      const found = await ctx.db
+        .query("stores")
+        .withSearchIndex("by_name", (s) => s.search("name", keyword).eq("status", status))
+        .take(status === "active" ? 12 : 6);
+      for (const st of found) storeIds.push(st._id);
+    }
+
+    // 2) sales yang namanya cocok
+    const salesIds = allUsers
+      .filter((u: any) => (u.name ?? "").toLowerCase().includes(kw) && (u.role === "field" || u.role === "supervisor"))
+      .slice(0, 6)
+      .map((u: any) => u._id);
+
+    const merged = new Map<string, any>();
+    for (const sid of storeIds) {
+      const rows = await ctx.db.query("visits")
+        .withIndex("by_store_checkin", (x) => x.eq("storeId", sid))
+        .order("desc").take(40);
+      for (const r of rows) merged.set(String(r._id), r);
+    }
+    for (const sid of salesIds) {
+      const rows = await ctx.db.query("visits")
+        .withIndex("by_sales_checkin", (x) => x.eq("salesId", sid))
+        .order("desc").take(60);
+      for (const r of rows) merged.set(String(r._id), r);
+    }
+
+    const visible = Array.from(merged.values()).filter(
+      (v: any) => v.status === "done" && canSeeVisitRow(me, userId, byUser.get(String(v.salesId)), v, salesId)
+    );
+    visible.sort((a: any, b: any) => (b.checkoutAt ?? b.checkinAt) - (a.checkoutAt ?? a.checkinAt));
+    return buildHistoryRows(ctx, visible.slice(0, 150), byUser);
+  },
+});
+
+// ===== HISTORY KUNJUNGAN PER TOKO (menu Kelola Toko) =====
+export const listByStore = query({
+  args: { storeId: v.id("stores"), take: v.optional(v.number()) },
+  handler: async (ctx, { storeId, take }) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) return [];
+    const me = (await ctx.db.get(userId)) as any;
+    if (!me || me.role === "akunting") return [];
+    const n = Math.min(Math.max(Math.floor(take ?? 60), 1), 200);
+
+    const rows = await ctx.db.query("visits")
+      .withIndex("by_store_checkin", (x) => x.eq("storeId", storeId))
+      .order("desc").take(n);
+
+    const allUsers = await ctx.db.query("users").collect();
+    const byUser = new Map<string, any>();
+    for (const u of allUsers) byUser.set(String(u._id), u);
+
+    const visible = rows.filter(
+      (v: any) => v.status === "done" && canSeeVisitRow(me, userId, byUser.get(String(v.salesId)), v)
+    );
+    return buildHistoryRows(ctx, visible, byUser);
+  },
+});
+
 // ===== DETAIL KUNJUNGAN + URL FOTO =====
 export const getVisitDetail = query({
   args: { visitId: v.id("visits") },

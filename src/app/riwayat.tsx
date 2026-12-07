@@ -8,6 +8,8 @@ import AppIcon from "../components/AppIcon";
 import { SpkStatusBadge, ReviewNoteBox } from "../components/SpkWorkflow";
 import { TOP_PAD } from "../lib/layout";
 import { isOwnerLike } from "../lib/roles";
+import SearchBar from "../components/SearchBar";
+import { useDebounced } from "../lib/useDebounced";
 
 import { useColors, useStyles } from "../lib/themeContext";
 import type { Colors } from "../lib/colors";
@@ -38,6 +40,9 @@ export default function Riwayat() {
   const deleteVisit = useMutation(api.visits.deleteVisitBySupervisor);
   const [day, setDay] = useState(new Date());
   const [showCal, setShowCal] = useState(false);
+  const [rq, setRq] = useState("");                 // cari toko / sales (lintas tanggal)
+  const rqDeb = useDebounced(rq.trim(), 400);
+  const searching = rq.trim().length >= 2;
   const [calCursor, setCalCursor] = useState(new Date());
   // FASE 1: filter status pekerjaan
   const [wfFilter, setWfFilter] = useState<"all" | "INPG" | "CLSD">("all");
@@ -60,11 +65,15 @@ export default function Riwayat() {
       : "skip"
   ) as any;
 
-  const rows = useQuery(api.visits.listHistory, {
-    from: start,
-    to: end,
-    ...(salesId ? { salesId: salesId as any } : {}),
-  }) as any;
+  const rowsDay = useQuery(
+    api.visits.listHistory,
+    searching ? "skip" : { from: start, to: end, ...(salesId ? { salesId: salesId as any } : {}) }
+  ) as any;
+  const rowsFound = useQuery(
+    api.visits.searchHistory,
+    searching && rqDeb.length >= 2 ? { q: rqDeb, ...(salesId ? { salesId: salesId as any } : {}) } : "skip"
+  ) as any;
+  const rows = searching ? rowsFound : rowsDay;
 
   if (!viewer) return <View style={styles.center}><IOSSpinner size="large" color={C.primary} /></View>;
 
@@ -148,7 +157,7 @@ export default function Riwayat() {
           </IconLine>
         ) : null}
         <IconLine icon="clock" color={C.inkSoft}>
-          {fmtTime(v.checkinAt)} → {v.checkoutAt ? fmtTime(v.checkoutAt) : "-"} • {v.durationMin ?? 0} mnt
+          {searching ? `${fmtDate(new Date(v.checkinAt))} • ` : ""}{fmtTime(v.checkinAt)} → {v.checkoutAt ? fmtTime(v.checkoutAt) : "-"} • {v.durationMin ?? 0} mnt
         </IconLine>
         {v.paid ? (
           <IconLine icon="cash" color={C.status.success.fg}>Bayar {rupiah(v.paidAmount ?? 0)} ({v.payMethod === "tunai" ? "Tunai" : "Transfer"})</IconLine>
@@ -186,6 +195,23 @@ export default function Riwayat() {
         <Text style={styles.title}>Riwayat Kunjungan</Text>
       </View>
 
+      <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4, backgroundColor: C.card }}>
+        <SearchBar value={rq} onChangeText={setRq} placeholder="Cari toko / sales (semua tanggal)" />
+      </View>
+
+      {searching ? (
+        <View style={styles.searchBanner}>
+          <AppIcon name="search" size={14} color={C.primary} style={{ marginRight: 6 }} />
+          <Text style={styles.searchBannerText} numberOfLines={2}>
+            Semua tanggal • “{rq.trim()}”{rows !== undefined ? ` • ${shown.length} kunjungan` : ""}
+          </Text>
+          <TouchableOpacity onPress={() => setRq("")} hitSlop={8}>
+            <Text style={styles.searchBannerClear}>Hapus</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
+      {!searching ? (
       <View style={styles.dateNav}>
         <TouchableOpacity onPress={() => shiftDay(-1)} style={styles.dateArrow}><Text style={styles.dateArrowText}>‹</Text></TouchableOpacity>
         <TouchableOpacity style={{ flex: 1, alignItems: "center" }} onPress={() => setShowCal(!showCal)}>
@@ -193,6 +219,7 @@ export default function Riwayat() {
         </TouchableOpacity>
         <TouchableOpacity onPress={() => shiftDay(1)} style={styles.dateArrow}><Text style={styles.dateArrowText}>›</Text></TouchableOpacity>
       </View>
+      ) : null}
 
       {/* ===== FASE 1: FILTER STATUS PEKERJAAN ===== */}
       <View style={styles.wfWrap}>
@@ -230,7 +257,7 @@ export default function Riwayat() {
         </View>
       ) : null}
 
-      {showCal ? (
+      {showCal && !searching ? (
         <View style={styles.calBox}>
           <View style={styles.calHead}>
             <TouchableOpacity onPress={() => setCalCursor(new Date(y, m - 1, 1))}><Text style={styles.calNav}>‹</Text></TouchableOpacity>
@@ -259,7 +286,9 @@ export default function Riwayat() {
           <Text style={styles.emptyTitle}>
             {wfFilter === "all" ? "Belum ada kunjungan" : wfFilter === "INPG" ? "Tidak ada yang menunggu review" : "Belum ada yang selesai"}
           </Text>
-          <Text style={styles.meta}>Tidak ada SPK selesai pada tanggal ini.</Text>
+          <Text style={styles.meta}>
+            {searching ? "Tidak ada kunjungan yang cocok di semua tanggal." : "Tidak ada SPK selesai pada tanggal ini."}
+          </Text>
         </View>
       ) : (
         <FlatList data={shown} keyExtractor={(it: any) => it.visit._id}
@@ -288,6 +317,12 @@ const createStyles = (C: Colors) => StyleSheet.create({
   backBtn: { alignSelf: "flex-start" },
   backText: { color: C.primary, fontSize: 15, fontWeight: "700" },
   title: { fontSize: 21, fontWeight: "800", color: C.ink, letterSpacing: -0.2, marginTop: 2 },
+  searchBanner: {
+    flexDirection: "row", alignItems: "center", marginHorizontal: 16, marginTop: 10,
+    backgroundColor: C.chip.info.bg, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9,
+  },
+  searchBannerText: { flex: 1, fontSize: 12.5, fontWeight: "700", color: C.ink },
+  searchBannerClear: { fontSize: 12.5, fontWeight: "800", color: C.primary, paddingLeft: 10 },
   dateNav: { flexDirection: "row", alignItems: "center", paddingHorizontal: 10, paddingVertical: 8, backgroundColor: C.card, borderBottomWidth: 1, borderBottomColor: C.hairline, marginTop: 4 },
   dateArrow: { paddingHorizontal: 16, paddingVertical: 4 },
   dateArrowText: { fontSize: 26, color: C.primary, fontWeight: "800" },

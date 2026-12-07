@@ -391,6 +391,72 @@ export const listDone = query({
   },
 });
 
+// ===== CARI RIWAYAT ORDERAN (lintas tanggal, tidak terikat tanggal) =====
+// Bentuk hasil sama dengan listDone.
+export const searchDone = query({
+  args: { q: v.string(), area: v.optional(AREA_V) },
+  handler: async (ctx, { q, area }) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) return [];
+    const keyword = (q ?? "").trim();
+    if (keyword.length < 2) return [];
+    const me = await ctx.db.get(userId);
+    const role = (me as any)?.role;
+    if (role !== "telemarketing" && role !== "supervisor" && !isOwnerLike(role) && role !== "field") return [];
+
+    const myArea = (role === "telemarketing" || role === "field") ? (me as any)?.area : (area ?? null);
+    const found: any[] = await ctx.db
+      .query("order_followups")
+      .withSearchIndex("search_store", (s) => {
+        const base: any = s.search("storeName", keyword).eq("status", "done");
+        return myArea ? base.eq("area", myArea) : base;
+      })
+      .take(100);
+
+    // Cocokkan juga nama petugas (dari 300 follow-up selesai terbaru)
+    const kw = keyword.toLowerCase();
+    const matchedUsers = new Set<string>(
+      (await ctx.db.query("users").collect())
+        .filter((u: any) => (u.name ?? "").toLowerCase().includes(kw))
+        .map((u: any) => String(u._id))
+    );
+    const merged = new Map<string, any>();
+    for (const t of found) merged.set(String(t._id), t);
+    if (matchedUsers.size > 0) {
+      const recent: any[] = myArea
+        ? await ctx.db.query("order_followups")
+            .withIndex("by_area_status_done", (x) => x.eq("area", myArea).eq("status", "done"))
+            .order("desc").take(300)
+        : await ctx.db.query("order_followups")
+            .withIndex("by_status_done", (x) => x.eq("status", "done"))
+            .order("desc").take(300);
+      for (const t of recent) if (t.doneBy && matchedUsers.has(String(t.doneBy))) merged.set(String(t._id), t);
+    }
+    const items: any[] = Array.from(merged.values());
+    items.sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0));
+    if (items.length > 120) items.length = 120;
+
+    const names = new Map<string, string>();
+    const urls = new Map<string, string | null>();
+    for (const t of items) {
+      for (const uid of [t.doneBy, (t as any).reviewedBy]) {
+        const k = uid ? String(uid) : "";
+        if (k && !names.has(k)) names.set(k, ((await ctx.db.get(uid)) as any)?.name ?? "");
+      }
+      const sid = t.screenshot ? String(t.screenshot) : "";
+      if (sid && !urls.has(sid)) urls.set(sid, await ctx.storage.getUrl(t.screenshot!));
+    }
+    const details = await Promise.all(items.map((t: any) => orderDetailOf(ctx, t)));
+    return items.map((t: any, i: number) => ({
+      task: t,
+      orderDetail: details[i],
+      salesName: names.get(t.doneBy ? String(t.doneBy) : "") ?? "",
+      reviewerName: t.reviewedBy ? names.get(String(t.reviewedBy)) ?? "" : "",
+      screenshotUrl: t.screenshot ? urls.get(String(t.screenshot)) ?? null : null,
+    }));
+  },
+});
+
 // ===== SIMPAN HASIL (bukti chat WhatsApp wajib) =====
 export const completeTask = mutation({
   args: {

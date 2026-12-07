@@ -11,6 +11,8 @@ import TabBar from "../../components/TabBar";
 import AppIcon from "../../components/AppIcon";
 import { SpkStatusBadge, normalizeWf } from "../../components/SpkWorkflow";
 import VoidReasonModal from "../../components/VoidReasonModal";
+import SearchBar from "../../components/SearchBar";
+import { useDebounced } from "../../lib/useDebounced";
 import { useBulkSelect, BulkBar, BulkToggle, SelectBox } from "../../components/BulkSelect";
 import { toFriendlyError } from "../../lib/msg";
 import { theme } from "../../lib/theme";
@@ -61,6 +63,8 @@ const fmtTgl = (d: Date) =>
   d.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 const fmtTime = (ms: number | null) =>
   ms ? new Date(ms).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : "";
+const fmtTglShort = (ms: number) =>
+  new Date(ms).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 const DOW = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 
@@ -168,7 +172,12 @@ export default function Spk() {
   const [syncing, setSyncing] = useState(false);
   const [showCal, setShowCal] = useState(false);
   const [calCursor, setCalCursor] = useState(() => new Date());
-  const [dq, setDq] = useState(""); // search riwayat follow-up
+  const [dq, setDq] = useState(""); // search riwayat follow-up (lintas tanggal)
+  const [rq, setRq] = useState(""); // search riwayat kunjungan (lintas tanggal)
+  const dqDeb = useDebounced(dq.trim(), 400);
+  const rqDeb = useDebounced(rq.trim(), 400);
+  const fuSearching = dq.trim().length >= 2;   // mode cari: abaikan tanggal
+  const rvSearching = rq.trim().length >= 2;
   const [rvSalesId, setRvSalesId] = useState<string | undefined>(undefined); // filter per sales di Riwayat Kunjungan
   // Filter hasil di Riwayat Follow-up: semua / janji bayar / lunas / cicil / no respon / order / tidak order
   const [fuHasil, setFuHasil] = useState<"all" | "janji_bayar" | "lunas" | "cicil" | "no_respon" | "order" | "tidak_order">("all");
@@ -338,15 +347,21 @@ export default function Spk() {
   const piutangArgs = viewer && usesPiutang && keep("admin") ? areaArgs : "skip";
   const active = useQuery(api.piutang.listActive, piutangArgs as any) as any;
 
-  const doneArgs = viewer && usesHist && keep("done") ? { ...areaArgs, from: dayStart, to: dayEnd } : "skip";
-  const done = useQuery(api.piutang.listDone, doneArgs as any) as any;
+  const doneArgs = viewer && usesHist && keep("done") && !fuSearching ? { ...areaArgs, from: dayStart, to: dayEnd } : "skip";
+  const doneDay = useQuery(api.piutang.listDone, doneArgs as any) as any;
+  const doneFoundArgs = viewer && usesHist && keep("done") && fuSearching && dqDeb.length >= 2 ? { ...areaArgs, q: dqDeb } : "skip";
+  const doneFound = useQuery(api.piutang.searchDone, doneFoundArgs as any) as any;
+  const done = fuSearching ? doneFound : doneDay;
 
   // ===== Follow-up orderan hari ini + riwayatnya =====
   const orderArgs = viewer && usesPiutang && keep("admin") ? areaArgs : "skip";
   const orderActive = useQuery(api.orderFollowups.listActive, orderArgs as any) as any;
 
-  const orderDoneArgs = viewer && usesHist && keep("done") ? { ...areaArgs, from: dayStart, to: dayEnd } : "skip";
-  const orderDone = useQuery(api.orderFollowups.listDone, orderDoneArgs as any) as any;
+  const orderDoneArgs = viewer && usesHist && keep("done") && !fuSearching ? { ...areaArgs, from: dayStart, to: dayEnd } : "skip";
+  const orderDoneDay = useQuery(api.orderFollowups.listDone, orderDoneArgs as any) as any;
+  const orderFoundArgs = viewer && usesHist && keep("done") && fuSearching && dqDeb.length >= 2 ? { ...areaArgs, q: dqDeb } : "skip";
+  const orderFound = useQuery(api.orderFollowups.searchDone, orderFoundArgs as any) as any;
+  const orderDone = fuSearching ? orderFound : orderDoneDay;
 
 
   // Badge jumlah: pakai query ringan (TabBar juga sudah memakainya, jadi praktis gratis)
@@ -355,10 +370,15 @@ export default function Spk() {
   const fuCounts = useQuery(api.activeStores.counts, !isOwner && !isField ? {} : "skip") as any;
 
   const canRvFilter = !!viewer && (isTele || isSuper || isOwner);
-  const histArgs = effSec === "riwayat"
+  const histArgs = effSec === "riwayat" && !rvSearching
     ? { from: dayStart, to: dayEnd, ...(rvSalesId ? { salesId: rvSalesId as any } : {}) }
     : "skip";
-  const hist = useQuery(api.visits.listHistory, histArgs as any) as any;
+  const histDay = useQuery(api.visits.listHistory, histArgs as any) as any;
+  const histFoundArgs = effSec === "riwayat" && rvSearching && rqDeb.length >= 2
+    ? { q: rqDeb, ...(rvSalesId ? { salesId: rvSalesId as any } : {}) }
+    : "skip";
+  const histFound = useQuery(api.visits.searchHistory, histFoundArgs as any) as any;
+  const hist = rvSearching ? histFound : histDay;
 
   // Daftar sales hanya perlu saat modal kunjungan manual dibuka
   const fieldSales = useQuery(api.visits.listFieldSales, isSuper && showManual ? undefined : "skip") as any;
@@ -395,15 +415,16 @@ export default function Spk() {
 
   const dkw = dq.trim().toLowerCase();
   const matchQ = (it: any) =>
+    fuSearching ||            // mode cari lintas tanggal: server sudah menyaring
     !dkw ||
     (it.task.storeName || "").toLowerCase().includes(dkw) ||
     (it.salesName || "").toLowerCase().includes(dkw);
 
   const piutangDoneRows = (done ?? []).filter(
-    (it: any) => it.task.doneAt >= dayStart && it.task.doneAt <= dayEnd
+    (it: any) => fuSearching || (it.task.doneAt >= dayStart && it.task.doneAt <= dayEnd)
   );
   const orderDoneRows = (orderDone ?? []).filter(
-    (it: any) => it.task.doneAt >= dayStart && it.task.doneAt <= dayEnd
+    (it: any) => fuSearching || (it.task.doneAt >= dayStart && it.task.doneAt <= dayEnd)
   );
 
   // ===== Filter hasil (janji bayar, lunas, cicil, no respon, order, tidak order) =====
@@ -1305,6 +1326,12 @@ export default function Spk() {
 
           {/* Tag: bertemu, jam, penanda khusus supervisor */}
           <View style={styles.rvTagRow}>
+            {rvSearching ? (
+              <View style={[styles.timeChip, { backgroundColor: C.chip.info.bg }]}>
+                <AppIcon name="calendar" size={12} color={C.chip.info.fg} style={{ marginRight: 4 }} />
+                <Text style={[styles.timeChipText, { color: C.chip.info.fg }]}>{fmtTglShort(v.checkinAt)}</Text>
+              </View>
+            ) : null}
             <View style={styles.metChip}><Text style={styles.metChipText}>{MET_LABEL[v.metWith] ?? "-"}</Text></View>
             <View style={styles.timeChip}>
               <AppIcon name="clock" size={12} color={C.ink2} style={{ marginRight: 4 }} />
@@ -1514,6 +1541,19 @@ export default function Spk() {
       </TouchableOpacity>
       <TouchableOpacity style={styles.dateArrow} onPress={() => shiftDay(1)}>
         <Text style={styles.dateArrowText}>›</Text>
+      </TouchableOpacity>
+    </View>
+  );
+
+  // Penanda mode cari: hasil mencakup SEMUA tanggal (kontrol tanggal disembunyikan)
+  const searchBanner = (kw: string, count: number | undefined, unit: string, onClear: () => void) => (
+    <View style={styles.searchBanner}>
+      <AppIcon name="search" size={14} color={C.primary} style={{ marginRight: 6 }} />
+      <Text style={styles.searchBannerText} numberOfLines={2}>
+        Semua tanggal • “{kw}”{count !== undefined ? ` • ${count} ${unit}` : ""}
+      </Text>
+      <TouchableOpacity onPress={onClear} hitSlop={8}>
+        <Text style={styles.searchBannerClear}>Hapus</Text>
       </TouchableOpacity>
     </View>
   );
@@ -1731,18 +1771,12 @@ export default function Spk() {
         ) : effSec === "done" ? (
           /* ================= RIWAYAT FOLLOW-UP ================= */
           <>
-            {dateNav}
             <View style={styles.searchBox}>
-              <TextInput
-                style={styles.searchInput}
-                placeholder="Cari toko / petugas..."
-                placeholderTextColor={C.inkFaint}
-                value={dq}
-                onChangeText={setDq}
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
+              <SearchBar value={dq} onChangeText={setDq} placeholder="Cari toko / petugas (semua tanggal)" />
             </View>
+            {fuSearching
+              ? searchBanner(dq.trim(), done === undefined || orderDone === undefined ? undefined : histGroups.length, "toko", () => setDq(""))
+              : dateNav}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 46 }} contentContainerStyle={styles.salesWrap}>
               {([
                 ["all", "Semua"], ["janji_bayar", "Janji bayar"], ["lunas", "Lunas"], ["cicil", "Cicil"],
@@ -1765,7 +1799,7 @@ export default function Spk() {
               renderItem={renderHistGroup}
               contentContainerStyle={{ padding: 16, paddingBottom: 110 }}
               ListHeaderComponent={
-                isTodaySel && (anyToday || orderDoneRows.length > 0) ? (
+                isTodaySel && !fuSearching && (anyToday || orderDoneRows.length > 0) ? (
                   <View style={styles.okBanner}>
                     <AppIcon name="check" size={15} color={C.status.success.fg} style={{ marginRight: 6 }} />
                     <Text style={styles.okText}>Ada yang sudah dikerjakan hari ini. Kerja bagus!</Text>
@@ -1775,14 +1809,21 @@ export default function Spk() {
               ListEmptyComponent={
                 done === undefined
                   ? <View style={styles.center}><IOSSpinner size="large" color={C.primary} /></View>
-                  : emptyBox("Belum ada hasil follow-up", "Ubah tanggal, filter, atau kata kunci pencarian.")
+                  : fuSearching
+                    ? emptyBox("Tidak ditemukan", "Tidak ada follow-up selesai yang cocok di semua tanggal. Coba kata kunci lain.")
+                    : emptyBox("Belum ada hasil follow-up", "Ubah tanggal, filter, atau kata kunci pencarian.")
               }
             />
           </>
         ) : (
           /* ================= RIWAYAT KUNJUNGAN ================= */
           <>
-            {dateNav}
+            <View style={styles.searchBox}>
+              <SearchBar value={rq} onChangeText={setRq} placeholder="Cari toko / sales (semua tanggal)" />
+            </View>
+            {rvSearching
+              ? searchBanner(rq.trim(), hist === undefined ? undefined : rvRows.length, "kunjungan", () => setRq(""))
+              : dateNav}
             {canRvFilter && (rvSalesList ?? []).length > 0 ? (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 46 }} contentContainerStyle={styles.salesWrap}>
                 <TouchableOpacity
@@ -1817,7 +1858,9 @@ export default function Spk() {
               ListEmptyComponent={
                 hist === undefined
                   ? <View style={styles.center}><IOSSpinner size="large" color={C.primary} /></View>
-                  : emptyBox("Belum ada kunjungan", "Tidak ada kunjungan pada tanggal ini.")
+                  : rvSearching
+                    ? emptyBox("Tidak ditemukan", "Tidak ada kunjungan yang cocok di semua tanggal. Coba kata kunci lain.")
+                    : emptyBox("Belum ada kunjungan", "Tidak ada kunjungan pada tanggal ini.")
               }
             />
           </>
@@ -2215,6 +2258,12 @@ const createStyles = (C: Colors) => StyleSheet.create({
   chipText: { fontSize: 12, color: C.inkSoft, fontWeight: "700" },
   chipTextActive: { color: C.onPrimary },
   searchBox: { paddingHorizontal: 16, paddingTop: 12 },
+  searchBanner: {
+    flexDirection: "row", alignItems: "center", marginHorizontal: 16, marginTop: 10,
+    backgroundColor: C.chip.info.bg, borderRadius: R.md, paddingHorizontal: 12, paddingVertical: 9,
+  },
+  searchBannerText: { flex: 1, fontSize: 12.5, fontWeight: "700", color: C.ink },
+  searchBannerClear: { fontSize: 12.5, fontWeight: "800", color: C.primary, paddingLeft: 10 },
   searchInput: { backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: R.md, padding: 11, fontSize: 15, color: C.ink },
   listMeta: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 2, fontSize: 12, fontWeight: "700", color: C.inkMuted },
   moreBtn: { backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: R.md, paddingVertical: 12, alignItems: "center", marginTop: 4 },

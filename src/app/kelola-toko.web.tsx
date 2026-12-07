@@ -279,6 +279,11 @@ export default function KelolaTokoWeb() {
       key: "status", label: "Status", width: 100,
       render: (x: any) => <Pill text={x.status === "active" ? "Aktif" : "Nonaktif"} tone={x.status === "active" ? "green" : "gray"} size="sm" dot />,
     },
+    // Riwayat kunjungan toko dibuka dari halaman detail (klik baris)
+    ...(viewer?.role !== "akunting" ? [{
+      key: "riwayat", label: "Riwayat", width: 150,
+      render: () => <Pill text="Riwayat kunjungan" tone="blue" size="sm" icon="clock" />,
+    } as Col] : []),
   ];
 
   const prev = plan?.prev;

@@ -6,6 +6,7 @@ import { useQuery, useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { toFriendlyError } from "../../lib/msg";
 import { TOP_PAD } from "../../lib/layout";
+import StoreVisitHistory from "../../components/StoreVisitHistory";
 
 import { useColors, useStyles } from "../../lib/themeContext";
 import type { Colors } from "../../lib/colors";
@@ -239,6 +240,9 @@ export default function EditToko() {
             </TouchableOpacity>
           </View>
         ) : null}
+
+        {/* ===== History kunjungan toko ini (tidak untuk akunting) ===== */}
+        {role !== "akunting" ? <StoreVisitHistory storeId={String(id)} /> : null}
 
         {/* ===== Informasi toko ===== */}
         <View style={styles.card}>

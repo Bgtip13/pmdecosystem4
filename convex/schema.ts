@@ -177,7 +177,9 @@ export default defineSchema({
     .index("by_promise", ["promiseDate"])
     // riwayat + ekspor per rentang tanggal
     .index("by_status_done", ["status", "doneAt"])
-    .index("by_area_status_done", ["area", "status", "doneAt"]),
+    .index("by_area_status_done", ["area", "status", "doneAt"])
+    // pencarian riwayat follow-up lintas tanggal (cari nama toko)
+    .searchIndex("search_store", { searchField: "storeName", filterFields: ["status", "area"] }),
 
   // ===== FOLLOW-UP ORDERAN (otomatis dari kunjungan sales) =====
   order_followups: defineTable({
@@ -223,7 +225,9 @@ export default defineSchema({
     .index("by_status", ["status"])
     .index("by_workflow", ["workflowStatus"]) // ← FASE 1
     .index("by_status_done", ["status", "doneAt"])
-    .index("by_area_status_done", ["area", "status", "doneAt"]),
+    .index("by_area_status_done", ["area", "status", "doneAt"])
+    // pencarian riwayat follow-up lintas tanggal (cari nama toko)
+    .searchIndex("search_store", { searchField: "storeName", filterFields: ["status", "area"] }),
 
   // ===== QUICK-EDIT LAPORAN EKSPEDISI (supervisor & PPIC) =====
   ekspedisi_edits: defineTable({

@@ -41,3 +41,17 @@ Kelola Toko, Izin, FU Toko (daftar), Laporan PCP / PCP Mingguan / DAP / Produk, 
 
 ## Setelah ekstrak
 1. `npm install` 2. `npx convex dev` (menerapkan skema + fungsi baru) 3. `npx expo start --web`
+
+## H. Pencarian dinamis tanpa batas tanggal + history kunjungan per toko
+- Riwayat Kunjungan & Riwayat Follow-up (HP: `spk/index.tsx`, `riwayat.tsx`; web: `riwayat.web.tsx`):
+  ketik ≥ 2 huruf → pencarian berjalan di SEMUA tanggal (ditunda 400 ms agar hemat query), navigasi tanggal
+  diganti penanda "Semua tanggal • kata kunci • N hasil"; kosongkan kolom untuk kembali ke tampilan per hari.
+  Kartu/baris hasil menampilkan tanggalnya. Pencarian toko memakai search index, jadi cocok per kata/awalan.
+- Backend baru: `visits.searchHistory`, `visits.listByStore`, `piutang.searchDone`, `orderFollowups.searchDone`.
+  Skema: `searchIndex("search_store")` pada `piutang_tasks` dan `order_followups` (dibangun otomatis saat deploy).
+  Hak akses sama dengan query lama (field = miliknya, telemarketing = area sendiri, akunting tanpa kunjungan).
+- Kelola Toko: halaman detail toko (`kelola-toko/[id].tsx`, dipakai HP dan web) punya kartu "Riwayat Kunjungan"
+  (ringkasan terakhir/order/bayar, pencarian sales-tanggal-hasil, muat lebih banyak, ketuk → detail kunjungan).
+  Daftar toko menandai "Riwayat kunjungan" di tiap baris. Komponen: `StoreVisitHistory.tsx`, `SearchBar.tsx`.
+- Batas: pencarian kunjungan mengambil ≤ 150 hasil terbaru; follow-up ≤ 120; history per toko sampai 200 kunjungan.
+  Tab "FU Toko" di web tetap per bulan.

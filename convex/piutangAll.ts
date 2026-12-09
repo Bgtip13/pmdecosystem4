@@ -356,20 +356,9 @@ function normTgl(raw?: string | null): string {
   return t.toLowerCase();
 }
 
-// Muat semua tugas yang sudah diisi telemarketing, dikelompokkan per nama toko (ternormalisasi).
-async function loadFollowupsByStore(ctx: any) {
-  const done: any[] = await ctx.db.query("piutang_tasks").withIndex("by_status", (q: any) => q.eq("status", "done")).order("desc").take(6000);
-  const inpg: any[] = await ctx.db.query("piutang_tasks").withIndex("by_status", (q: any) => q.eq("status", "pending")).order("desc").take(3000);
-  const map = new Map<string, any[]>();
-  for (const t of [...done, ...inpg]) {
-    if (!t.hasil || t.workflowStatus === "VOID") continue;       // hanya yang sudah diisi & tidak dibatalkan
-    const k = normName(t.storeName);
-    if (!map.has(k)) map.set(k, []);
-    map.get(k)!.push(t);
-  }
-  return map;
-}
-
+// Popup 1 — daftar TOKO pada satu kategori umur beserta rincian tagihannya.
+// Sengaja TIDAK memuat riwayat follow-up di sini (dulu memuat sampai 9.000 tugas sekaligus dan bisa
+// melewati batas baca Convex → query error → layar putih). Follow-up dimuat per toko lewat `storeFollowups`.
 export const agingStores = query({
   args: { bucket: v.string() },
   handler: async (ctx, { bucket }) => {
@@ -381,12 +370,58 @@ export const agingStores = query({
     const hi = AGING[idx].max;                                  // batas atas inklusif
 
     const all: any[] = await ctx.db.query("piutang_all").collect();
-    const inBucket = all.filter((r) => {
+    const stores = new Map<string, any>();
+    for (const r of all) {
       const usia = r.usia ?? 0;
-      return usia > lo && usia <= hi;
-    });
+      if (!(usia > lo && usia <= hi)) continue;
+      const k = `${r.area}|${normName(r.storeName)}`;
+      const cur = stores.get(k) ?? { key: k, area: r.area, storeName: r.storeName, piutang: 0, usiaMax: 0, tagihan: [] as any[] };
+      cur.piutang += r.piutang ?? 0;
+      cur.usiaMax = Math.max(cur.usiaMax, usia);
+      cur.tagihan.push({
+        key: `${r._id}`,
+        tanggal: r.tanggal ?? null,
+        usia,
+        total: r.total ?? null,
+        cicil: r.cicil ?? null,
+        retur: r.retur ?? null,
+        piutang: r.piutang ?? 0,
+      });
+      stores.set(k, cur);
+    }
+    const out = Array.from(stores.values());
+    for (const st of out) st.tagihan.sort((a: any, b: any) => b.usia - a.usia);
+    out.sort((a, b) => b.piutang - a.piutang);
+    return out.slice(0, 300);
+  },
+});
 
-    const byStore = await loadFollowupsByStore(ctx);
+// Popup 2 — riwayat follow-up telemarketing SATU toko. Dicari lewat search index nama toko (hanya
+// beberapa dokumen), lalu disaring nama ternormalisasi yang sama persis. `cocok` = follow-up itu
+// untuk salah satu tagihan toko di kategori terpilih (nama toko + tanggal nota; cadangan nominal).
+export const storeFollowups = query({
+  args: {
+    storeName: v.string(),
+    tagihan: v.array(v.object({ tanggal: v.optional(v.union(v.string(), v.null())), piutang: v.optional(v.number()) })),
+  },
+  handler: async (ctx, { storeName, tagihan }) => {
+    const me = await viewerOk(ctx);
+    if (!me) return [];
+    const nm = normName(storeName);
+    if (!nm) return [];
+
+    const found: any[] = [];
+    for (const status of ["done", "pending"] as const) {      // CLSD/VOID = done, INPG = pending
+      const rows: any[] = await ctx.db
+        .query("piutang_tasks")
+        .withSearchIndex("search_store", (q: any) => q.search("storeName", storeName).eq("status", status))
+        .take(80);
+      found.push(...rows);
+    }
+
+    const tasks = found.filter((t) => t.hasil && t.workflowStatus !== "VOID" && normName(t.storeName) === nm);
+    const tagihanNorm = tagihan.map((x) => ({ tgl: normTgl(x.tanggal), nominal: Math.round(x.piutang ?? 0) }));
+    tasks.sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0));
 
     const nameCache = new Map<string, string>();
     const userName = async (id: any) => {
@@ -397,39 +432,24 @@ export const agingStores = query({
     };
 
     const out: any[] = [];
-    for (const r of inBucket) {
-      const tglR = normTgl(r.tanggal);
-      const nominal = Math.round(r.piutang ?? 0);
-      const tasks = (byStore.get(normName(r.storeName)) ?? []).filter((t) => {
-        const tglT = normTgl(t.tanggal);
-        // utama: nama toko + tanggal nota. Cadangan (salah satu sisi tak punya tanggal): nominal.
-        return tglR && tglT ? tglR === tglT : Math.round(t.piutang ?? 0) === nominal;
-      });
-      tasks.sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0));
-      const followups: any[] = [];
-      for (const t of tasks.slice(0, 20)) {
-        followups.push({
-          taskId: t._id,
-          hasil: t.hasil,
-          doneAt: t.doneAt ?? null,
-          doneByName: await userName(t.doneBy),
-          workflowStatus: t.workflowStatus ?? null,
-          promiseDate: t.promiseDate ?? null,
-          notes: t.notes ?? null,
-        });
-      }
+    for (const t of tasks.slice(0, 40)) {
+      const tglT = normTgl(t.tanggal);
+      const nominalT = Math.round(t.piutang ?? 0);
+      const cocok = tagihanNorm.some((x) => (x.tgl && tglT ? x.tgl === tglT : x.nominal === nominalT));
       out.push({
-        key: `${r._id}`,
-        area: r.area,
-        storeName: r.storeName,
-        tanggal: r.tanggal ?? null,
-        usia: r.usia ?? 0,
-        piutang: r.piutang ?? 0,
-        followups,
+        taskId: t._id,
+        hasil: t.hasil,
+        doneAt: t.doneAt ?? null,
+        doneByName: await userName(t.doneBy),
+        workflowStatus: t.workflowStatus ?? null,
+        promiseDate: t.promiseDate ?? null,
+        notes: t.notes ?? null,
+        tanggal: t.tanggal ?? null,
+        piutang: t.piutang ?? null,
+        cocok,
       });
     }
-    out.sort((a, b) => b.piutang - a.piutang);
-    return out.slice(0, 300);
+    return out;
   },
 });
 

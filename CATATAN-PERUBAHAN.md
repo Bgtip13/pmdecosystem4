@@ -99,3 +99,4 @@ Kelola Toko, Izin, FU Toko (daftar), Laporan PCP / PCP Mingguan / DAP / Produk, 
 - Link "Portal Aplikasi PMD" diganti ke https://portal.pmdklaten.com/ (`src/lib/externalLinks.ts`, dipakai HP & web).
 - Error "Could not find public function for piutangAll:storeFollowups": fungsinya ada di kode;
   backend Convex yang dipakai web belum di-deploy → jalankan `npx convex deploy` (jalankan.bat menu 4).
+- Perbaikan: `/menu` didaftarkan di `WebFrame.tsx` (DESKTOP_ROUTES) supaya hub modul tampil lebar penuh, bukan di bingkai HP 560px.

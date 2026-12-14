@@ -8,6 +8,8 @@ import { useMutation, useQuery } from "convex/react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { api } from "../../../convex/_generated/api";
 import { itemsFor, moduleForPath, modulesFor, WEB_MODULES } from "../../lib/webModules";
+import type { WebItem } from "../../lib/webModules";
+import ModulePopup from "./ModulePopup";
 import { openExternal } from "../../lib/externalLinks";
 import { setDownloadLogger } from "../../lib/downloadCsv";
 import AppIcon from "../AppIcon";
@@ -45,7 +47,7 @@ export default function DesktopShell({
 }) {
   const router = useRouter();
   const pathname = usePathname() ?? "";
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const { signOut } = useAuthActions();
   const viewer = useQuery(api.users.viewer) as any;
 
@@ -55,6 +57,8 @@ export default function DesktopShell({
 
   const piutangCount = useQuery(api.piutang.pendingCount, canUseSpk ? undefined : "skip") as any;
   const orderCount = useQuery(api.orderFollowups.pendingCount, canUseSpk ? undefined : "skip") as any;
+  const pendingLoc = useQuery(api.locationRequests.listPendingRequests, isSuper ? undefined : "skip") as any;
+  const pendingJadwal = useQuery(api.jadwalRequests.pendingCount, isSuper ? undefined : "skip") as any;
   const unread = useQuery(api.notifications.unreadCount) as any;
   const actUnread = useQuery(api.activity.unreadCount, isSuper ? {} : "skip") as any;
   const bellCount = Number(unread ?? 0) + Number(actUnread ?? 0);
@@ -65,6 +69,7 @@ export default function DesktopShell({
 
   const isMobile = width < 900;
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [menuMod, setMenuMod] = useState<string | null>(null); // modul yang popup-nya terbuka
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteQuery, setPaletteQuery] = useState("");
   const [userMenu, setUserMenu] = useState(false);
@@ -102,7 +107,7 @@ export default function DesktopShell({
 
   // Tutup panel setiap pindah halaman
   useEffect(() => {
-    setDrawerOpen(false); setUserMenu(false); setPaletteOpen(false); setBellOpen(false);
+    setDrawerOpen(false); setUserMenu(false); setPaletteOpen(false); setBellOpen(false); setMenuMod(null);
   }, [pathname]);
 
   const toggleBell = () => {
@@ -127,7 +132,7 @@ export default function DesktopShell({
         setPaletteQuery("");
         setPaletteOpen((v) => !v);
       } else if (e.key === "Escape") {
-        setPaletteOpen(false); setUserMenu(false); setDrawerOpen(false); setBellOpen(false);
+        setPaletteOpen(false); setUserMenu(false); setDrawerOpen(false); setBellOpen(false); setMenuMod(null);
       }
     };
     document.addEventListener("keydown", onKey);
@@ -135,7 +140,7 @@ export default function DesktopShell({
   }, []);
 
   // Sidebar disederhanakan (gaya Accurate Online): Beranda + beberapa modul.
-  // Klik modul → hub kartu menu di /menu/<modul>. Semua menu tetap bisa dicari lewat pencarian.
+  // Klik modul → popup kartu menu (ModulePopup). Semua menu tetap bisa dicari lewat pencarian.
   const activeKey = useMemo(() => {
     const byPath = moduleForPath(pathname);
     if (byPath) return byPath;
@@ -148,7 +153,7 @@ export default function DesktopShell({
     const items: NavItem[] = [{ key: "beranda", label: "Beranda", icon: "home", href: "/beranda" }];
     for (const m of modulesFor(role)) {
       items.push({
-        key: m.key, label: m.label, icon: m.icon, href: `/menu/${m.key}`,
+        key: m.key, label: m.label, icon: m.icon, href: "",
         badge: m.key === "operasional" ? (piutangCount?.count ?? 0) + (orderCount?.count ?? 0) : undefined,
       });
     }
@@ -161,7 +166,7 @@ export default function DesktopShell({
       ...WEB_MODULES.flatMap((m) =>
         itemsFor(m, role).map((it) => ({ label: it.label, hint: m.title, icon: it.icon, href: it.url ?? it.href ?? "/beranda" })),
       ),
-      ...modulesFor(role).map((m) => ({ label: `Modul ${m.title}`, hint: "Modul", icon: m.icon, href: `/menu/${m.key}` })),
+      
     ];
     const q = paletteQuery.trim().toLowerCase();
     const seen = new Set<string>();
@@ -182,6 +187,24 @@ export default function DesktopShell({
   };
 
   const roleLabel = ROLE_LABEL[role] ?? role ?? "-";
+
+  // Klik Beranda = pindah halaman. Klik modul = popup menu melayang (halaman terakhir tetap terbuka).
+  const onRailPress = (item: NavItem) => {
+    setUserMenu(false); setBellOpen(false); setPaletteOpen(false);
+    if (item.key === "beranda") { setMenuMod(null); router.push(item.href as any); return; }
+    setMenuMod((v) => (v === item.key ? null : item.key));
+    if (isMobile) setDrawerOpen(false);
+  };
+  const popupModule = menuMod ? WEB_MODULES.find((m) => m.key === menuMod) ?? null : null;
+  const badgeOf = (it: WebItem) =>
+    it.badge === "spk" ? Number(piutangCount?.count ?? 0) + Number(orderCount?.count ?? 0)
+    : it.badge === "approval" ? Number(pendingLoc?.length ?? 0) + Number(pendingJadwal ?? 0)
+    : 0;
+  const openPopupItem = (it: WebItem) => {
+    setMenuMod(null);
+    if (it.url) openExternal(it.url);
+    else if (it.href) router.push(it.href as any);
+  };
 
   const doLogout = async () => {
     try {
@@ -221,7 +244,7 @@ export default function DesktopShell({
 
       <ScrollView style={{ flex: 1, width: "100%" }} contentContainerStyle={s.navList} showsVerticalScrollIndicator={false}>
         {navItems.map((item) => (
-          <RailItem key={item.key} item={item} active={activeKey === item.key} wide={isMobile} onPress={() => router.push(item.href as any)} />
+          <RailItem key={item.key} item={item} active={(menuMod ?? activeKey) === item.key} wide={isMobile} onPress={() => onRailPress(item)} />
         ))}
       </ScrollView>
 
@@ -283,6 +306,25 @@ export default function DesktopShell({
           <View style={s.bodyInner}>{children}</View>
         </ScrollView>
       </View>
+
+      {/* ===== Popup menu modul ===== */}
+      {popupModule ? (
+        <>
+          <Pressable
+            style={[s.backdrop, { left: isMobile ? 0 : 96, backgroundColor: "rgba(16,18,24,0.14)", zIndex: 74 }] as any}
+            onPress={() => setMenuMod(null)}
+          />
+          <ModulePopup
+            mod={popupModule}
+            role={role}
+            badgeOf={badgeOf}
+            onOpen={openPopupItem}
+            onClose={() => setMenuMod(null)}
+            left={isMobile ? 12 : 108}
+            maxHeight={Math.max(240, height - 24)}
+          />
+        </>
+      ) : null}
 
       {/* ===== Drawer mobile ===== */}
       {isMobile && drawerOpen ? (

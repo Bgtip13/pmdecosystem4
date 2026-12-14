@@ -20,8 +20,8 @@ function compactRp(n?: number | null) {
   if (Math.abs(v) >= 1e6) return `Rp${(v / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 1 })} jt`;
   return rp(v);
 }
-const FILTERS: Array<PiutangArea | "ALL"> = ["ALL", "SOLO", "DIY", "SEMARANG"];
-const AREA_TONE: Record<string, "red" | "blue" | "green"> = { SOLO: "red", DIY: "blue", SEMARANG: "green" };
+const FILTERS: Array<PiutangArea | "ALL"> = ["ALL", "SOLO", "DIY", "SEMARANG", "TAB"];
+const AREA_TONE: Record<string, "red" | "blue" | "green" | "violet"> = { SOLO: "red", DIY: "blue", SEMARANG: "green", TAB: "violet" };
 
 export default function PiutangSemuaWeb() {
   const viewer = useQuery(api.users.viewer) as any;
@@ -40,7 +40,7 @@ export default function PiutangSemuaWeb() {
     { key: "area", label: "Area", width: 110, render: (r: any) => <Pill text={r.area} tone={AREA_TONE[r.area] ?? "gray"} size="sm" /> },
     { key: "tagihan", label: "Tagihan", width: 80, align: "right", render: (r: any) => <Text style={s.cell}>{r.tagihan}</Text> },
     { key: "usiaMax", label: "Usia terlama", width: 120, align: "right", render: (r: any) => (
-      <Text style={[s.cell, r.usiaMax > 60 ? { color: A.red, fontWeight: "700" } : null]}>{r.usiaMax ? `${r.usiaMax} hari` : "–"}</Text>
+      <Text style={[s.cell, r.usiaMax >= 45 ? { color: A.red, fontWeight: "700" } : null]}>{r.usiaMax ? `${r.usiaMax} hari` : "–"}</Text>
     ) },
     { key: "piutang", label: "Piutang", flex: 1.6, align: "right", render: (r: any) => (
       <View style={{ width: "100%", alignItems: "flex-end", gap: 5 }}>
@@ -79,7 +79,7 @@ export default function PiutangSemuaWeb() {
             <Kpi icon="wallet" tone="red" label="Total piutang" value={compactRp(summary.total)} hint={`${summary.tagihan} tagihan`} />
             <Kpi icon="store" tone="violet" label="Pelanggan" value={summary.pelanggan} hint="dengan piutang berjalan" />
             {summary.areas.map((a: any) => (
-              <Kpi key={a.area} icon="pin" tone={AREA_TONE[a.area] === "red" ? "red" : AREA_TONE[a.area] === "blue" ? "blue" : "green"} label={a.area} value={compactRp(a.piutang)} hint={`${a.pelanggan} pelanggan`} />
+              <Kpi key={a.area} icon="pin" tone={AREA_TONE[a.area] ?? "gray"} label={a.area} value={compactRp(a.piutang)} hint={`${a.pelanggan} pelanggan`} />
             ))}
           </View>
         ) : null}

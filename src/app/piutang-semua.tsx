@@ -12,7 +12,7 @@ import { TOP_PAD } from "../lib/layout";
 import { useColors, useStyles } from "../lib/themeContext";
 import type { Colors } from "../lib/colors";
 
-const FILTERS: Array<PiutangArea | "ALL"> = ["ALL", "SOLO", "DIY", "SEMARANG"];
+const FILTERS: Array<PiutangArea | "ALL"> = ["ALL", "SOLO", "DIY", "SEMARANG", "TAB"];
 
 export default function PiutangSemua() {
   const C = useColors();
@@ -24,7 +24,7 @@ export default function PiutangSemua() {
   const [search, setSearch] = useState("");
   const rows = usePiutangList(area, search);
 
-  const areaColor: Record<string, string> = { SOLO: C.areaSolo, DIY: C.blueStrong, SEMARANG: C.status.success.fg };
+  const areaColor: Record<string, string> = { SOLO: C.areaSolo, DIY: C.blueStrong, SEMARANG: C.status.success.fg, TAB: C.violet };
   const back = () => { if (router.canGoBack()) router.back(); else router.replace("/beranda"); };
 
   if (!viewer) return <View style={st.center}><IOSSpinner size="large" color={C.primary} /></View>;
@@ -74,7 +74,7 @@ export default function PiutangSemua() {
           }
           ListEmptyComponent={<Text style={st.empty}>{search ? "Tidak ada pelanggan yang cocok." : "Belum ada data piutang."}</Text>}
           renderItem={({ item: r }: { item: any }) => {
-            const late = r.usiaMax > 60;
+            const late = r.usiaMax >= 45;
             return (
               <View style={st.card}>
                 <View style={st.cardTop}>

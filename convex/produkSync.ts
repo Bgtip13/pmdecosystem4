@@ -75,7 +75,7 @@ async function getCsv(tab: string): Promise<string | null> {
 
 type Agg = {
   tokoKey: string; toko: string; area: string;
-  brands: Map<string, { qty: number; rp: number; items: Map<string, { qty: number; rp: number }> }>;
+  brands: Map<string, { qty: number; rp: number; items: Map<string, { qty: number; rp: number; kategori: string }> }>;
 };
 
 // Baca satu tab bulan → agregat per toko → brand → barang.
@@ -89,6 +89,7 @@ function aggregate(csv: string) {
     return i === -1 ? fallback : i;
   };
   const cArea = find(["area"], 0);
+  const cKategori = find(["kategori", "category"], 3);
   const cBrand = find(["brand", "merk"], 4);
   const cBarang = find(["namabarang", "barang", "nama"], 5);
   const cToko = find(["pelanggan", "toko", "namatoko"], 6);
@@ -102,6 +103,7 @@ function aggregate(csv: string) {
     const area = teks(r[cArea]).toUpperCase() || "LAIN";
     const brand = teks(r[cBrand]) || "TANPA BRAND";
     const barang = teks(r[cBarang]) || "(tanpa nama)";
+    const kategori = teks(r[cKategori]) || "Lainnya";
     const qty = parseMoney(r[cQty]) ?? 0;
     const rp = parseMoney(r[cRp]) ?? 0;
 
@@ -112,7 +114,7 @@ function aggregate(csv: string) {
     if (!b) { b = { qty: 0, rp: 0, items: new Map() }; t.brands.set(brand, b); }
     b.qty += qty; b.rp += rp;
     const it = b.items.get(barang);
-    if (it) { it.qty += qty; it.rp += rp; } else b.items.set(barang, { qty, rp });
+    if (it) { it.qty += qty; it.rp += rp; } else b.items.set(barang, { qty, rp, kategori });
   }
   return tokos.size > 0 ? [...tokos.values()] : null;
 }
@@ -120,7 +122,7 @@ function aggregate(csv: string) {
 // ---------- mutation penulis (kecil & berbatch) ----------
 const RINCIAN_V = v.object({
   tokoKey: v.string(), area: v.string(), bulan: v.string(), brand: v.string(),
-  barang: v.string(), toko: v.optional(v.string()), qty: v.number(), rp: v.number(), gen: v.number(),
+  barang: v.string(), toko: v.optional(v.string()), kategori: v.optional(v.string()), qty: v.number(), rp: v.number(), gen: v.number(),
 });
 const BULAN_V = v.object({
   tokoKey: v.string(), area: v.string(), bulan: v.string(), qty: v.number(), rp: v.number(),
@@ -228,7 +230,7 @@ async function syncBulan(ctx: any, idx: number, tahun: number, force: boolean, f
       qty += b.qty; rp += b.rp;
       brands.push({ brand, qty: b.qty, rp: b.rp });
       for (const [barang, it] of b.items) {
-        rincian.push({ tokoKey: t.tokoKey, area: t.area, bulan, brand, barang, toko: t.toko, qty: it.qty, rp: it.rp, gen });
+        rincian.push({ tokoKey: t.tokoKey, area: t.area, bulan, brand, barang, toko: t.toko, kategori: it.kategori, qty: it.qty, rp: it.rp, gen });
       }
     }
     brands.sort((a, b) => b.rp - a.rp);

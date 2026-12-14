@@ -301,7 +301,7 @@ export default defineSchema({
   // ===== SNAPSHOT PIUTANG SEMUA AREA (kartu Beranda + /piutang-semua) =====
   // Diganti utuh setiap kali "Sinkronkan" ditekan. Hanya baca — tidak terkait tugas harian.
   piutang_all: defineTable({
-    area: AREA,
+    area: v.union(v.literal("SOLO"), v.literal("DIY"), v.literal("SEMARANG"), v.literal("TAB")),
     storeName: v.string(),
     tanggal: v.optional(v.string()),
     total: v.optional(v.number()),
@@ -645,6 +645,7 @@ export default defineSchema({
     brand: v.string(),
     barang: v.string(),
     toko: v.optional(v.string()),   // nama asli toko (untuk pencarian per produk); terisi setelah sinkron "Semua bulan"
+    kategori: v.optional(v.string()), // kolom Kategori di sheet (untuk saran produk di form kunjungan); terisi setelah sinkron "Semua bulan"
     qty: v.number(),
     rp: v.number(),
     gen: v.number(),

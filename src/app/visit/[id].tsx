@@ -12,6 +12,7 @@ import { api } from "../../../convex/_generated/api";
 import CleanAlert from "../../components/CleanAlert";
 import { toFriendlyError } from "../../lib/msg";
 import { TOP_PAD } from "../../lib/layout";
+import SaranProduk from "../../components/SaranProduk";
 
 import { useColors, useStyles } from "../../lib/themeContext";
 import type { Colors } from "../../lib/colors";
@@ -49,7 +50,7 @@ function Dropdown({ label, value, options, onChange }: any) {
   return (
     <>
       <TouchableOpacity style={styles.ddBtn} onPress={() => setOpen(true)}>
-        <Text style={[styles.ddText, !sel && { color: C.inkMuted }]}>
+        <Text style={[styles.ddText, !sel && { color: C.inkMuted }, { flex: 1 }]} numberOfLines={1}>
           {sel ? sel.label : "Pilih..."}
         </Text>
         <Text style={styles.ddArrow}>▾</Text>
@@ -71,6 +72,20 @@ function Dropdown({ label, value, options, onChange }: any) {
         </TouchableOpacity>
       </Modal>
     </>
+  );
+}
+
+// Kartu bagian form: judul + (opsional) penanda wajib / label kecil di kanan.
+function Section({ title, required, tag, children }: { title: string; required?: boolean; tag?: string; children: any }) {
+  const styles = useStyles(createStyles);
+  return (
+    <View style={styles.sec}>
+      <View style={styles.secHead}>
+        <Text style={styles.secTitle}>{title}{required ? <Text style={styles.secReq}> *</Text> : null}</Text>
+        {tag ? <View style={styles.secTag}><Text style={styles.secTagText}>{tag}</Text></View> : null}
+      </View>
+      {children}
+    </View>
   );
 }
 
@@ -319,9 +334,10 @@ export default function VisitScreen() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 140 }}>
-        <Text style={styles.section}>Bertemu dengan *</Text>
-        <Dropdown label="Bertemu dengan siapa?" value={metWith} options={MET_LIST} onChange={setMetWith} />
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 140 }} keyboardShouldPersistTaps="handled">
+        <Section title="Bertemu dengan" required>
+          <Dropdown label="Bertemu dengan siapa?" value={metWith} options={MET_LIST} onChange={setMetWith} />
+        </Section>
 
         {/* ===== MODE TOKO TUTUP: semua disembunyikan, cukup selfie ===== */}
         {isTutup ? (
@@ -333,178 +349,189 @@ export default function VisitScreen() {
           </View>
         ) : (
           <>
-            {/* ===== PREVIEW PIUTANG TOKO ===== */}
-            <Text style={styles.section}>Piutang Toko</Text>
-            {piutangPrev === undefined ? (
-              <View style={styles.piutangCard}>
+            {/* ===== 1. PIUTANG TOKO ===== */}
+            <Section title="Piutang toko">
+              {piutangPrev === undefined ? (
                 <Text style={styles.piutangMuted}>Mengecek data piutang…</Text>
-              </View>
-            ) : piutangPrev?.found && (piutangPrev.piutang ?? 0) > 0 ? (
-              <View style={[styles.piutangCard, styles.piutangHas]}>
-                <Text style={styles.piutangBig}>{rupiah(piutangPrev.piutang)}</Text>
-                <Text style={styles.piutangSub}>
-                  Sisa tagihan • Usia {piutangPrev.usia != null ? piutangPrev.usia + " hari" : "-"} • {piutangPrev.area}
-                </Text>
-                <Text style={styles.piutangHint}>Data dari SPK Admin (Google Sheets).</Text>
-              </View>
-            ) : piutangPrev?.found ? (
-              <TouchableOpacity
-                style={[styles.piutangCard, styles.piutangNone]}
-                onPress={() => setPaidOpt("N")}
-              >
-                <Text style={[styles.piutangBig, { color: C.status.success.fg }]}>✓ Tidak ada piutang</Text>
-                <Text style={styles.piutangSub}>Toko tidak punya tagihan tersisa. Ketuk untuk memilih opsi "Tidak ada piutang".</Text>
-              </TouchableOpacity>
-            ) : (
-              <TouchableOpacity
-                style={[styles.piutangCard, styles.piutangNone]}
-                onPress={() => setPaidOpt("N")}
-              >
-                <Text style={[styles.piutangBig, { color: C.status.success.fg }]}>Tidak ditemukan di data piutang</Text>
-                <Text style={styles.piutangSub}>Ketuk untuk memilih "Tidak ada piutang" di opsi bayar.</Text>
-              </TouchableOpacity>
-            )}
+              ) : piutangPrev?.found && (piutangPrev.piutang ?? 0) > 0 ? (
+                <View style={[styles.piutangCard, styles.piutangHas]}>
+                  <Text style={styles.piutangBig}>{rupiah(piutangPrev.piutang)}</Text>
+                  <Text style={styles.piutangSub}>
+                    Sisa tagihan • Usia {piutangPrev.usia != null ? piutangPrev.usia + " hari" : "-"} • {piutangPrev.area}
+                  </Text>
+                  <Text style={styles.piutangHint}>Data dari SPK Admin (Google Sheets).</Text>
+                </View>
+              ) : (
+                <TouchableOpacity style={[styles.piutangCard, styles.piutangNone]} onPress={() => setPaidOpt("N")}>
+                  <Text style={[styles.piutangBig, { color: C.status.success.fg }]}>
+                    {piutangPrev?.found ? "✓ Tidak ada piutang" : "Tidak ditemukan di data piutang"}
+                  </Text>
+                  <Text style={styles.piutangSub2}>Ketuk untuk memilih "Tidak ada piutang" di opsi Bayar.</Text>
+                </TouchableOpacity>
+              )}
+            </Section>
 
-            <Text style={styles.section}>Bayar *</Text>
-            <Dropdown label="Apakah toko bayar?" value={paid} options={PAY_LIST} onChange={setPaidOpt} />
+            {/* ===== 2. SARAN PRODUK (panduan, tanpa isian) ===== */}
+            <Section title="Saran produk untuk ditawarkan" tag="Panduan">
+              <SaranProduk storeId={store?._id} />
+            </Section>
 
-            {paid === "Y" ? (
-              <View style={styles.card}>
-                <Text style={styles.label}>Nominal bayar (Rp) *</Text>
-                <TextInput style={styles.input} keyboardType="number-pad" placeholder="contoh: 1500000"
-                  value={paidAmount} onChangeText={(t) => setPaidAmount(t.replace(/[^0-9]/g, ""))} />
-                <Text style={styles.label}>Metode *</Text>
-                <View style={styles.chipRow}>
-                  <Chip active={payMethod === "tunai"} onPress={() => setPayMethod("tunai")} label="Tunai" />
-                  <Chip active={payMethod === "transfer"} onPress={() => setPayMethod("transfer")} label="Transfer" />
+            {/* ===== 3. BAYAR & ORDER (berjejer) ===== */}
+            <Section title="Bayar & Order">
+              <View style={styles.pair}>
+                <View style={styles.pairCol}>
+                  <Text style={styles.miniLabel}>Bayar *</Text>
+                  <Dropdown label="Apakah toko bayar?" value={paid} options={PAY_LIST} onChange={setPaidOpt} />
+                </View>
+                <View style={styles.pairCol}>
+                  <Text style={styles.miniLabel}>Order *</Text>
+                  <Dropdown label="Apakah toko order?" value={ordered}
+                    options={[{ key: "Y", label: "Ya, order" }, { key: "T", label: "Tidak order" }]}
+                    onChange={setOrdered} />
                 </View>
               </View>
-            ) : null}
 
-            {paid === "T" ? (
-              <View style={styles.card}>
-                <Text style={styles.label}>Janji bayar tanggal *</Text>
-                <TouchableOpacity style={styles.dateBtn} onPress={() => { setShowCal(!showCal); setCalCursor(promiseDate ?? new Date()); }}>
-                  <Text style={styles.dateText}>📅 {fmtDate(promiseDate)}</Text>
-                </TouchableOpacity>
-                {showCal ? (
-                  <View style={styles.calBox}>
-                    <View style={styles.calHead}>
-                      <TouchableOpacity onPress={() => setCalCursor(new Date(y, m - 1, 1))}><Text style={styles.calNav}>‹</Text></TouchableOpacity>
-                      <Text style={styles.calTitle}>{MONTHS[m]} {y}</Text>
-                      <TouchableOpacity onPress={() => setCalCursor(new Date(y, m + 1, 1))}><Text style={styles.calNav}>›</Text></TouchableOpacity>
-                    </View>
-                    <View style={styles.calDowRow}>{DOW.map((d) => <Text key={d} style={styles.calDow}>{d}</Text>)}</View>
-                    <View style={styles.calGrid}>
-                      {cells.map((day, i) =>
-                        day === null ? (
-                          <View key={"e" + i} style={styles.calCell} />
-                        ) : (
-                          <TouchableOpacity
-                            key={day}
-                            style={[styles.calCell,
-                              promiseDate && day === promiseDate.getDate() && m === promiseDate.getMonth() && y === promiseDate.getFullYear()
-                                ? styles.calCellActive : null]}
-                            onPress={() => { setPromiseDate(new Date(y, m, day)); setShowCal(false); }}
-                          >
-                            <Text style={styles.calDay}>{day}</Text>
-                          </TouchableOpacity>
-                        )
-                      )}
-                    </View>
+              {paid === "Y" ? (
+                <View style={styles.sub}>
+                  <Text style={styles.subTitle}>Detail pembayaran</Text>
+                  <Text style={styles.label}>Nominal bayar (Rp) *</Text>
+                  <TextInput style={styles.input} keyboardType="number-pad" placeholder="contoh: 1500000"
+                    placeholderTextColor={C.inkFaint}
+                    value={paidAmount} onChangeText={(t) => setPaidAmount(t.replace(/[^0-9]/g, ""))} />
+                  <Text style={styles.label}>Metode *</Text>
+                  <View style={styles.chipRow}>
+                    <Chip active={payMethod === "tunai"} onPress={() => setPayMethod("tunai")} label="Tunai" />
+                    <Chip active={payMethod === "transfer"} onPress={() => setPayMethod("transfer")} label="Transfer" />
                   </View>
-                ) : null}
-              </View>
-            ) : null}
+                </View>
+              ) : null}
 
-            {paid === "N" ? (
-              <View style={[styles.card, { backgroundColor: C.successTint }]}>
-                <Text style={[styles.label, { color: C.status.success.fg }]}>✓ Tidak ada piutang untuk toko ini.</Text>
-              </View>
-            ) : null}
+              {paid === "T" ? (
+                <View style={styles.sub}>
+                  <Text style={styles.subTitle}>Janji bayar</Text>
+                  <TouchableOpacity style={styles.dateBtn} onPress={() => { setShowCal(!showCal); setCalCursor(promiseDate ?? new Date()); }}>
+                    <Text style={styles.dateText}>📅 {fmtDate(promiseDate)}</Text>
+                  </TouchableOpacity>
+                  {showCal ? (
+                    <View style={styles.calBox}>
+                      <View style={styles.calHead}>
+                        <TouchableOpacity onPress={() => setCalCursor(new Date(y, m - 1, 1))}><Text style={styles.calNav}>‹</Text></TouchableOpacity>
+                        <Text style={styles.calTitle}>{MONTHS[m]} {y}</Text>
+                        <TouchableOpacity onPress={() => setCalCursor(new Date(y, m + 1, 1))}><Text style={styles.calNav}>›</Text></TouchableOpacity>
+                      </View>
+                      <View style={styles.calDowRow}>{DOW.map((d) => <Text key={d} style={styles.calDow}>{d}</Text>)}</View>
+                      <View style={styles.calGrid}>
+                        {cells.map((day, i) =>
+                          day === null ? (
+                            <View key={"e" + i} style={styles.calCell} />
+                          ) : (
+                            <TouchableOpacity
+                              key={day}
+                              style={[styles.calCell,
+                                promiseDate && day === promiseDate.getDate() && m === promiseDate.getMonth() && y === promiseDate.getFullYear()
+                                  ? styles.calCellActive : null]}
+                              onPress={() => { setPromiseDate(new Date(y, m, day)); setShowCal(false); }}
+                            >
+                              <Text style={styles.calDay}>{day}</Text>
+                            </TouchableOpacity>
+                          )
+                        )}
+                      </View>
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
 
-            <Text style={styles.section}>Order *</Text>
-            <Dropdown label="Apakah toko order?" value={ordered}
-              options={[
-                { key: "Y", label: "Ya, order" },
-                { key: "T", label: "Tidak order" },
-              ]}
-              onChange={setOrdered} />
+              {paid === "N" ? (
+                <View style={[styles.sub, { backgroundColor: C.successTint, borderColor: C.status.success.border }]}>
+                  <Text style={[styles.label, { color: C.status.success.fg, marginTop: 0, marginBottom: 0 }]}>✓ Tidak ada piutang untuk toko ini.</Text>
+                </View>
+              ) : null}
 
-            {ordered === "Y" ? (
-              <View style={styles.card}>
-                <Text style={styles.label}>List order (nama produk) *</Text>
-                {products.map((p, idx) => (
-                  <View key={idx} style={styles.itemRow}>
-                    <TextInput style={[styles.input, { flex: 1 }]} placeholder="Nama produk (ketik bebas)"
-                      value={p} onChangeText={(t) => updProduct(idx, t)} />
-                    <TouchableOpacity onPress={() => delProduct(idx)} style={styles.delBtn}>
-                      <Text style={styles.delText}>✕</Text>
+              {ordered === "Y" ? (
+                <View style={styles.sub}>
+                  <Text style={styles.subTitle}>Detail order</Text>
+                  <Text style={styles.label}>List order (nama produk) *</Text>
+                  {products.map((p, idx) => (
+                    <View key={idx} style={styles.itemRow}>
+                      <TextInput style={[styles.input, { flex: 1 }]} placeholder="Nama produk (ketik bebas)"
+                        placeholderTextColor={C.inkFaint}
+                        value={p} onChangeText={(t) => updProduct(idx, t)} />
+                      <TouchableOpacity onPress={() => delProduct(idx)} style={styles.delBtn}>
+                        <Text style={styles.delText}>✕</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                  <TouchableOpacity style={styles.addBtn} onPress={addProduct}>
+                    <Text style={styles.addText}>+ Tambah produk</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : null}
+
+              {ordered === "T" ? (
+                <View style={styles.sub}>
+                  <Text style={styles.subTitle}>Alasan tidak order *</Text>
+                  <View style={styles.chipRow}>
+                    {REASON_LIST.map((r) => (
+                      <Chip key={r.key} active={noOrderReason === r.key} onPress={() => setNoOrderReason(r.key)} label={r.label} />
+                    ))}
+                  </View>
+                </View>
+              ) : null}
+            </Section>
+
+            {/* ===== 4. TREND, STOK SUSAH, KETERANGAN ===== */}
+            <Section title="Trend produk" required>
+              <TextInput style={[styles.input, styles.multiline, { marginBottom: 0 }]} placeholder="Catatan trend produk di toko ini"
+                placeholderTextColor={C.inkFaint} multiline value={trend} onChangeText={setTrend} />
+            </Section>
+            <Section title="Produk stok susah di lapangan">
+              <TextInput style={[styles.input, styles.multiline, { marginBottom: 0 }]} placeholder="Produk yang sulit didapat / stok kosong di lapangan (jika ada)"
+                placeholderTextColor={C.inkFaint} multiline value={productSearched} onChangeText={setProductSearched} />
+            </Section>
+            <Section title="Keterangan">
+              <TextInput style={[styles.input, styles.multiline, { marginBottom: 0 }]} placeholder="Keterangan kunjungan..."
+                placeholderTextColor={C.inkFaint} multiline value={notes} onChangeText={setNotes} />
+            </Section>
+
+            {/* ===== 5. FOTO STOK ===== */}
+            <Section title="Foto stok" required tag="1 wajib, maks 2">
+              <View style={styles.photoRow}>
+                {stockPhotos.map((p, i) => (
+                  <View key={i} style={styles.thumbBox}>
+                    <Image source={{ uri: p.uri }} style={styles.thumb} />
+                    <TouchableOpacity style={styles.thumbDel} onPress={() => setStockPhotos(stockPhotos.filter((_, x) => x !== i))}>
+                      <Text style={styles.thumbDelText}>✕</Text>
                     </TouchableOpacity>
                   </View>
                 ))}
-                <TouchableOpacity style={styles.addBtn} onPress={addProduct}>
-                  <Text style={styles.addText}>+ Tambah produk</Text>
-                </TouchableOpacity>
-              </View>
-            ) : null}
-
-            {ordered === "T" ? (
-              <View style={styles.card}>
-                <Text style={styles.label}>Alasan tidak order *</Text>
-                <View style={styles.chipRow}>
-                  {REASON_LIST.map((r) => (
-                    <Chip key={r.key} active={noOrderReason === r.key} onPress={() => setNoOrderReason(r.key)} label={r.label} />
-                  ))}
-                </View>
-              </View>
-            ) : null}
-
-            <Text style={styles.section}>Trend produk *</Text>
-            <TextInput style={[styles.input, styles.multiline]} placeholder="Catatan trend produk di toko ini"
-              multiline value={trend} onChangeText={setTrend} />
-            <Text style={styles.section}>Produk baru yang dicari</Text>
-            <TextInput style={[styles.input, styles.multiline]} placeholder="Produk baru yang sedang dicari pelanggan (jika ada)"
-              multiline value={productSearched} onChangeText={setProductSearched} />
-            <Text style={styles.section}>Keterangan</Text>
-            <TextInput style={[styles.input, styles.multiline]} placeholder="Keterangan kunjungan..."
-              multiline value={notes} onChangeText={setNotes} />
-
-            <Text style={styles.section}>Foto stok * <Text style={styles.optNote}>(1 wajib, maks 2)</Text></Text>
-            <View style={styles.photoRow}>
-              {stockPhotos.map((p, i) => (
-                <View key={i} style={styles.thumbBox}>
-                  <Image source={{ uri: p.uri }} style={styles.thumb} />
-                  <TouchableOpacity style={styles.thumbDel} onPress={() => setStockPhotos(stockPhotos.filter((_, x) => x !== i))}>
-                    <Text style={styles.thumbDelText}>✕</Text>
+                {stockPhotos.length < 2 ? (
+                  <TouchableOpacity style={styles.photoAdd} onPress={() => askSource("stock")}>
+                    <Text style={styles.photoAddText}>+ Foto</Text>
                   </TouchableOpacity>
-                </View>
-              ))}
-              {stockPhotos.length < 2 ? (
-                <TouchableOpacity style={styles.photoAdd} onPress={() => askSource("stock")}>
-                  <Text style={styles.photoAddText}>+ Foto</Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
+                ) : null}
+              </View>
+            </Section>
           </>
         )}
 
         {/* ===== FOTO SELFIE: satu-satunya wajib kalau Toko Tutup ===== */}
-        <Text style={styles.section}>Foto selfie *</Text>
-        <View style={styles.photoRow}>
-          {selfie ? (
-            <View style={styles.thumbBox}>
-              <Image source={{ uri: selfie.uri }} style={styles.thumb} />
-              <TouchableOpacity style={styles.thumbDel} onPress={() => setSelfie(null)}>
-                <Text style={styles.thumbDelText}>✕</Text>
+        <Section title="Foto selfie" required>
+          <View style={styles.photoRow}>
+            {selfie ? (
+              <View style={styles.thumbBox}>
+                <Image source={{ uri: selfie.uri }} style={styles.thumb} />
+                <TouchableOpacity style={styles.thumbDel} onPress={() => setSelfie(null)}>
+                  <Text style={styles.thumbDelText}>✕</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <TouchableOpacity style={styles.photoAdd} onPress={() => askSource("selfie")}>
+                <Text style={styles.photoAddText}>+ Selfie</Text>
               </TouchableOpacity>
-            </View>
-          ) : (
-            <TouchableOpacity style={styles.photoAdd} onPress={() => askSource("selfie")}>
-              <Text style={styles.photoAddText}>+ Selfie</Text>
-            </TouchableOpacity>
-          )}
-        </View>
+            )}
+          </View>
+        </Section>
       </ScrollView>
 
       <View style={styles.footer}>
@@ -541,6 +568,18 @@ const createStyles = (C: Colors) => StyleSheet.create({
   timer: { fontSize: 14, color: C.status.success.fg, fontWeight: "800", marginTop: 2 },
   timerWarn: { color: C.status.warning.fg },
   overdueNote: { fontSize: 12, color: C.status.warning.fg, fontWeight: "700", marginTop: 3 },
+  sec: { backgroundColor: C.card, borderRadius: 16, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: C.divider },
+  secHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 },
+  secTitle: { fontSize: 14, fontWeight: "800", color: C.ink0, flexShrink: 1 },
+  secReq: { color: C.primary },
+  secTag: { backgroundColor: C.surfaceTint, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
+  secTagText: { fontSize: 10.5, fontWeight: "700", color: C.inkMuted },
+  pair: { flexDirection: "row", gap: 10 },
+  pairCol: { flex: 1, minWidth: 0 },
+  miniLabel: { fontSize: 12, fontWeight: "700", color: C.inkMuted, marginBottom: 6 },
+  sub: { marginTop: 12, padding: 12, borderRadius: 12, backgroundColor: C.surfaceAlt2, borderWidth: 1, borderColor: C.divider },
+  subTitle: { fontSize: 12, fontWeight: "800", color: C.inkSoft, textTransform: "uppercase", letterSpacing: 0.3, marginBottom: 4 },
+  piutangSub2: { fontSize: 12, color: C.inkMuted, marginTop: 3 },
   section: { fontSize: 14, fontWeight: "800", color: C.ink0, marginTop: 18, marginBottom: 8 },
   optNote: { fontSize: 12, color: C.inkMuted, fontWeight: "400" },
   chipRow: { flexDirection: "row", flexWrap: "wrap" },
@@ -548,8 +587,8 @@ const createStyles = (C: Colors) => StyleSheet.create({
   chipActive: { backgroundColor: C.primary, borderColor: C.primary },
   chipText: { fontSize: 13, color: C.inkSoft, fontWeight: "600" },
   chipTextActive: { color: C.onPrimary },
-  ddBtn: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: C.card, borderWidth: 1, borderColor: C.status.neutral.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13 },
-  ddText: { fontSize: 15, color: C.ink0, fontWeight: "600" },
+  ddBtn: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: C.card, borderWidth: 1, borderColor: C.status.neutral.border, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12 },
+  ddText: { fontSize: 14, color: C.ink0, fontWeight: "600" },
   ddArrow: { fontSize: 14, color: C.inkMuted },
   ddBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "flex-end" },
   ddSheet: { backgroundColor: C.card, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 16, paddingBottom: 30 },
@@ -560,7 +599,7 @@ const createStyles = (C: Colors) => StyleSheet.create({
   ddOptTextOn: { color: C.primary, fontWeight: "800" },
   card: { backgroundColor: C.card, borderRadius: 12, padding: 14, marginTop: 10, borderWidth: 1, borderColor: C.divider },
   label: { fontSize: 13, fontWeight: "700", color: C.inkSoft, marginTop: 6, marginBottom: 6 },
-  input: { backgroundColor: C.surfaceAlt2, borderWidth: 1, borderColor: C.status.neutral.border, borderRadius: 10, padding: 12, fontSize: 15, marginBottom: 8 },
+  input: { backgroundColor: C.card, color: C.ink0, borderWidth: 1, borderColor: C.status.neutral.border, borderRadius: 10, padding: 12, fontSize: 15, marginBottom: 8 },
   multiline: { minHeight: 80, textAlignVertical: "top" },
   dateBtn: { backgroundColor: C.surfaceAlt2, borderWidth: 1, borderColor: C.status.neutral.border, borderRadius: 10, padding: 14, marginBottom: 8 },
   dateText: { fontSize: 15, color: C.ink0 },
@@ -588,7 +627,7 @@ const createStyles = (C: Colors) => StyleSheet.create({
   piutangHint: { fontSize: 11, color: C.inkMuted, marginTop: 6, fontStyle: "italic" },
   piutangMuted: { fontSize: 13, color: C.inkMuted },
   // ===== Style toko tutup =====
-  tutupCard: { backgroundColor: C.dangerTint, borderRadius: 12, padding: 14, marginTop: 10, borderWidth: 1, borderColor: C.status.danger.border },
+  tutupCard: { backgroundColor: C.dangerTint, borderRadius: 16, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: C.status.danger.border },
   tutupTitle: { fontSize: 15, fontWeight: "800", color: C.status.danger.fg },
   tutupText: { fontSize: 13, color: C.status.danger.fg, marginTop: 4, lineHeight: 18 },
   photoRow: { flexDirection: "row", flexWrap: "wrap" },

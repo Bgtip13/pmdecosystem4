@@ -464,6 +464,8 @@ export const listHistory = query({
         salesName: byUser.get(String(v.salesId))?.name ?? "",
         reviewerName: (v as any).reviewedBy ? byUser.get(String((v as any).reviewedBy))?.name ?? "" : "",
         hasSelfie: !!v.photoSelfie,
+        // URL foto selfie untuk thumbnail di layar Riwayat (sebelumnya tidak dikirim → thumbnail kosong).
+        photoSelfieUrl: await selfieUrl(ctx, v),
       });
     }
     return rows;
@@ -489,13 +491,28 @@ async function buildHistoryRows(ctx: any, visits: any[], byUser: Map<string, any
   for (const sid of Array.from(new Set(visits.map((v: any) => String(v.storeId))))) {
     stores.set(sid, await ctx.db.get(sid as any));
   }
-  return visits.map((v: any) => ({
-    visit: v,
-    store: stores.get(String(v.storeId)) ?? null,
-    salesName: byUser.get(String(v.salesId))?.name ?? "",
-    reviewerName: v.reviewedBy ? byUser.get(String(v.reviewedBy))?.name ?? "" : "",
-    hasSelfie: !!v.photoSelfie,
-  }));
+  const out: any[] = [];
+  for (const v of visits) {
+    out.push({
+      visit: v,
+      store: stores.get(String(v.storeId)) ?? null,
+      salesName: byUser.get(String(v.salesId))?.name ?? "",
+      reviewerName: v.reviewedBy ? byUser.get(String(v.reviewedBy))?.name ?? "" : "",
+      hasSelfie: !!v.photoSelfie,
+      photoSelfieUrl: await selfieUrl(ctx, v),
+    });
+  }
+  return out;
+}
+
+// URL foto selfie kunjungan (null kalau tidak ada / gagal) — dipakai thumbnail Riwayat.
+async function selfieUrl(ctx: any, v: any): Promise<string | null> {
+  if (!v?.photoSelfie) return null;
+  try {
+    return (await ctx.storage.getUrl(v.photoSelfie)) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 // ===== CARI RIWAYAT KUNJUNGAN (lintas tanggal, tidak terikat tanggal) =====

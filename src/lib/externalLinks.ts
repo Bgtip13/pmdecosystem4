@@ -13,7 +13,7 @@ export const EXTERNAL_LINKS = [
     key: "portal-pmd",
     label: "Portal Aplikasi PMD",
     desc: "Kumpulan aplikasi PMD",
-    url: "https://portal-aplikasi-pmd-six.vercel.app/",
+    url: "https://portal.pmdklaten.com/",
     icon: "grid",
   },
 ] as const;

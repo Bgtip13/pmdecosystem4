@@ -174,3 +174,88 @@ export const tokoProduk = query({
     };
   },
 });
+
+// ===== SARAN PRODUK UNTUK FORM KUNJUNGAN SALES =====
+// Panduan saja (tidak disimpan): produk yang PERNAH diambil toko ini pada 3 bulan sebelum bulan berjalan,
+// tetapi BELUM diambil di bulan berjalan (WIB). Disusun brand → kategori → produk.
+// Sumber data = Produk per toko.
+const nameKeyProduk = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+// [bulan berjalan, 3 bulan sebelumnya (terbaru dulu)]
+function bulanSaran(): { ini: string; lalu: string[] } {
+  const w = new Date(Date.now() + 7 * 3600 * 1000);
+  let y = w.getUTCFullYear();
+  let m = w.getUTCMonth() + 1;
+  const key = () => `${y}-${String(m).padStart(2, "0")}`;
+  const ini = key();
+  const lalu: string[] = [];
+  for (let i = 0; i < 3; i++) {
+    m--;
+    if (m === 0) { m = 12; y--; }
+    lalu.push(key());
+  }
+  return { ini, lalu };
+}
+
+export const saranProduk = query({
+  args: { storeId: v.id("stores") },
+  handler: async (ctx, { storeId }) => {
+    const a = await akses(ctx);
+    if (!a) return null;
+    const store: any = await ctx.db.get(storeId);
+    if (!store) return null;
+    const tokoKey = `${String(store.area).toUpperCase()}||${nameKeyProduk(String(store.name ?? ""))}`;
+    if (!tokoBolehDilihat(a, tokoKey)) return null;
+
+    const { ini, lalu } = bulanSaran();
+    const gen = await genAktif(ctx);
+    const baca = async (bulan: string) =>
+      (await ctx.db
+        .query("produk_rincian")
+        .withIndex("by_toko_bulan_brand", (q) => q.eq("tokoKey", tokoKey).eq("bulan", bulan))
+        .collect()).filter((r) => gen.get(r.bulan) === r.gen);
+
+    // Produk yang sudah diambil bulan ini (brand + barang) → dikeluarkan dari saran.
+    const sudahIni = new Set<string>();
+    for (const r of await baca(ini)) if (r.qty > 0) sudahIni.add(r.brand + "||" + r.barang);
+
+    type Item = { barang: string; qty: number; rp: number; terakhir: string };
+    const brands = new Map<string, { qty: number; rp: number; kategori: Map<string, { qty: number; rp: number; items: Map<string, Item> }> }>();
+    let pernahAmbil = false;
+    for (const bulan of lalu) {            // terbaru → terlama, jadi "terakhir" = bulan pertama ditemukan
+      for (const r of await baca(bulan)) {
+        if (r.qty <= 0) continue;
+        pernahAmbil = true;
+        if (sudahIni.has(r.brand + "||" + r.barang)) continue;
+        const b = brands.get(r.brand) ?? { qty: 0, rp: 0, kategori: new Map() };
+        b.qty += r.qty; b.rp += r.rp;
+        const kName = (r as any).kategori || "Lainnya";
+        const k = b.kategori.get(kName) ?? { qty: 0, rp: 0, items: new Map() };
+        k.qty += r.qty; k.rp += r.rp;
+        const it = k.items.get(r.barang) ?? { barang: r.barang, qty: 0, rp: 0, terakhir: bulan };
+        it.qty += r.qty; it.rp += r.rp;
+        k.items.set(r.barang, it);
+        b.kategori.set(kName, k);
+        brands.set(r.brand, b);
+      }
+    }
+
+    return {
+      bulanIni: ini,
+      bulanLalu: lalu,
+      pernahAmbil,       // ada pengambilan di 3 bulan sebelumnya (membedakan "tidak ada data" dan "semua sudah diambil")
+      brands: Array.from(brands.entries())
+        .map(([brand, b]) => ({
+          brand, qty: b.qty, rp: b.rp,
+          kategori: Array.from(b.kategori.entries())
+            .map(([kategori, k]) => ({
+              kategori, qty: k.qty, rp: k.rp,
+              items: Array.from(k.items.values()).sort((x, y) => y.rp - x.rp).slice(0, 60),
+            }))
+            .sort((x, y) => y.rp - x.rp),
+        }))
+        .sort((x, y) => y.rp - x.rp)
+        .slice(0, 15),
+    };
+  },
+});

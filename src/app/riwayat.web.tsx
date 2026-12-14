@@ -535,7 +535,7 @@ export default function RiwayatWeb() {
                         {it.photoSelfieUrl ? (
                           <Image source={{ uri: it.photoSelfieUrl }} style={s.thumb} />
                         ) : (
-                          <View style={[s.thumb, s.thumbEmpty]}><AppIcon name="store" size={13} color={A.mutedSoft} /></View>
+                          <View style={[s.thumb, s.thumbEmpty]}><AppIcon name="camera" size={15} color={A.mutedSoft} /></View>
                         )}
                         <View style={{ flex: 1, minWidth: 0 }}>
                           <Text style={s.tdStrong} numberOfLines={1}>{it.store?.name ?? "Toko terhapus"}</Text>
@@ -823,7 +823,7 @@ const s = StyleSheet.create({
   tdText: { fontSize: 12, color: A.inkSoft, fontFamily: FONT },
   tdSub: { fontSize: 11, color: A.muted, marginTop: 2, lineHeight: 13, fontFamily: FONT },
   storeRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  thumb: { width: 30, height: 30, borderRadius: 12 },
+  thumb: { width: 40, height: 40, borderRadius: 20 },
   thumbEmpty: { backgroundColor: A.surfaceAlt, alignItems: "center", justifyContent: "center" },
   tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 4 },
   tag: { borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2, maxWidth: 160 },

@@ -7,7 +7,8 @@ import { usePathname, useRouter } from "expo-router";
 import { useMutation, useQuery } from "convex/react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { api } from "../../../convex/_generated/api";
-import { menusFor } from "../../lib/menuCatalog";
+import { itemsFor, moduleForPath, modulesFor, WEB_MODULES } from "../../lib/webModules";
+import { openExternal } from "../../lib/externalLinks";
 import { setDownloadLogger } from "../../lib/downloadCsv";
 import AppIcon from "../AppIcon";
 import { A, FONT, SHADOW, SHADOW_POP } from "./tokens";
@@ -50,10 +51,7 @@ export default function DesktopShell({
 
   const role = viewer?.role;
   const isSuper = role === "supervisor";
-  const isOwner = isOwnerLike(role);
-  const isTele = role === "telemarketing";
   const canUseSpk = role === "supervisor" || role === "telemarketing" || isOwnerLike(role);
-  const canSeeLaporan = role !== "field";
 
   const piutangCount = useQuery(api.piutang.pendingCount, canUseSpk ? undefined : "skip") as any;
   const orderCount = useQuery(api.orderFollowups.pendingCount, canUseSpk ? undefined : "skip") as any;
@@ -136,32 +134,34 @@ export default function DesktopShell({
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
+  // Sidebar disederhanakan (gaya Accurate Online): Beranda + beberapa modul.
+  // Klik modul → hub kartu menu di /menu/<modul>. Semua menu tetap bisa dicari lewat pencarian.
+  const activeKey = useMemo(() => {
+    const byPath = moduleForPath(pathname);
+    if (byPath) return byPath;
+    if (pathname === "/beranda" || pathname === "/" || active === "beranda") return "beranda";
+    const legacy: Record<string, string> = { spk: "operasional", jadwal: "operasional", riwayat: "operasional", laporan: "laporan", spv: "pantau", akun: "sistem" };
+    return legacy[active] ?? active;
+  }, [pathname, active]);
+
   const navItems: NavItem[] = useMemo(() => {
     const items: NavItem[] = [{ key: "beranda", label: "Beranda", icon: "home", href: "/beranda" }];
-    if (canUseSpk) {
-      items.push({ key: "spk", label: "SPK", icon: "clipboard", href: "/spk", badge: (piutangCount?.count ?? 0) + (orderCount?.count ?? 0) });
+    for (const m of modulesFor(role)) {
+      items.push({
+        key: m.key, label: m.label, icon: m.icon, href: `/menu/${m.key}`,
+        badge: m.key === "operasional" ? (piutangCount?.count ?? 0) + (orderCount?.count ?? 0) : undefined,
+      });
     }
-    if (role === "field" || isSuper || isOwner) items.push({ key: "jadwal", label: "Jadwal", icon: "calendar", href: "/jadwal" });
-    items.push({ key: "riwayat", label: "Riwayat", icon: "clock", href: "/riwayat" });
-    if (role === "hr") items.push({ key: "izin", label: "Izin", icon: "calendar", href: "/izin" });
-    if (role && role !== "ppic") items.push({ key: "kelola-toko", label: "Toko", icon: "store", href: "/kelola-toko" });
-    if (isTele || isSuper || isOwner) items.push({ key: "toko-aktif", label: "FU Toko", icon: "phone", href: "/toko-aktif" });
-    if (role === "field" || isSuper) items.push({ key: "toko-baru", label: "Toko Baru", icon: "plus", href: "/toko-baru" });
-    if (canSeeLaporan) items.push({ key: "laporan", label: "Laporan", icon: "chart", href: "/laporan" });
-    if (isSuper) items.push({ key: "spv", label: "Supervisor", icon: "shield", href: "/spv" });
     return items;
-  }, [canUseSpk, canSeeLaporan, isSuper, isOwner, isTele, role, piutangCount?.count, orderCount?.count]);
+  }, [role, piutangCount?.count, orderCount?.count]);
 
   const paletteItems = useMemo(() => {
-    const base = [
-      ...navItems.map((n) => ({ label: n.label, hint: "Menu", icon: n.icon, href: n.href })),
-      { label: "Notifikasi", hint: "Pemberitahuan", icon: "bell", href: "/notifikasi" },
-      ...(isSuper ? [{ label: "Log Aktivitas", hint: "Supervisor", icon: "list", href: "/audit" }] : []),
-      { label: "Akun saya", hint: "Sistem", icon: "user", href: "/akun" },
-      ...menusFor(role).map((m) => ({ label: m.label, hint: m.section, icon: m.icon, href: m.href })),
-      ...(role === "akunting" ? [] : [{ label: "Riwayat Kunjungan Sales", hint: "Riwayat", icon: "pin", href: "/riwayat?tab=kunjungan" }]),
-      { label: "Riwayat Follow-up Admin", hint: "Riwayat", icon: "checkDone", href: "/riwayat?tab=admin" },
-      ...(role === "akunting" ? [] : [{ label: "Riwayat FU Toko", hint: "Riwayat", icon: "store", href: "/riwayat?tab=fu" }]),
+    const base: { label: string; hint: string; icon: string; href: string }[] = [
+      { label: "Beranda", hint: "Menu", icon: "home", href: "/beranda" },
+      ...WEB_MODULES.flatMap((m) =>
+        itemsFor(m, role).map((it) => ({ label: it.label, hint: m.title, icon: it.icon, href: it.url ?? it.href ?? "/beranda" })),
+      ),
+      ...modulesFor(role).map((m) => ({ label: `Modul ${m.title}`, hint: "Modul", icon: m.icon, href: `/menu/${m.key}` })),
     ];
     const q = paletteQuery.trim().toLowerCase();
     const seen = new Set<string>();
@@ -173,10 +173,11 @@ export default function DesktopShell({
       }
       return false;
     });
-  }, [navItems, paletteQuery, role, isSuper]);
+  }, [paletteQuery, role]);
 
   const openItem = (href: string) => {
     setPaletteOpen(false); setPaletteQuery(""); setBellOpen(false);
+    if (/^https?:\/\//i.test(href)) { openExternal(href); return; }
     router.push(href as any);
   };
 
@@ -220,7 +221,7 @@ export default function DesktopShell({
 
       <ScrollView style={{ flex: 1, width: "100%" }} contentContainerStyle={s.navList} showsVerticalScrollIndicator={false}>
         {navItems.map((item) => (
-          <RailItem key={item.key} item={item} active={active === item.key} wide={isMobile} onPress={() => router.push(item.href as any)} />
+          <RailItem key={item.key} item={item} active={activeKey === item.key} wide={isMobile} onPress={() => router.push(item.href as any)} />
         ))}
       </ScrollView>
 

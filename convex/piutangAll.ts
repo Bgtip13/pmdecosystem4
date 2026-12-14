@@ -1,4 +1,4 @@
-import { action, internalMutation, query } from "./_generated/server";
+import { action, internalMutation, internalQuery, query } from "./_generated/server";
 import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { api, internal } from "./_generated/api";
@@ -19,7 +19,7 @@ declare const process: { env: Record<string, string | undefined> };
 const DEFAULT_URL =
   "https://script.google.com/macros/s/AKfycbzV3bAYc6uf-xDa5OHNHXfhxViE6cys4wl-HxQ6eMGJKp6B3ZEZPKlooeXJCuVpDnw/exec?sheet=ALL_PIUTANG";
 
-const AREAS = ["SOLO", "DIY", "SEMARANG"] as const;
+const AREAS = ["SOLO", "DIY", "SEMARANG", "TAB"] as const;
 type Area = (typeof AREAS)[number];
 const CHUNK = 400;
 
@@ -141,7 +141,7 @@ export const clearChunk = internalMutation({
 export const insertChunk = internalMutation({
   args: {
     rows: v.array(v.object({
-      area: v.union(v.literal("SOLO"), v.literal("DIY"), v.literal("SEMARANG")),
+      area: v.union(v.literal("SOLO"), v.literal("DIY"), v.literal("SEMARANG"), v.literal("TAB")),
       storeName: v.string(),
       tanggal: v.optional(v.string()),
       total: v.optional(v.number()),
@@ -194,7 +194,7 @@ export const sync = action({
     if (!rows.length) {
       throw new Error(
         parsed.skipped > 0
-          ? `Tab ALL_PIUTANG terbaca tetapi ${parsed.skipped} baris dilewati — area harus SOLO / DIY / SEMARANG${parsed.sampleAreas.length ? ` (nilai yang ditemukan: ${parsed.sampleAreas.join(", ")})` : ""}.`
+          ? `Tab ALL_PIUTANG terbaca tetapi ${parsed.skipped} baris dilewati — area harus SOLO / DIY / SEMARANG / TAB${parsed.sampleAreas.length ? ` (nilai yang ditemukan: ${parsed.sampleAreas.join(", ")})` : ""}.`
           : "Tab ALL_PIUTANG tidak berisi baris data."
       );
     }
@@ -223,11 +223,14 @@ async function viewerOk(ctx: any) {
   return me;
 }
 
+// Kategori umur piutang (hari sejak tagihan). `max` = batas atas inklusif.
 const AGING = [
-  { key: "0-30", label: "0–30 hari", max: 30 },
-  { key: "31-60", label: "31–60 hari", max: 60 },
-  { key: "61-90", label: "61–90 hari", max: 90 },
-  { key: ">90", label: ">90 hari", max: Infinity },
+  { key: "0-7", label: "Piutang 0-7 hari", max: 7 },
+  { key: "8-14", label: "Rencana WO 8-14 hari", max: 14 },
+  { key: "15-21", label: "WO 15-21 hari", max: 21 },
+  { key: "22-30", label: "WO 22-30 hari", max: 30 },
+  { key: "31-44", label: "Rencana NPL 31-44 hari", max: 44 },
+  { key: ">=45", label: "NPL >45 hari", max: Infinity },
 ] as const;
 
 // ===== RINGKASAN UNTUK KARTU BERANDA =====
@@ -274,7 +277,7 @@ export const summary = query({
 // ===== DAFTAR PER PELANGGAN (halaman /piutang-semua) =====
 export const list = query({
   args: {
-    area: v.optional(v.union(v.literal("SOLO"), v.literal("DIY"), v.literal("SEMARANG"))),
+    area: v.optional(v.union(v.literal("SOLO"), v.literal("DIY"), v.literal("SEMARANG"), v.literal("TAB"))),
     search: v.optional(v.string()),
   },
   handler: async (ctx, { area, search }) => {
@@ -300,5 +303,181 @@ export const list = query({
       map.set(k, cur);
     }
     return Array.from(map.values()).sort((a, b) => b.piutang - a.piutang).slice(0, 500);
+  },
+});
+
+// ===== DAFTAR TOKO PER KATEGORI UMUR + RIWAYAT FOLLOW-UP TELEMARKETING =====
+// Satu baris = satu tagihan di kategori itu. Riwayat follow-up (piutang_tasks yang sudah diisi)
+// dicocokkan lewat NAMA TOKO + TANGGAL NOTA (bukan nominal), supaya tagihan yang sudah dicicil —
+// nominalnya berubah — tetap terhubung ke follow-up sebelumnya.
+// Kedua sisi dinormalkan dulu: nama toko (huruf kecil, tanda baca & spasi ganda dibuang) dan
+// tanggal (dd/mm/yy, dd-mm-yyyy, yyyy-mm-dd, "5-Okt-26", serial Excel, timestamp ISO UTC → yyyy-mm-dd WIB), karena
+// keduanya berasal dari tab sheet yang berbeda dan formatnya bisa tidak sama.
+const normName = (s: string) =>
+  (s ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+const BULAN: Record<string, number> = {
+  jan: 1, januari: 1, january: 1, feb: 2, februari: 2, february: 2, mar: 3, maret: 3, march: 3,
+  apr: 4, april: 4, mei: 5, may: 5, jun: 6, juni: 6, june: 6, jul: 7, juli: 7, july: 7,
+  agu: 8, agt: 8, agustus: 8, aug: 8, august: 8, sep: 9, sept: 9, september: 9,
+  okt: 10, oktober: 10, oct: 10, october: 10, nov: 11, november: 11, des: 12, desember: 12, dec: 12, december: 12,
+};
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const iso = (y: number, m: number, d: number) =>
+  m >= 1 && m <= 12 && d >= 1 && d <= 31 ? `${y}-${pad2(m)}-${pad2(d)}` : "";
+const fullYear = (y: number) => (y < 100 ? 2000 + y : y);
+
+function normTgl(raw?: string | null): string {
+  const t = String(raw ?? "").trim();
+  if (!t) return "";
+  let m: RegExpMatchArray | null;
+  // Timestamp ISO dari Apps Script, mis. "2026-11-27T17:00:00.000Z" = 28 Nov 2026 00:00 WIB.
+  // Berzona (Z / +hh:mm) → geser ke WIB (UTC+7) dulu, baru ambil tanggalnya.
+  if ((m = t.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?\s*(Z|[+-]\d{2}:?\d{2})?$/i))) {
+    if (m[7]) {
+      const ms = Date.parse(t.replace(" ", "T"));
+      if (!isNaN(ms)) {
+        const w = new Date(ms + 7 * 3600 * 1000);
+        return iso(w.getUTCFullYear(), w.getUTCMonth() + 1, w.getUTCDate());
+      }
+    }
+    return iso(+m[1], +m[2], +m[3]);                       // tanpa zona → tanggalnya apa adanya
+  }
+  if ((m = t.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/))) return iso(+m[1], +m[2], +m[3]) || t.toLowerCase();
+  if ((m = t.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})/))) return iso(fullYear(+m[3]), +m[2], +m[1]) || t.toLowerCase();
+  if ((m = t.match(/^(\d{1,2})[\s\-\/.,]+([A-Za-z]+)[\s\-\/.,]+(\d{2,4})/))) {
+    const bln = BULAN[m[2].toLowerCase()];
+    if (bln) return iso(fullYear(+m[3]), bln, +m[1]) || t.toLowerCase();
+  }
+  if (/^\d{5}(\.\d+)?$/.test(t)) {                       // serial tanggal Excel/Sheets
+    const d = new Date(Math.round((parseFloat(t) - 25569) * 86400000));
+    return iso(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+  }
+  return t.toLowerCase();
+}
+
+// Popup 1 — daftar TOKO pada satu kategori umur beserta rincian tagihannya.
+// Sengaja TIDAK memuat riwayat follow-up di sini (dulu memuat sampai 9.000 tugas sekaligus dan bisa
+// melewati batas baca Convex → query error → layar putih). Follow-up dimuat per toko lewat `storeFollowups`.
+export const agingStores = query({
+  args: { bucket: v.string() },
+  handler: async (ctx, { bucket }) => {
+    const me = await viewerOk(ctx);
+    if (!me) return [];
+    const idx = AGING.findIndex((a) => a.key === bucket);
+    if (idx < 0) return [];
+    const lo = idx === 0 ? -Infinity : AGING[idx - 1].max;     // batas bawah eksklusif
+    const hi = AGING[idx].max;                                  // batas atas inklusif
+
+    const all: any[] = await ctx.db.query("piutang_all").collect();
+    const stores = new Map<string, any>();
+    for (const r of all) {
+      const usia = r.usia ?? 0;
+      if (!(usia > lo && usia <= hi)) continue;
+      const k = `${r.area}|${normName(r.storeName)}`;
+      const cur = stores.get(k) ?? { key: k, area: r.area, storeName: r.storeName, piutang: 0, usiaMax: 0, tagihan: [] as any[] };
+      cur.piutang += r.piutang ?? 0;
+      cur.usiaMax = Math.max(cur.usiaMax, usia);
+      cur.tagihan.push({
+        key: `${r._id}`,
+        tanggal: r.tanggal ?? null,
+        usia,
+        total: r.total ?? null,
+        cicil: r.cicil ?? null,
+        retur: r.retur ?? null,
+        piutang: r.piutang ?? 0,
+      });
+      stores.set(k, cur);
+    }
+    const out = Array.from(stores.values());
+    for (const st of out) st.tagihan.sort((a: any, b: any) => b.usia - a.usia);
+    out.sort((a, b) => b.piutang - a.piutang);
+    return out.slice(0, 300);
+  },
+});
+
+// Popup 2 — riwayat follow-up telemarketing SATU toko. Dicari lewat search index nama toko (hanya
+// beberapa dokumen), lalu disaring nama ternormalisasi yang sama persis. `cocok` = follow-up itu
+// untuk salah satu tagihan toko di kategori terpilih (nama toko + tanggal nota; cadangan nominal).
+export const storeFollowups = query({
+  args: {
+    storeName: v.string(),
+    tagihan: v.array(v.object({ tanggal: v.optional(v.union(v.string(), v.null())), piutang: v.optional(v.number()) })),
+  },
+  handler: async (ctx, { storeName, tagihan }) => {
+    const me = await viewerOk(ctx);
+    if (!me) return [];
+    const nm = normName(storeName);
+    if (!nm) return [];
+
+    const found: any[] = [];
+    for (const status of ["done", "pending"] as const) {      // CLSD/VOID = done, INPG = pending
+      const rows: any[] = await ctx.db
+        .query("piutang_tasks")
+        .withSearchIndex("search_store", (q: any) => q.search("storeName", storeName).eq("status", status))
+        .take(80);
+      found.push(...rows);
+    }
+
+    const tasks = found.filter((t) => t.hasil && t.workflowStatus !== "VOID" && normName(t.storeName) === nm);
+    const tagihanNorm = tagihan.map((x) => ({ tgl: normTgl(x.tanggal), nominal: Math.round(x.piutang ?? 0) }));
+    tasks.sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0));
+
+    const nameCache = new Map<string, string>();
+    const userName = async (id: any) => {
+      if (!id) return "";
+      const key = String(id);
+      if (!nameCache.has(key)) nameCache.set(key, ((await ctx.db.get(id)) as any)?.name ?? "");
+      return nameCache.get(key)!;
+    };
+
+    const out: any[] = [];
+    for (const t of tasks.slice(0, 40)) {
+      const tglT = normTgl(t.tanggal);
+      const nominalT = Math.round(t.piutang ?? 0);
+      const cocok = tagihanNorm.some((x) => (x.tgl && tglT ? x.tgl === tglT : x.nominal === nominalT));
+      out.push({
+        taskId: t._id,
+        hasil: t.hasil,
+        doneAt: t.doneAt ?? null,
+        doneByName: await userName(t.doneBy),
+        workflowStatus: t.workflowStatus ?? null,
+        promiseDate: t.promiseDate ?? null,
+        notes: t.notes ?? null,
+        tanggal: t.tanggal ?? null,
+        piutang: t.piutang ?? null,
+        cocok,
+      });
+    }
+    return out;
+  },
+});
+
+// ===== DIAGNOSA (jalankan dari Convex Dashboard → Functions → cekCocok) =====
+// Contoh argumen: { "cari": "sumber rejeki" } — menampilkan tagihan di piutang_all dan tugas follow-up
+// toko itu berdampingan, lengkap dengan tanggal mentah & hasil normalisasinya, untuk melihat kenapa
+// tidak cocok.
+export const cekCocok = internalQuery({
+  args: { cari: v.string() },
+  handler: async (ctx, { cari }) => {
+    const q = normName(cari);
+    const all: any[] = await ctx.db.query("piutang_all").collect();
+    const tasks: any[] = [
+      ...(await ctx.db.query("piutang_tasks").withIndex("by_status", (x) => x.eq("status", "done")).order("desc").take(6000)),
+      ...(await ctx.db.query("piutang_tasks").withIndex("by_status", (x) => x.eq("status", "pending")).order("desc").take(3000)),
+    ];
+    return {
+      totalPiutangAll: all.length,
+      totalTugasDimuat: tasks.length,
+      piutang_all: all.filter((r) => normName(r.storeName).includes(q)).map((r) => ({
+        area: r.area, nama: r.storeName, namaNorm: normName(r.storeName),
+        tanggalMentah: r.tanggal ?? null, tanggalNorm: normTgl(r.tanggal), usia: r.usia, piutang: r.piutang,
+      })),
+      tugas: tasks.filter((t) => normName(t.storeName).includes(q)).map((t) => ({
+        id: t._id, area: t.area, nama: t.storeName, namaNorm: normName(t.storeName),
+        tanggalMentah: t.tanggal ?? null, tanggalNorm: normTgl(t.tanggal), piutang: t.piutang,
+        status: t.status, workflowStatus: t.workflowStatus ?? null, hasil: t.hasil ?? null, day: t.day,
+      })),
+    };
   },
 });

@@ -256,8 +256,8 @@ export default function VisitResultForm({
 
             <Text style={s.label}>Trend produk *</Text>
             <TextInput style={s.input} placeholder="Produk yang sedang laku / trend" placeholderTextColor={C.inkFaint} value={trend} onChangeText={setTrend} multiline />
-            <Text style={s.label}>Produk dicari toko</Text>
-            <TextInput style={s.input} placeholder="Produk yang dicari toko (opsional)" placeholderTextColor={C.inkFaint} value={searched} onChangeText={setSearched} multiline />
+            <Text style={s.label}>Produk stok susah di lapangan</Text>
+            <TextInput style={s.input} placeholder="Produk yang sulit didapat di lapangan (opsional)" placeholderTextColor={C.inkFaint} value={searched} onChangeText={setSearched} multiline />
 
             <Text style={s.label}>Foto stok (maks. 2){requirePhotos ? " *" : ""}</Text>
             <View style={s.row}>

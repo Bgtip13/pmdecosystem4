@@ -107,6 +107,7 @@ export default function SpkDetailWeb() {
       subtitle={`Follow-up piutang${t.area ? ` • ${t.area}` : ""}${t.tanggal ? ` • Data ${t.tanggal}` : ""}`}
       right={<BackButton onPress={back} />}
     >
+      <View style={{ gap: 16 }}>
       <HeadCard>
         <View style={s.headRow}>
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -269,6 +270,7 @@ export default function SpkDetailWeb() {
           </>
         }
       />
+      </View>
     </DesktopShell>
   );
 }

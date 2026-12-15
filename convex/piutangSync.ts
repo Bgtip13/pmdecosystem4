@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
 import { parseMoney } from "./lib/money";
+import { HEADER_FAKTUR, cleanFaktur, fakturKey } from "./lib/faktur";
 
 
 // Sumber data LIVE lewat Apps Script (tanpa cache Google publish).
@@ -45,10 +46,11 @@ const keyStore = (area: string, storeName: string) =>
 // tetap punya beberapa tugas, tapi tagihan yang sudah dikerjakan tidak diduplikasi.
 // Utamakan tanggal tagihan; kalau sheet tidak punya tanggal, pakai isi barisnya.
 const invKey = (r: {
-  area: string; storeName: string; tanggal?: string;
+  area: string; storeName: string; faktur?: string; tanggal?: string;
   total?: number; piutang?: number; cicil?: number; retur?: number; usia?: number;
 }) => {
   const base = keyStore(r.area, r.storeName);
+  if (r.faktur) return `${base}|F:${fakturKey(r.faktur)}`;
   if (r.tanggal) return `${base}|${r.tanggal}`;
   return [base, r.total ?? "", r.piutang ?? "", r.cicil ?? "", r.retur ?? "", r.usia ?? ""].join("|");
 };
@@ -101,6 +103,7 @@ export const importRows = internalMutation({
     const iArea = find(["area"]);
     const iName = find(["pelanggan", "nama toko", "nama"]);
     const iTgl = find(["tanggal", "tgl"]);
+    const iFaktur = find(HEADER_FAKTUR);
     const iTotal = find(["total"]);
     const iPiutang = find(["piutang"]);
     const iCicil = find(["cicil"]);
@@ -126,6 +129,7 @@ export const importRows = internalMutation({
       const row = {
         area,
         storeName,
+        faktur: cleanFaktur(get(iFaktur)),
         tanggal: get(iTgl) || undefined,
         total: parseMoney(get(iTotal)),
         piutang: parseMoney(get(iPiutang)),
@@ -136,13 +140,13 @@ export const importRows = internalMutation({
 
       // baris persis sama di file yang sama → cukup satu tugas
       const rowKey = [
-        keyStore(area, storeName), row.tanggal ?? "", row.total ?? "",
+        keyStore(area, storeName), fakturKey(row.faktur), row.tanggal ?? "", row.total ?? "",
         row.piutang ?? "", row.cicil ?? "", row.retur ?? "", row.usia ?? "",
       ].join("|");
       if (seenRow.has(rowKey)) continue;
 
       // tagihan ini sudah dikerjakan / menunggu review → jangan diduplikasi
-      if (protectedKeys.has(invKey(row))) continue;
+      if (protectedKeys.has(invKey(row)) || protectedKeys.has(invKey({ ...row, faktur: undefined }))) continue;
       seenRow.add(rowKey);
 
       await ctx.db.insert("piutang_tasks", {

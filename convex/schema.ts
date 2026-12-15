@@ -141,6 +141,7 @@ export default defineSchema({
   piutang_tasks: defineTable({
     area: AREA,
     storeName: v.string(),
+    faktur: v.optional(v.string()),
     tanggal: v.optional(v.string()),
     total: v.optional(v.number()),
     piutang: v.optional(v.number()),
@@ -303,6 +304,7 @@ export default defineSchema({
   piutang_all: defineTable({
     area: v.union(v.literal("SOLO"), v.literal("DIY"), v.literal("SEMARANG"), v.literal("TAB")),
     storeName: v.string(),
+    faktur: v.optional(v.string()),
     tanggal: v.optional(v.string()),
     total: v.optional(v.number()),
     piutang: v.optional(v.number()),

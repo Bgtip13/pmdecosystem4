@@ -5,6 +5,7 @@ import { api, internal } from "./_generated/api";
 import { logAudit } from "./lib/audit";
 import { isOwnerLike } from "./lib/roles";
 import { parseMoney } from "./lib/money";
+import { HEADER_FAKTUR, cleanFaktur } from "./lib/faktur";
 
 // Variabel lingkungan Convex (tipe node tidak dipasang di proyek ini).
 declare const process: { env: Record<string, string | undefined> };
@@ -44,7 +45,7 @@ function parseCsv(text: string): string[][] {
 }
 
 type Parsed = {
-  area: Area; storeName: string; tanggal?: string;
+  area: Area; storeName: string; faktur?: string; tanggal?: string;
   total?: number; piutang?: number; cicil?: number; retur?: number; usia?: number;
 };
 
@@ -66,6 +67,7 @@ function parseGrid(grid: any[][]): ParseResult {
   const iArea = find(HEADER_AREA);
   const iName = find(HEADER_NAME);
   const iTgl = find(HEADER_TGL);
+  const iFaktur = find(HEADER_FAKTUR);
   const iTotal = find(HEADER_TOTAL);
   const iPiutang = find(HEADER_PIUTANG);
   const iCicil = find(HEADER_CICIL);
@@ -99,6 +101,7 @@ function parseGrid(grid: any[][]): ParseResult {
     out.push({
       area: areaRaw as Area,
       storeName,
+      faktur: cleanFaktur(txt(iFaktur)),
       tanggal: txt(iTgl) || undefined,
       total: iTotal >= 0 ? parseMoney(c[iTotal]) : undefined,
       piutang: parseMoney(c[iPiutang]),
@@ -143,6 +146,7 @@ export const insertChunk = internalMutation({
     rows: v.array(v.object({
       area: v.union(v.literal("SOLO"), v.literal("DIY"), v.literal("SEMARANG"), v.literal("TAB")),
       storeName: v.string(),
+      faktur: v.optional(v.string()),
       tanggal: v.optional(v.string()),
       total: v.optional(v.number()),
       piutang: v.optional(v.number()),

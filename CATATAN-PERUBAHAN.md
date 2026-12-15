@@ -70,32 +70,14 @@ Kelola Toko, Izin, FU Toko (daftar), Laporan PCP / PCP Mingguan / DAP / Produk, 
 3. Thumbnail selfie Riwayat Kunjungan kosong: `listHistory`/`searchHistory` hanya mengirim `hasSelfie`, tidak `photoSelfieUrl`
    yang dibaca layar. Kini URL ikut dikirim (`convex/visits.ts`).
 
-## I. Klik kategori umur piutang → daftar toko + riwayat follow-up (Beranda HP & web)
-- Tiap kotak umur (0-7, WO, NPL, dst.) di kartu Piutang Beranda bisa diklik → popup daftar tagihan di kategori itu
-  (nama toko, area, usia, nominal), diurutkan dari piutang terbesar.
-- Di bawah tiap tagihan tampil riwayat follow-up telemarketing (hasil, waktu, petugas, status review). Setiap baris
-  adalah shortcut ke detail follow-up (`/spk-detail/[id]`, bagian Riwayat Follow-up Admin).
-- Pencocokan: NAMA TOKO sama persis + NOMINAL PIUTANG sama (dibulatkan rupiah) + area sama. Tugas VOID dan yang belum diisi diabaikan.
-- Backend: `piutangAll.agingStores` (convex/piutangAll.ts). UI: `home/PiutangAgingDialog.web.tsx`, `home/PiutangAgingModal.tsx`, hook `usePiutangAging`.
-- Setelah ekstrak: jalankan `npx convex dev` agar fungsi baru terdeploy.
-
-## J. Riwayat Kunjungan web: thumbnail selfie disamakan dengan HP
-- Data selfie (`photoSelfieUrl`) sudah dikirim `listHistory`/`searchHistory` untuk HP dan web; tampilan web kini
-  sama dengan HP: lingkaran, ikon kamera saat belum ada foto (`riwayat.web.tsx`).
-- ATURAN KERJA: setiap perubahan tampilan dikerjakan untuk HP (APK) DAN web sekaligus.
-
-## K. Beranda: pencocokan follow-up piutang memakai nama toko + tanggal tagihan
-- `piutangAll.agingStores` kini mencocokkan nama toko + tanggal (bukan nominal) supaya tagihan yang dicicil tetap terhubung.
-  Bila salah satu sisi tidak punya tanggal, dipakai nominal sebagai cadangan. Bagian I di atas disesuaikan dengan ini.
-
 ## I. Sidebar web disederhanakan (gaya Accurate Online) + link portal baru
-- Sidebar web kini hanya: Beranda, Operasional, Laporan, Pantau, Sistem (sebelumnya sampai 10 ikon datar).
-- Klik modul → halaman hub `/menu/<modul>` berisi kartu menu berwarna per jenis (hijau transaksi, biru data master,
-  oranye laporan, ungu riwayat/pantau, abu sistem, tosca aplikasi lain), dikelompokkan per bagian.
-- Daftar menu & hak akses per peran ada di satu file: `src/lib/webModules.ts` (layar web baru daftarkan di sini).
-- Pencarian menu (`/` atau Ctrl+K) kini mencari semua menu dari katalog yang sama.
-- File: `src/lib/webModules.ts`, `src/app/menu/[group].web.tsx` (+ `[group].tsx` pengalih untuk HP),
-  `src/components/desktop/DesktopShell.tsx`.
-- Link "Portal Aplikasi PMD" diganti ke https://portal.pmdklaten.com/ (`src/lib/externalLinks.ts`, dipakai HP & web).
+- Sidebar web hanya: Beranda, Operasional, Laporan, Pantau, Sistem (sebelumnya sampai 10 ikon datar).
+- Klik modul → POPUP melayang berisi kartu menu berwarna per jenis (hijau transaksi, biru data master, oranye laporan,
+  ungu riwayat/pantau, abu sistem, tosca aplikasi lain), dikelompokkan per bagian. Halaman yang sedang dibuka
+  tetap di belakang popup; popup menutup saat menu dipilih, klik di luar, tombol X, atau Esc.
+- Daftar menu & hak akses per peran: `src/lib/webModules.ts`. Tampilan popup: `src/components/desktop/ModulePopup.tsx`.
+- Pencarian menu (`/` atau Ctrl+K) memakai katalog yang sama.
+- Link "Portal Aplikasi PMD" diganti ke https://portal.pmdklaten.com/ (`src/lib/externalLinks.ts`).
 - Error "Could not find public function for piutangAll:storeFollowups": fungsinya ada di kode;
-  backend Convex yang dipakai web belum di-deploy → jalankan `npx convex deploy` (jalankan.bat menu 4).
+  backend Convex belum di-deploy → jalankan `npx convex deploy` (jalankan.bat menu 4).
+- Folder `src/app/menu/` (versi halaman hub) dihapus; tidak dipakai lagi.

@@ -1,5 +1,5 @@
 // ===== MODUL MENU WEB (gaya Accurate Online) =====
-// Sidebar web hanya menampilkan beberapa MODUL. Klik modul → halaman hub berisi kartu menu
+// Sidebar web hanya menampilkan beberapa MODUL. Klik modul → popup melayang berisi kartu menu
 // yang dikelompokkan per bagian dan diberi warna per jenis:
 //   hijau = transaksi • biru = data master • oranye = laporan • ungu = riwayat/pantau
 //   abu = sistem • tosca = aplikasi lain.
@@ -155,8 +155,6 @@ export const modulesFor = (role?: string | null) => WEB_MODULES.filter((m) => it
 /** Modul mana yang sedang aktif untuk path tertentu (null = tidak ada, mis. /beranda). */
 export function moduleForPath(pathname: string): string | null {
   const p = pathname.replace(/\/+$/, "") || "/";
-  const m = p.match(/^\/menu\/([^/]+)/);
-  if (m) return m[1];
   let best: { key: string; len: number } | null = null;
   for (const mod of WEB_MODULES) {
     const prefixes = [...mod.paths, ...mod.items.map((i) => (i.href ?? "").split("?")[0]).filter(Boolean)];

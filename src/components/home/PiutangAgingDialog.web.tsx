@@ -11,7 +11,7 @@ import { HASIL_FU, WF_FU, fmtFuTime, fmtTagihanTgl, usePiutangAging, useStoreFol
 const rp = (n?: number | null) =>
   n == null || isNaN(Number(n)) ? "–" : "Rp" + Math.round(Number(n)).toLocaleString("id-ID");
 const AREA_TONE: Record<string, "red" | "blue" | "green" | "violet"> = { SOLO: "red", DIY: "blue", SEMARANG: "green", TAB: "violet" };
-const HASIL_TONE: Record<string, "orange" | "green" | "blue" | "gray"> = { janji_bayar: "orange", lunas: "green", cicil: "blue", no_respon: "gray" };
+const HASIL_TONE: Record<string, "amber" | "green" | "blue" | "gray"> = { janji_bayar: "amber", lunas: "green", cicil: "blue", no_respon: "gray" };
 
 type Props = { bucket: string | null; label: string; onClose: () => void };
 

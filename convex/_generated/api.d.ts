@@ -26,6 +26,7 @@ import type * as jadwal from "../jadwal.js";
 import type * as jadwalEdit from "../jadwalEdit.js";
 import type * as jadwalRequests from "../jadwalRequests.js";
 import type * as jadwalSync from "../jadwalSync.js";
+import type * as jadwalUlang from "../jadwalUlang.js";
 import type * as laporan from "../laporan.js";
 import type * as leaves from "../leaves.js";
 import type * as lib_audit from "../lib/audit.js";
@@ -77,6 +78,7 @@ declare const fullApi: ApiFromModules<{
   jadwalEdit: typeof jadwalEdit;
   jadwalRequests: typeof jadwalRequests;
   jadwalSync: typeof jadwalSync;
+  jadwalUlang: typeof jadwalUlang;
   laporan: typeof laporan;
   leaves: typeof leaves;
   "lib/audit": typeof lib_audit;

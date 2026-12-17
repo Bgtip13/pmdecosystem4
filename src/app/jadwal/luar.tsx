@@ -1,6 +1,6 @@
 import IOSSpinner from "../../components/IOSSpinner";
 import { useEffect, useState } from "react";
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, FlatList, Alert } from "react-native";
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, FlatList, Alert, Modal, Pressable, KeyboardAvoidingView, Platform } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
@@ -50,6 +50,53 @@ export default function TambahLuarJadwal() {
 
   const addAdHoc = useMutation(api.jadwal.addAdHocSchedule);
 
+  // ===== Kunjungan ulang (toko sudah dikunjungi / sudah terjadwal bulan ini) =====
+  // Sales → mengajukan ke supervisor. Supervisor/owner → langsung menambah.
+  const viewer = useQuery(api.users.viewer) as any;
+  const isManager = viewer?.role === "supervisor" || viewer?.role === "owner";
+  const requestUlang = useMutation(api.jadwalUlang.request);
+  const addUlangDirect = useMutation(api.jadwalUlang.addDirect);
+  const [ulangStore, setUlangStore] = useState<any>(null);
+  const [ulangReason, setUlangReason] = useState("");
+  const [ulangBusy, setUlangBusy] = useState(false);
+
+  const openUlang = (store: any) => { setUlangReason(""); setUlangStore(store); };
+
+  const submitUlang = async () => {
+    if (!ulangStore) return;
+    const alasan = ulangReason.trim();
+    if (alasan.length < 3) {
+      Alert.alert("Alasan wajib diisi", "Ketik alasan kenapa toko ini perlu dikunjungi lagi bulan ini.");
+      return;
+    }
+    setUlangBusy(true);
+    try {
+      if (isManager) {
+        const res: any = await addUlangDirect({ storeId: ulangStore._id, dateKey: dk, reason: alasan });
+        setUlangStore(null);
+        Alert.alert(
+          "Kunjungan ulang ditambahkan ✅",
+          `"${ulangStore.name}" masuk ke jadwal ${fmtTanggal(dk)}.`,
+          [
+            { text: "Nanti", style: "cancel" },
+            { text: "Buka kartu", onPress: () => router.push(`/jadwal/${res.scheduleId}?dk=${dk}` as any) },
+          ]
+        );
+      } else {
+        await requestUlang({ storeId: ulangStore._id, dateKey: dk, reason: alasan });
+        setUlangStore(null);
+        Alert.alert(
+          "Pengajuan terkirim ✅",
+          `Pengajuan kunjungan ulang "${ulangStore.name}" untuk ${fmtTanggal(dk)} dikirim ke supervisor. Toko masuk ke jadwal setelah disetujui, kamu akan dapat notifikasi.`
+        );
+      }
+    } catch (e: any) {
+      Alert.alert("Gagal", toFriendlyError(e));
+    } finally {
+      setUlangBusy(false);
+    }
+  };
+
   // tunggu 500 ms setelah berhenti mengetik, baru cari ke server
   useEffect(() => {
     const t = setTimeout(() => setQDeb(q.trim()), 500);
@@ -92,13 +139,17 @@ export default function TambahLuarJadwal() {
     if (store.jadwalBulanIni) {
       Alert.alert(
         "Sudah ada di jadwal",
-        `"${store.name}" sudah dijadwalkan pada ${store.jadwalBulanIni.tanggal}. Aturannya 1 toko 1 baris per bulan — kalau mau pindah, buka kartu SPK-nya lalu ajukan geser tanggal.`,
+        `"${store.name}" sudah dijadwalkan pada ${store.jadwalBulanIni.tanggal}.\n\n` +
+        `Mau dipindah? Buka kartu SPK-nya lalu ajukan geser tanggal.\n` +
+        `Mau kunjungan tambahan di bulan yang sama? ` +
+        (isManager ? "Tambahkan sebagai kunjungan ulang." : "Ajukan kunjungan ulang ke supervisor."),
         [
           { text: "Tutup", style: "cancel" },
           {
             text: "Buka kartu",
             onPress: () => router.push(`/jadwal/${store.jadwalBulanIni.scheduleId}?dk=${store.jadwalBulanIni.dateKey}` as any),
           },
+          { text: isManager ? "Kunjungan ulang" : "Ajukan kunjungan ulang", onPress: () => openUlang(store) },
         ]
       );
       return;
@@ -106,7 +157,14 @@ export default function TambahLuarJadwal() {
     if (store.sudahDikunjungi) {
       Alert.alert(
         "Sudah dikunjungi bulan ini",
-        `"${store.name}" sudah dikunjungi ${store.kunjunganBulanIni}x bulan ini. Aturannya 1 toko 1x per bulan.`
+        `"${store.name}" sudah dikunjungi ${store.kunjunganBulanIni}x bulan ini.\n\n` +
+        (isManager
+          ? "Kamu bisa menambahkannya lagi sebagai kunjungan ulang."
+          : "Mau kunjungan lagi? Kirim pengajuan ke supervisor beserta alasannya."),
+        [
+          { text: "Tutup", style: "cancel" },
+          { text: isManager ? "Kunjungan ulang" : "Ajukan kunjungan ulang", onPress: () => openUlang(store) },
+        ]
       );
       return;
     }
@@ -159,7 +217,7 @@ export default function TambahLuarJadwal() {
         {busy ? (
           <IOSSpinner size="small" color={C.primary} />
         ) : blocked ? (
-          <Text style={styles.blockedText}>{item.jadwalBulanIni ? "Terjadwal" : "Selesai"}</Text>
+          <Text style={styles.blockedText}>{item.jadwalBulanIni ? "Terjadwal" : "Selesai"}{"\n"}Kunjungan ulang ›</Text>
         ) : (
           <View style={styles.addChip}>
             <AppIcon name="plus" size={12} color={C.status.success.fg} style={{ marginRight: 3 }} />
@@ -237,6 +295,47 @@ export default function TambahLuarJadwal() {
         />
       )}
 
+      {/* ===== Pop-up pengajuan kunjungan ulang ===== */}
+      <Modal visible={!!ulangStore} transparent animationType="fade" onRequestClose={() => { if (!ulangBusy) setUlangStore(null); }}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+          <Pressable style={styles.modalBg} onPress={() => !ulangBusy && setUlangStore(null)}>
+            <Pressable style={styles.modalCard} onPress={() => {}}>
+              <Text style={styles.modalTitle}>{isManager ? "Tambah kunjungan ulang" : "Ajukan kunjungan ulang"}</Text>
+              <Text style={styles.modalSub}>{ulangStore?.name} • {fmtTanggal(dk)}</Text>
+              <Text style={styles.modalHint}>
+                {isManager
+                  ? "Toko ini sudah dikunjungi / terjadwal bulan ini. Ketik alasannya, lalu toko langsung masuk ke jadwal."
+                  : "Toko ini sudah dikunjungi / terjadwal bulan ini, jadi butuh persetujuan supervisor. Ketik alasannya — toko masuk ke jadwal setelah disetujui."}
+              </Text>
+              <TextInput
+                style={styles.modalInput}
+                placeholder="Contoh: toko minta restock mendadak"
+                placeholderTextColor={C.inkFaint}
+                value={ulangReason}
+                onChangeText={setUlangReason}
+                multiline
+                maxLength={300}
+                autoFocus
+              />
+              <View style={styles.modalFoot}>
+                <TouchableOpacity style={styles.modalGhost} onPress={() => setUlangStore(null)} disabled={ulangBusy}>
+                  <Text style={styles.modalGhostText}>Batal</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.modalPrimary, (ulangBusy || ulangReason.trim().length < 3) && { opacity: 0.5 }]}
+                  onPress={submitUlang}
+                  disabled={ulangBusy || ulangReason.trim().length < 3}
+                >
+                  <Text style={styles.modalPrimaryText}>
+                    {ulangBusy ? "Mengirim…" : isManager ? "Tambahkan" : "Kirim pengajuan"}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </Pressable>
+          </Pressable>
+        </KeyboardAvoidingView>
+      </Modal>
+
       <DatePickerModal
         visible={calOpen}
         value={dk}
@@ -297,5 +396,19 @@ const createStyles = (C: Colors) => StyleSheet.create({
   emptyTitle: { fontSize: 16, fontWeight: "800", color: C.ink, textAlign: "center" },
   emptySub: { fontSize: 13, color: C.inkMuted, lineHeight: 19, textAlign: "center", marginTop: 8 },
   newStoreBtn: { flexDirection: "row", alignItems: "center", marginTop: 16, backgroundColor: C.card, borderWidth: 1, borderColor: C.status.danger.border, borderRadius: R.md, paddingHorizontal: 14, paddingVertical: 10 },
+  modalBg: { flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "center", padding: 24 },
+  modalCard: { backgroundColor: C.surface, borderRadius: R.lg, padding: 18 },
+  modalTitle: { fontSize: 17, fontWeight: "800", color: C.ink },
+  modalSub: { fontSize: 13, fontWeight: "700", color: C.primary, marginTop: 4 },
+  modalHint: { fontSize: 12, color: C.inkMuted, lineHeight: 18, marginTop: 8 },
+  modalInput: {
+    marginTop: 12, minHeight: 84, textAlignVertical: "top", borderWidth: 1, borderColor: C.border,
+    borderRadius: R.md, padding: 12, fontSize: 14, color: C.ink, backgroundColor: C.bg,
+  },
+  modalFoot: { flexDirection: "row", justifyContent: "flex-end", marginTop: 14 },
+  modalGhost: { paddingHorizontal: 14, paddingVertical: 10 },
+  modalGhostText: { fontSize: 13.5, fontWeight: "800", color: C.inkMuted },
+  modalPrimary: { backgroundColor: C.primary, borderRadius: R.md, paddingHorizontal: 16, paddingVertical: 10, marginLeft: 6 },
+  modalPrimaryText: { fontSize: 13.5, fontWeight: "800", color: "#fff" },
   newStoreText: { fontSize: 12.5, fontWeight: "800", color: C.status.danger.fg },
 });

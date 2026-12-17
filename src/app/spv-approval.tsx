@@ -38,6 +38,9 @@ export default function SpvApproval() {
   const jadwalReq = useQuery(api.jadwalRequests.list, { status: "pending" } as any) as any;
   const items = useQuery(api.locationRequests.listPendingRequests) as any;
   const decideJadwal = useMutation(api.jadwalRequests.decide);
+  // Pengajuan kunjungan ulang (toko sama, bulan sama) — digabung ke daftar jadwal
+  const ulangReq = useQuery(api.jadwalUlang.list, { status: "pending" } as any) as any;
+  const decideUlang = useMutation(api.jadwalUlang.decide);
   const approveRequest = useMutation(api.locationRequests.approveRequest);
   const rejectRequest = useMutation(api.locationRequests.rejectRequest);
 
@@ -59,15 +62,21 @@ export default function SpvApproval() {
     );
   }
 
-  const jadwalCount = jadwalReq === undefined ? null : jadwalReq.length;
+  const jadwalLoading = jadwalReq === undefined || ulangReq === undefined;
+  const jadwalCount = jadwalLoading ? null : jadwalReq.length + ulangReq.length;
   const lokasiCount = items === undefined ? null : items.length;
 
   // ===== Jadwal: setujui (dengan jalan keluar kuota minimal) =====
   const approveJadwal = async (id: string, ignoreMinimum = false) => {
     setBusyId(id);
     try {
-      await decideJadwal({ requestId: id as any, approve: true, ignoreMinimum });
-      Alert.alert("Disetujui ✅", "Jadwal sudah diperbarui sesuai pengajuan sales.");
+      if ((ulangReq ?? []).some((x: any) => x._id === id)) {
+        await decideUlang({ requestId: id as any, approve: true });
+        Alert.alert("Disetujui ✅", "Toko sudah masuk ke jadwal sales sebagai kunjungan ulang.");
+      } else {
+        await decideJadwal({ requestId: id as any, approve: true, ignoreMinimum });
+        Alert.alert("Disetujui ✅", "Jadwal sudah diperbarui sesuai pengajuan sales.");
+      }
     } catch (e: any) {
       const msg = toFriendlyError(e);
       if (!ignoreMinimum && msg.includes("di bawah minimal")) {
@@ -87,11 +96,9 @@ export default function SpvApproval() {
     if (!rejectTarget) return;
     setBusyId(rejectTarget._id);
     try {
-      await decideJadwal({
-        requestId: rejectTarget._id,
-        approve: false,
-        reviewNote: rejectNote.trim() || undefined,
-      });
+      const payload = { requestId: rejectTarget._id, approve: false, reviewNote: rejectNote.trim() || undefined };
+      if (rejectTarget.kind === "revisit") await decideUlang(payload);
+      else await decideJadwal(payload);
       setRejectTarget(null);
       setRejectNote("");
       Alert.alert("Ditolak", "Jadwal tidak diubah. Sales menerima alasannya lewat notifikasi.");
@@ -136,19 +143,20 @@ export default function SpvApproval() {
     ]);
   };
 
-  const jadwalList: any[] = (jadwalReq ?? []) as any[];
+  const jadwalList: any[] = [...((ulangReq ?? []) as any[]), ...((jadwalReq ?? []) as any[])];
   const lokasiList: any[] = (items ?? []) as any[];
 
   const renderJadwal = ({ item }: any) => {
     const busy = busyId === item._id;
+    const isRevisit = item.kind === "revisit";
     const isMove = item.kind === "move";
     const stale = item.scheduleStatus && item.scheduleStatus !== "PLANNED";
     return (
-      <View style={[styles.card, { borderLeftWidth: 4, borderLeftColor: isMove ? C.status.info.fg : C.status.warning.fg }]}>
+      <View style={[styles.card, { borderLeftWidth: 4, borderLeftColor: isRevisit ? C.status.success.fg : isMove ? C.status.info.fg : C.status.warning.fg }]}>
         <View style={styles.cardTop}>
-          <View style={[styles.kindBadge, { backgroundColor: isMove ? C.status.info.bg : C.chip.warning.bg }]}>
-            <Text style={[styles.kindText, { color: isMove ? C.status.info.fg : C.status.warning.fg }]}>
-              {isMove ? "GESER TANGGAL" : "HAPUS DARI JADWAL"}
+          <View style={[styles.kindBadge, { backgroundColor: isRevisit ? C.status.success.bg : isMove ? C.status.info.bg : C.chip.warning.bg }]}>
+            <Text style={[styles.kindText, { color: isRevisit ? C.status.success.fg : isMove ? C.status.info.fg : C.status.warning.fg }]}>
+              {isRevisit ? "KUNJUNGAN ULANG" : isMove ? "GESER TANGGAL" : "HAPUS DARI JADWAL"}
             </Text>
           </View>
           <Text style={styles.time}>{fmtDate(item.createdAt)}</Text>
@@ -157,7 +165,9 @@ export default function SpvApproval() {
         <Text style={styles.storeName}>{item.storeName}</Text>
         <Text style={styles.line}>👤 {item.requestedByName} • {item.area}</Text>
         <Text style={styles.line}>
-          {isMove
+          {isRevisit
+            ? `📅 Kunjungan ulang ${fmtTanggal(item.dateKey)}`
+            : isMove
             ? `📅 ${fmtTanggal(item.fromDateKey)} → ${fmtTanggal(item.toDateKey)}`
             : `📅 Dihapus dari ${fmtTanggal(item.fromDateKey)}`}
         </Text>
@@ -264,13 +274,13 @@ export default function SpvApproval() {
       </View>
 
       {tab === "jadwal" ? (
-        jadwalReq === undefined ? (
+        jadwalLoading ? (
           <View style={styles.center}><IOSSpinner size="large" color={C.primary} /></View>
         ) : jadwalList.length === 0 ? (
           <View style={styles.center}>
             <Text style={styles.emptyTitle}>Tidak ada pengajuan jadwal</Text>
             <Text style={styles.emptyMeta}>
-              Sales mengajukan geser tanggal / hapus toko dari kartu SPK Jadwal. Pengajuannya muncul di sini.
+              Sales mengajukan geser tanggal, hapus toko, atau kunjungan ulang ke toko yang sama di bulan yang sama. Pengajuannya muncul di sini.
             </Text>
           </View>
         ) : (

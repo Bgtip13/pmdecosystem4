@@ -384,6 +384,7 @@ export const agingStores = query({
       cur.usiaMax = Math.max(cur.usiaMax, usia);
       cur.tagihan.push({
         key: `${r._id}`,
+        faktur: r.faktur ?? null,
         tanggal: r.tanggal ?? null,
         usia,
         total: r.total ?? null,
@@ -406,7 +407,11 @@ export const agingStores = query({
 export const storeFollowups = query({
   args: {
     storeName: v.string(),
-    tagihan: v.array(v.object({ tanggal: v.optional(v.union(v.string(), v.null())), piutang: v.optional(v.number()) })),
+    tagihan: v.array(v.object({
+      faktur: v.optional(v.union(v.string(), v.null())),
+      tanggal: v.optional(v.union(v.string(), v.null())),
+      piutang: v.optional(v.number()),
+    })),
   },
   handler: async (ctx, { storeName, tagihan }) => {
     const me = await viewerOk(ctx);
@@ -448,6 +453,7 @@ export const storeFollowups = query({
         workflowStatus: t.workflowStatus ?? null,
         promiseDate: t.promiseDate ?? null,
         notes: t.notes ?? null,
+        faktur: t.faktur ?? null,
         tanggal: t.tanggal ?? null,
         piutang: t.piutang ?? null,
         cocok,

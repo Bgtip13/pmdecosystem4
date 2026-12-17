@@ -385,13 +385,20 @@ export const pendingCount = query({
       const rows: any[] = await ctx.db.query("jadwal_requests")
         .withIndex("by_status_created", (q: any) => q.eq("status", "pending"))
         .take(200);
-      return rows.length;
+      const ulang: any[] = await ctx.db.query("jadwal_ulang")
+        .withIndex("by_status_created", (q: any) => q.eq("status", "pending"))
+        .take(200);
+      return rows.length + ulang.length;
     }
 
     const mine: any[] = await ctx.db.query("jadwal_requests")
       .withIndex("by_requested_created", (q: any) => q.eq("requestedBy", userId))
       .order("desc")
       .take(50);
-    return mine.filter((r) => r.status === "pending").length;
+    const mineUlang: any[] = await ctx.db.query("jadwal_ulang")
+      .withIndex("by_requested_created", (q: any) => q.eq("requestedBy", userId))
+      .order("desc")
+      .take(50);
+    return mine.filter((r) => r.status === "pending").length + mineUlang.filter((r) => r.status === "pending").length;
   },
 });

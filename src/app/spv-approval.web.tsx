@@ -36,6 +36,9 @@ export default function SpvApprovalWeb() {
   const locReq = useQuery(api.locationRequests.listPendingRequests) as any;
 
   const decideJadwal = useMutation(api.jadwalRequests.decide);
+  // Pengajuan kunjungan ulang (toko sama, bulan sama) — digabung ke daftar jadwal
+  const ulangReq = useQuery(api.jadwalUlang.list, { status: "pending" } as any) as any;
+  const decideUlang = useMutation(api.jadwalUlang.decide);
   const approveRequest = useMutation(api.locationRequests.approveRequest);
   const rejectRequest = useMutation(api.locationRequests.rejectRequest);
 
@@ -60,16 +63,21 @@ export default function SpvApprovalWeb() {
     );
   }
 
-  const jadwalList: any[] = (jadwalReq ?? []) as any[];
+  const jadwalList: any[] = [...((ulangReq ?? []) as any[]), ...((jadwalReq ?? []) as any[])];
   const lokasiList: any[] = (locReq ?? []) as any[];
 
   const approveJadwal = async (id: string, ignoreMinimum = false) => {
     setBusyId(id);
     setNotice(null);
     try {
-      await decideJadwal({ requestId: id as any, approve: true, ignoreMinimum });
+      if ((ulangReq ?? []).some((x: any) => x._id === id)) {
+        await decideUlang({ requestId: id as any, approve: true });
+        setNotice({ tone: "ok", text: "Kunjungan ulang disetujui. Toko sudah masuk ke jadwal sales." });
+      } else {
+        await decideJadwal({ requestId: id as any, approve: true, ignoreMinimum });
+        setNotice({ tone: "ok", text: "Pengajuan disetujui. Jadwal sudah diperbarui sesuai permintaan sales." });
+      }
       setForceApprove(null);
-      setNotice({ tone: "ok", text: "Pengajuan disetujui. Jadwal sudah diperbarui sesuai permintaan sales." });
     } catch (e: any) {
       const msg = toFriendlyError(e);
       if (!ignoreMinimum && msg.includes("di bawah minimal")) {
@@ -87,7 +95,9 @@ export default function SpvApprovalWeb() {
     setBusyId(id);
     setNotice(null);
     try {
-      await decideJadwal({ requestId: id as any, approve: false, reviewNote: rejectNote.trim() || undefined });
+      const payload = { requestId: id as any, approve: false, reviewNote: rejectNote.trim() || undefined };
+      if ((ulangReq ?? []).some((x: any) => x._id === id)) await decideUlang(payload);
+      else await decideJadwal(payload);
       setRejectId("");
       setRejectNote("");
       setNotice({ tone: "ok", text: "Pengajuan ditolak. Sales menerima alasannya lewat notifikasi." });
@@ -149,7 +159,7 @@ export default function SpvApprovalWeb() {
       }
     >
       <View style={s.kpiRow}>
-        <Kpi label="Pengajuan jadwal" value={jadwalList.length} color={jadwalList.length ? A.purple : A.green} hint="geser / hapus dari sales" />
+        <Kpi label="Pengajuan jadwal" value={jadwalList.length} color={jadwalList.length ? A.purple : A.green} hint="geser / hapus / kunjungan ulang" />
         <Kpi label="Usulan lokasi" value={lokasiList.length} color={lokasiList.length ? A.orange : A.green} hint="koordinat toko" />
         <Kpi label="Total menunggu" value={jadwalList.length + lokasiList.length} hint="semua jenis persetujuan" />
       </View>
@@ -158,25 +168,26 @@ export default function SpvApprovalWeb() {
 
       {tab === "jadwal" ? (
         <Panel icon="calendar" title={`Pengajuan perubahan jadwal (${jadwalList.length})`} right={<Text style={s.panelHint}>keputusan langsung tercatat di audit</Text>}>
-          {jadwalReq === undefined ? (
+          {jadwalReq === undefined || ulangReq === undefined ? (
             <View style={{ paddingVertical: 24, alignItems: "center" }}><IOSSpinner size="small" color={A.brand} /></View>
           ) : jadwalList.length === 0 ? (
             <View style={{ paddingVertical: 18, alignItems: "center" }}>
               <Text style={s.muted}>Tidak ada pengajuan yang menunggu.</Text>
-              <Text style={s.hint}>Sales mengajukan geser tanggal / hapus toko dari kartu SPK Jadwal.</Text>
+              <Text style={s.hint}>Sales mengajukan geser tanggal, hapus toko, atau kunjungan ulang.</Text>
             </View>
           ) : (
             jadwalList.map((r) => {
+              const isRevisit = r.kind === "revisit";
               const isMove = r.kind === "move";
               const busy = busyId === r._id;
               const stale = r.scheduleStatus && r.scheduleStatus !== "PLANNED";
               const rejecting = rejectId === r._id;
               return (
-                <View key={r._id} style={[s.reqCard, { borderLeftColor: isMove ? A.info : A.orange }]}>
+                <View key={r._id} style={[s.reqCard, { borderLeftColor: isRevisit ? A.green : isMove ? A.info : A.orange }]}>
                   <View style={s.reqHead}>
-                    <View style={[s.kind, { backgroundColor: isMove ? A.infoSoft : A.orangeSoft }]}>
-                      <Text style={[s.kindText, { color: isMove ? A.info : A.orange }]}>
-                        {isMove ? "GESER TANGGAL" : "HAPUS DARI JADWAL"}
+                    <View style={[s.kind, { backgroundColor: isRevisit ? A.greenSoft : isMove ? A.infoSoft : A.orangeSoft }]}>
+                      <Text style={[s.kindText, { color: isRevisit ? A.green : isMove ? A.info : A.orange }]}>
+                        {isRevisit ? "KUNJUNGAN ULANG" : isMove ? "GESER TANGGAL" : "HAPUS DARI JADWAL"}
                       </Text>
                     </View>
                     <Text style={s.reqTime}>{fmtDate(r.createdAt)}</Text>
@@ -185,7 +196,9 @@ export default function SpvApprovalWeb() {
                   <Text style={s.reqName}>{r.storeName} <Text style={s.reqArea}>• {r.area}</Text></Text>
                   <Text style={s.reqLine}>Diajukan oleh {r.requestedByName}</Text>
                   <Text style={s.reqLine}>
-                    {isMove
+                    {isRevisit
+                      ? `Kunjungan ulang ${fmtTanggal(r.dateKey)}`
+                      : isMove
                       ? `${fmtTanggal(r.fromDateKey)}  →  ${fmtTanggal(r.toDateKey)}`
                       : `Dihapus dari ${fmtTanggal(r.fromDateKey)}`}
                   </Text>

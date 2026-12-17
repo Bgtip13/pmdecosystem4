@@ -516,6 +516,9 @@ export default defineSchema({
     ),
     visitId: v.optional(v.id("visits")),
     isAdHoc: v.optional(v.boolean()),       // true = kunjungan luar jadwal (dibuat dari app)
+    // true = KUNJUNGAN ULANG (toko yang sama di bulan yang sama, disetujui supervisor).
+    // Baris ini boleh check-in walau toko sudah dikunjungi bulan ini.
+    isRevisit: v.optional(v.boolean()),
     // true = jadwal SUSUNAN sendiri (menu "Susun Jadwal"). Beda jalur dari isAdHoc:
     // bukan toko "luar jadwal", melainkan rencana kunjungan yang disusun user
     // sebelum harinya. Tidak pernah dibatalkan/dihapus oleh sync sheet.
@@ -542,6 +545,31 @@ export default defineSchema({
     .index("by_date_area", ["dateKey", "area"])
     .index("by_store_month", ["storeId", "monthKey"])
     .index("by_visit", ["visitId"]),
+
+  // ===== PENGAJUAN KUNJUNGAN ULANG (toko sama, bulan sama) =====
+  // Sales mengetik alasan; supervisor/owner menyetujui. Baris visit_schedules
+  // baru dibuat SAAT disetujui (scheduleId terisi setelah itu).
+  jadwal_ulang: defineTable({
+    storeId: v.id("stores"),
+    storeName: v.string(),
+    area: AREA,
+    salesId: v.optional(v.id("users")),
+    requestedBy: v.id("users"),
+    requestedByName: v.string(),
+    dateKey: v.string(),
+    reason: v.string(),
+    status: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
+    scheduleId: v.optional(v.id("visit_schedules")),
+    reviewedBy: v.optional(v.id("users")),
+    reviewedByName: v.optional(v.string()),
+    reviewedAt: v.optional(v.number()),
+    reviewNote: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.optional(v.number()),
+  })
+    .index("by_status_created", ["status", "createdAt"])
+    .index("by_requested_created", ["requestedBy", "createdAt"])
+    .index("by_store_status", ["storeId", "status"]),
 
   // ===== PENGAJUAN PERUBAHAN JADWAL DARI SALES =====
   // Sales mengajukan geser / hapus; supervisor atau owner memutuskan.

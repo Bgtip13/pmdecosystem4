@@ -298,7 +298,8 @@ export const getCard = query({
         .collect();
       const inMonth = (vs as any[]).filter((v) => v.status === "done" && v.checkinAt < end);
       visitCount = inMonth.length;
-      lockedThisMonth = inMonth.some((v) => (v.metWith ?? "") !== "toko_tutup");
+      // Baris kunjungan ulang yang sudah disetujui supervisor tidak terkunci.
+      lockedThisMonth = !(s as any).isRevisit && inMonth.some((v) => (v.metWith ?? "") !== "toko_tutup");
       canRevisit = !lockedThisMonth && visitCount > 0;
       if (inMonth.length) {
         const newest = inMonth.reduce((a, v) => (v.checkinAt > a.checkinAt ? v : a), inMonth[0]);
@@ -431,8 +432,9 @@ export const checkIn = mutation({
       .withIndex("by_store_checkin", (q) => q.eq("storeId", s.storeId).gte("checkinAt", start))
       .collect();
     const inMonth = (vs as any[]).filter((v) => v.status === "done" && v.checkinAt < end);
-    if (inMonth.some((v) => (v.metWith ?? "") !== "toko_tutup")) {
-      throw new Error("Toko ini sudah dikunjungi bulan ini (aturan 1 toko 1x per bulan).");
+    // Kunjungan ulang yang sudah di-ACC supervisor dikecualikan dari aturan ini.
+    if (!s.isRevisit && inMonth.some((v) => (v.metWith ?? "") !== "toko_tutup")) {
+      throw new Error("Toko ini sudah dikunjungi bulan ini (aturan 1 toko 1x per bulan). Untuk kunjungan ulang, ajukan ke supervisor lewat Tambah Toko di Luar Jadwal.");
     }
 
     const now = Date.now();

@@ -79,9 +79,16 @@ async function syncJadwalRow(
   // HEMAT: 1 pembacaan berindeks; bulan sebelumnya hanya dicoba kalau kosong
   let row: any = null;
   for (const m of [mk, prev]) {
-    row = await ctx.db.query("visit_schedules")
+    // Bisa >1 baris (ada kunjungan ulang yang disetujui): pilih yang tertaut ke
+    // kunjungan ini, kalau tidak ada pilih yang masih PLANNED & belum tertaut.
+    const rows: any[] = await ctx.db.query("visit_schedules")
       .withIndex("by_month_store_key", (q: any) => q.eq("monthKey", m).eq("storeKey", storeKey))
-      .first();
+      .collect();
+    const live = rows.filter((r) => r.status !== "CANCELLED");
+    row = live.find((r) => r.visitId && String(r.visitId) === String(v._id))
+      ?? live.filter((r) => !r.visitId && r.status === "PLANNED").sort((a, b) => (a.dateKey < b.dateKey ? -1 : 1))[0]
+      ?? rows[0]
+      ?? null;
     if (row) break;
   }
   if (!row) return;                        // toko ini memang tidak ada di jadwal

@@ -278,7 +278,10 @@ export const importRows = internalMutation({
       existing.push(...found);
     }
     const byKey = new Map<string, any>();
-    for (const e of existing) byKey.set(e.monthKey + "||" + e.storeKey, e);
+    for (const e of existing) {
+      if (e.isRevisit) continue; // kunjungan ulang = baris tambahan, bukan baris sheet
+      byKey.set(e.monthKey + "||" + e.storeKey, e);
+    }
 
     let inserted = 0, updated = 0, cancelled = 0, purged = 0;
     let dateConflicts = 0, keptManual = 0;

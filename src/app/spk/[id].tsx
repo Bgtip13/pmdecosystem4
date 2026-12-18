@@ -108,11 +108,9 @@ export default function FollowUp() {
         notes: notes || undefined,
         screenshot: screenshot || shotId || existingShotId || undefined,
       });
-      if (r?.sheetOk === false) {
-        Alert.alert("Tersimpan ⚠️", "Tersimpan di aplikasi, tapi belum masuk Google Sheets. Cek koneksi / web app.");
-      } else {
-        Alert.alert("Selesai ✅", "Data sudah terekam.");
-      }
+      // Data sudah tersimpan di aplikasi. Kegagalan tulis-balik ke Sheets (best-effort) tidak ditampilkan ke petugas.
+      if (r?.sheetOk === false) console.warn("[follow-up] tulis balik ke Google Sheets gagal");
+      Alert.alert("Selesai ✅", "Data sudah terekam.");
       router.back();
     } catch (e: any) {
       Alert.alert("Gagal", e?.message ?? "Coba lagi.");

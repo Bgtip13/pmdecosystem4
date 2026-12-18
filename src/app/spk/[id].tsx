@@ -1,6 +1,7 @@
 import IOSSpinner from "../../components/IOSSpinner";
 import { useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Alert, Image, KeyboardAvoidingView, Platform } from "react-native";
+import { ZoomImage } from "../../components/ImageViewer";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useMutation, useAction } from "convex/react";
 import * as ImagePicker from "expo-image-picker";
@@ -110,7 +111,7 @@ export default function FollowUp() {
       if (r?.sheetOk === false) {
         Alert.alert("Tersimpan ⚠️", "Tersimpan di aplikasi, tapi belum masuk Google Sheets. Cek koneksi / web app.");
       } else {
-        Alert.alert("Selesai ✅", "Follow-up tersimpan, masuk riwayat & Google Sheets.");
+        Alert.alert("Selesai ✅", "Data sudah terekam.");
       }
       router.back();
     } catch (e: any) {
@@ -233,7 +234,7 @@ export default function FollowUp() {
           <Text style={styles.shotHint}>Wajib dilampirkan untuk semua hasil (bukti percakapan WA).</Text>
           {shot || existingUrl ? (
             <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 6 }}>
-              <Image source={{ uri: (shot?.uri ?? existingUrl) as string }} style={styles.shotThumb} />
+              <ZoomImage source={{ uri: (shot?.uri ?? existingUrl) as string }} style={styles.shotThumb} />
               {shot ? (
                 <TouchableOpacity style={styles.shotRemove} onPress={() => { setShot(null); setShotId(""); }}>
                   <Text style={styles.shotRemoveText}>✕ Hapus</Text>

@@ -2,6 +2,7 @@
 // Dipakai oleh: Edit hasil kunjungan (mobile & web) dan Tambah kunjungan manual (supervisor).
 import { useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Alert, Image, Platform } from "react-native";
+import { ZoomImage } from "./ImageViewer";
 import { useMutation } from "convex/react";
 import * as ImagePicker from "expo-image-picker";
 import { api } from "../../convex/_generated/api";
@@ -184,7 +185,7 @@ export default function VisitResultForm({
 
   const PhotoBox = ({ p, onRemove }: { p: Photo; onRemove: () => void }) => (
     <View style={s.photoBox}>
-      {p.uri || p.url ? <Image source={{ uri: (p.uri ?? p.url) as string }} style={s.photoImg} /> : <View style={[s.photoImg, { backgroundColor: C.border2 }]} />}
+      {p.uri || p.url ? <ZoomImage source={{ uri: (p.uri ?? p.url) as string }} style={s.photoImg} /> : <View style={[s.photoImg, { backgroundColor: C.border2 }]} />}
       <TouchableOpacity style={s.photoX} onPress={onRemove}><Text style={{ color: C.onPrimary, fontWeight: "800" }}>✕</Text></TouchableOpacity>
     </View>
   );

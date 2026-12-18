@@ -1,6 +1,8 @@
 import IOSSpinner from "../components/IOSSpinner";
 import { useState } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, FlatList, Image, Alert } from "react-native";
+import { setDetailSeq } from "../lib/detailNav";
+import { ZoomImage } from "../components/ImageViewer";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
@@ -134,7 +136,7 @@ export default function Riwayat() {
     const v = item.visit;
     const wf = wfOf(v);
     return (
-      <TouchableOpacity style={styles.card} onPress={() => router.push(`/visit-detail/${v._id}`)}>
+      <TouchableOpacity style={styles.card} onPress={() => { setDetailSeq(shown.map((r: any) => `/visit-detail/${r.visit._id}`)); router.push(`/visit-detail/${v._id}`); }}>
         <View style={styles.cardHead}>
           {/* titik hijau = kunjungan pakai mock GPS */}
           <View style={styles.nameRow}>
@@ -145,7 +147,7 @@ export default function Riwayat() {
             <View style={styles.chip}><Text style={styles.chipText}>{MET_LABEL[v.metWith] ?? "-"}</Text></View>
             <SpkStatusBadge status={wf} style={{ marginTop: 6 }} />
             {item.photoSelfieUrl ? (
-              <Image source={{ uri: item.photoSelfieUrl }} style={styles.thumb} />
+              <ZoomImage source={{ uri: item.photoSelfieUrl }} style={styles.thumb} />
             ) : (
               <View style={[styles.thumb, styles.thumbEmpty]}><AppIcon name="camera" size={16} color={C.inkMuted} /></View>
             )}

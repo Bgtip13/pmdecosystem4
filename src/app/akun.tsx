@@ -1,6 +1,7 @@
 import IOSSpinner from "../components/IOSSpinner";
 import { useState } from "react";
 import { View, TouchableOpacity, StyleSheet, ScrollView, Image, Alert } from "react-native";
+import { ZoomImage } from "../components/ImageViewer";
 import { Text } from "../components/AppText";
 import { useRouter } from "expo-router";
 import { useQuery, useMutation } from "convex/react";
@@ -147,7 +148,7 @@ export default function Akun() {
         <View style={styles.profileCard}>
           <TouchableOpacity onPress={openPhotoMenu} activeOpacity={0.85} disabled={photoBusy}>
             {viewer.image ? (
-              <Image source={{ uri: viewer.image }} style={styles.avatarImg} />
+              <ZoomImage source={{ uri: viewer.image }} style={styles.avatarImg} />
             ) : (
               <View style={styles.avatar}>
                 <Text style={styles.avatarText}>{(viewer.name || "?").charAt(0).toUpperCase()}</Text>

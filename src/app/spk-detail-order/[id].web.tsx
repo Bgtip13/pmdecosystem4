@@ -1,7 +1,9 @@
 import IOSSpinner from "../../components/IOSSpinner";
 import { useState } from "react";
 import { View, Text, StyleSheet, Image } from "react-native";
+import { ZoomImage } from "../../components/ImageViewer";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useDetailSeq, SeqBar } from "../../lib/detailNav";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import DesktopShell from "../../components/desktop/DesktopShell";
@@ -33,6 +35,7 @@ const fmtDateTime = (ms?: number) =>
 export default function SpkDetailOrderWeb() {
   const router = useRouter();
   const { id } = useLocalSearchParams();
+  const nav = useDetailSeq(`/spk-detail-order/${id}`);
   const viewer = useQuery(api.users.viewer) as any;
   const data = useQuery(api.orderFollowups.getTaskDetail, { taskId: id as any }) as any;
   const closeTask = useMutation(api.orderFollowups.supervisorCloseTask);
@@ -109,8 +112,9 @@ export default function SpkDetailOrderWeb() {
       active="riwayat"
       title={t.storeName ?? "Detail Follow-up Orderan"}
       subtitle={`Follow-up orderan${t.area ? ` • ${t.area}` : ""}${t.day ? ` • Jadwal ${t.day}` : ""}`}
-      right={<BackButton onPress={back} />}
+      right={<><SeqBar nav={nav} /><BackButton onPress={back} /></>}
     >
+      <View {...nav.panHandlers}>
       <HeadCard>
         <View style={s.headRow}>
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -183,7 +187,7 @@ export default function SpkDetailOrderWeb() {
 
             <Panel title="Screenshot WhatsApp" icon="whatsapp">
               {data.photoUrl ? (
-                <Image source={{ uri: data.photoUrl }} style={s.photo} resizeMode="contain" />
+                <ZoomImage source={{ uri: data.photoUrl }} style={s.photo} resizeMode="contain" />
               ) : (
                 <EmptyLine text="Tidak ada lampiran bukti." />
               )}
@@ -289,6 +293,7 @@ export default function SpkDetailOrderWeb() {
           </>
         }
       />
+      </View>
     </DesktopShell>
   );
 }

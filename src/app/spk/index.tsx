@@ -1,6 +1,8 @@
 import IOSSpinner from "../../components/IOSSpinner";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, FlatList, ScrollView, Alert, Modal, Image, BackHandler } from "react-native";
+import { setDetailSeq } from "../../lib/detailNav";
+import { ImageViewerModal } from "../../components/ImageViewer";
 import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
 import { useQuery, useAction, useMutation, useConvex } from "convex/react";
 import * as ImagePicker from "expo-image-picker";
@@ -1164,7 +1166,7 @@ export default function Spk() {
           const t = r.task;
           return (
             <View key={"p" + t._id} style={styles.subRow}>
-              <TouchableOpacity onPress={() => router.push(`/spk-detail/${t._id}`)}>
+              <TouchableOpacity onPress={() => { setDetailSeq((histGroups as any[]).flatMap((g: any) => [...(g.piutang ?? []).map((r: any) => `/spk-detail/${r.task._id}`), ...(g.order ?? []).map((r: any) => `/spk-detail-order/${r.task._id}`)])); router.push(`/spk-detail/${t._id}`); }}>
                 <View style={styles.subHead}>
                   <View style={[styles.typeChip, { backgroundColor: C.dangerTint }]}>
                     <Text style={[styles.typeChipText, { color: C.status.danger.fg }]}>PIUTANG</Text>
@@ -1217,7 +1219,7 @@ export default function Spk() {
           const oleh = r.salesName || r.item?.salesName || "";
           return (
             <View key={"o" + t._id} style={styles.subRow}>
-              <TouchableOpacity onPress={() => router.push(`/spk-detail-order/${t._id}` as any)}>
+              <TouchableOpacity onPress={() => { setDetailSeq((histGroups as any[]).flatMap((g: any) => [...(g.piutang ?? []).map((r: any) => `/spk-detail/${r.task._id}`), ...(g.order ?? []).map((r: any) => `/spk-detail-order/${r.task._id}`)])); router.push(`/spk-detail-order/${t._id}` as any); }}>
                 <View style={styles.subHead}>
                   <View style={[styles.typeChip, { backgroundColor: C.chip.info.bg }]}>
                     <Text style={[styles.typeChipText, { color: C.chip.info.fg }]}>ORDERAN</Text>
@@ -1304,7 +1306,7 @@ export default function Spk() {
       <View style={styles.rvCard}>
         <TouchableOpacity
           activeOpacity={0.85}
-          onPress={() => (bisaPilihV ? bulkV.toggle(String(v._id)) : bulkV.pilih ? undefined : router.push(`/visit-detail/${v._id}`))}
+          onPress={() => (bisaPilihV ? bulkV.toggle(String(v._id)) : bulkV.pilih ? undefined : (setDetailSeq(((hist ?? []) as any[]).map((x: any) => `/visit-detail/${x.visit._id}`)), router.push(`/visit-detail/${v._id}`)))}
         >
           {/* Header: toko + sales, foto di kanan */}
           <View style={styles.cardHead}>
@@ -1376,7 +1378,7 @@ export default function Spk() {
             <TouchableOpacity style={styles.rvIconBtn} onPress={() => onDeleteVisit(v)} hitSlop={6}>
               <AppIcon name="trash" size={17} color={C.status.danger.fg} />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.rvIconBtn} onPress={() => router.push(`/visit-detail/${v._id}`)} hitSlop={6}>
+            <TouchableOpacity style={styles.rvIconBtn} onPress={() => { setDetailSeq(((hist ?? []) as any[]).map((x: any) => `/visit-detail/${x.visit._id}`)); router.push(`/visit-detail/${v._id}`); }} hitSlop={6}>
               <AppIcon name="eye" size={17} color={C.status.info.fg} />
             </TouchableOpacity>
           </View>
@@ -2200,15 +2202,8 @@ export default function Spk() {
         </View>
       </Modal>
 
-      {/* ================= MODAL: LIHAT BUKTI ================= */}
-      <Modal visible={!!odView} transparent animationType="fade" onRequestClose={() => setOdView(null)}>
-        <View style={styles.viewWrap}>
-          {odView ? <Image source={{ uri: odView }} style={styles.viewImg} resizeMode="contain" /> : null}
-          <TouchableOpacity style={styles.viewClose} onPress={() => setOdView(null)}>
-            <Text style={styles.edBtnSaveText}>Tutup</Text>
-          </TouchableOpacity>
-        </View>
-      </Modal>
+      {/* ================= MODAL: LIHAT BUKTI (zoom + simpan) ================= */}
+      <ImageViewerModal visible={!!odView} uris={odView ? [odView] : []} onClose={() => setOdView(null)} />
     </View>
   );
 }

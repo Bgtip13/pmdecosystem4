@@ -1,7 +1,9 @@
 import IOSSpinner from "../../components/IOSSpinner";
 import { useState } from "react";
 import { View, Text, StyleSheet, Image } from "react-native";
+import { ZoomImage } from "../../components/ImageViewer";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useDetailSeq, SeqBar } from "../../lib/detailNav";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import DesktopShell from "../../components/desktop/DesktopShell";
@@ -30,6 +32,7 @@ const fmtDateTime = (ms?: number) =>
 export default function SpkDetailWeb() {
   const router = useRouter();
   const { id } = useLocalSearchParams();
+  const nav = useDetailSeq(`/spk-detail/${id}`);
   const viewer = useQuery(api.users.viewer) as any;
   const data = useQuery(api.piutang.getTaskDetail, { taskId: id as any }) as any;
   const closeTask = useMutation(api.piutang.supervisorCloseTask);
@@ -105,8 +108,9 @@ export default function SpkDetailWeb() {
       active="riwayat"
       title={t.storeName ?? "Detail Follow-up"}
       subtitle={`Follow-up piutang${t.area ? ` • ${t.area}` : ""}${t.tanggal ? ` • Data ${t.tanggal}` : ""}`}
-      right={<BackButton onPress={back} />}
+      right={<><SeqBar nav={nav} /><BackButton onPress={back} /></>}
     >
+      <View {...nav.panHandlers}>
       <View style={{ gap: 16 }}>
       <HeadCard>
         <View style={s.headRow}>
@@ -157,7 +161,7 @@ export default function SpkDetailWeb() {
 
             <Panel title="Screenshot WhatsApp" icon="whatsapp">
               {data.photoUrl ? (
-                <Image source={{ uri: data.photoUrl }} style={s.photo} resizeMode="contain" />
+                <ZoomImage source={{ uri: data.photoUrl }} style={s.photo} resizeMode="contain" />
               ) : (
                 <EmptyLine text="Tidak ada lampiran bukti." />
               )}
@@ -270,6 +274,7 @@ export default function SpkDetailWeb() {
           </>
         }
       />
+      </View>
       </View>
     </DesktopShell>
   );

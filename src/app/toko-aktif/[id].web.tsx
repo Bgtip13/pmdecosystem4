@@ -1,6 +1,7 @@
 import IOSSpinner from "../../components/IOSSpinner";
 import { useEffect, useState } from "react";
 import { View, Text, StyleSheet, Image } from "react-native";
+import { ZoomImage } from "../../components/ImageViewer";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
@@ -323,7 +324,7 @@ export default function TokoAktifDetailWeb() {
 
             <Panel title="Bukti Chat WhatsApp" icon="whatsapp">
               {data.chatProofUrl ? (
-                <Image source={{ uri: data.chatProofUrl }} style={s.photo} resizeMode="contain" />
+                <ZoomImage source={{ uri: data.chatProofUrl }} style={s.photo} resizeMode="contain" />
               ) : (
                 <EmptyLine text="Belum ada bukti chat." />
               )}

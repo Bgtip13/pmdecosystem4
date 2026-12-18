@@ -1,6 +1,8 @@
 import IOSSpinner from "../components/IOSSpinner";
 import { useEffect, useMemo, useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Image, Platform } from "react-native";
+import { setDetailSeq } from "../lib/detailNav";
+import { ZoomImage } from "../components/ImageViewer";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
@@ -528,12 +530,12 @@ export default function RiwayatWeb() {
                     key={v._id}
                     style={[s.tr, i % 2 === 1 && s.trAlt]}
                     activeOpacity={0.8}
-                    onPress={() => router.push(`/visit-detail/${v._id}` as any)}
+                    onPress={() => { setDetailSeq(visitRows.map((x: any) => `/visit-detail/${x.visit._id}`)); router.push(`/visit-detail/${v._id}` as any); }}
                   >
                     <View style={[s.td, { flex: 2.1 }]}>
                       <View style={s.storeRow}>
                         {it.photoSelfieUrl ? (
-                          <Image source={{ uri: it.photoSelfieUrl }} style={s.thumb} />
+                          <ZoomImage source={{ uri: it.photoSelfieUrl }} style={s.thumb} />
                         ) : (
                           <View style={[s.thumb, s.thumbEmpty]}><AppIcon name="camera" size={15} color={A.mutedSoft} /></View>
                         )}
@@ -593,7 +595,7 @@ export default function RiwayatWeb() {
                     activeOpacity={0.75}
                     style={[s.tr, i % 2 === 1 && s.trAlt]}
                     disabled={!r.task?._id}
-                    onPress={() => r.task?._id && router.push(href as any)}
+                    onPress={() => { if (!r.task?._id) return; setDetailSeq(adminRows.filter((x: any) => x.task?._id).map((x: any) => (x.kind === "p" ? `/spk-detail/${x.task._id}` : `/spk-detail-order/${x.task._id}`))); router.push(href as any); }}
                   >
                     <View style={{ width: 118 }}>
                       <Text style={s.tdText}>{time(r.task?.doneAt)}</Text>

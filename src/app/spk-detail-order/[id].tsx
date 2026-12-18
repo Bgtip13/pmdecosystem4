@@ -1,11 +1,13 @@
 import IOSSpinner from "../../components/IOSSpinner";
 import { useState } from "react";
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Image, TextInput, Alert } from "react-native";
+import { ZoomImage } from "../../components/ImageViewer";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { SpkStatusBadge, ReviewNoteBox } from "../../components/SpkWorkflow";
 import { TOP_PAD } from "../../lib/layout";
+import { useDetailSeq, SeqBar } from "../../lib/detailNav";
 
 import { useColors, useStyles } from "../../lib/themeContext";
 import type { Colors } from "../../lib/colors";
@@ -29,6 +31,7 @@ export default function SpkDetailOrder() {
   const HASIL = makeHASIL(C);
   const router = useRouter();
   const { id } = useLocalSearchParams();
+  const nav = useDetailSeq(`/spk-detail-order/${id}`);
   const viewer = useQuery(api.users.viewer) as any;
   const data = useQuery(api.orderFollowups.getTaskDetail, { taskId: id as any }) as any;
   const closeTask = useMutation(api.orderFollowups.supervisorCloseTask);
@@ -114,8 +117,9 @@ export default function SpkDetailOrder() {
   };
 
   return (
-    <View style={styles.screen}>
+    <View style={styles.screen} {...nav.panHandlers}>
       <View style={styles.topbar}>
+        <SeqBar nav={nav} style={{ position: "absolute", right: 16, top: TOP_PAD - 4, zIndex: 5 }} />
         <TouchableOpacity onPress={back}><Text style={styles.backText}>‹ Kembali</Text></TouchableOpacity>
         <Text style={styles.title}>Detail Follow-up Orderan</Text>
       </View>
@@ -156,7 +160,7 @@ export default function SpkDetailOrder() {
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Screenshot WhatsApp</Text>
           {data.photoUrl ? (
-            <Image source={{ uri: data.photoUrl }} style={styles.photo} resizeMode="contain" />
+            <ZoomImage source={{ uri: data.photoUrl }} style={styles.photo} resizeMode="contain" />
           ) : (
             <Text style={styles.notes}>Tidak ada lampiran.</Text>
           )}

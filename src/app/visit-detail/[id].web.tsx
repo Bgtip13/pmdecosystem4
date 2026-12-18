@@ -1,7 +1,9 @@
 import IOSSpinner from "../../components/IOSSpinner";
 import { useState } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, Image } from "react-native";
+import { ZoomImage } from "../../components/ImageViewer";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useDetailSeq, SeqBar } from "../../lib/detailNav";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import DesktopShell from "../../components/desktop/DesktopShell";
@@ -44,6 +46,7 @@ const rupiah = (n?: number) =>
 export default function VisitDetailWeb() {
   const router = useRouter();
   const { id } = useLocalSearchParams();
+  const nav = useDetailSeq(`/visit-detail/${id}`);
   const viewer = useQuery(api.users.viewer) as any;
   const data = useQuery(api.visits.getVisitDetail, { visitId: id as any }) as any;
   const closeVisit = useMutation(api.visits.supervisorCloseVisit);
@@ -108,8 +111,9 @@ export default function VisitDetailWeb() {
       active="riwayat"
       title={store?.name ?? "Detail Kunjungan"}
       subtitle={`Detail kunjungan sales${data.salesName ? ` • ${data.salesName}` : ""}${v.checkinAt ? ` • ${fmtDate(v.checkinAt)}` : ""}`}
-      right={<BackButton onPress={back} />}
+      right={<><SeqBar nav={nav} /><BackButton onPress={back} /></>}
     >
+      <View {...nav.panHandlers}>
       <HeadCard>
         <View style={s.headRow}>
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -284,7 +288,7 @@ export default function VisitDetailWeb() {
             <Panel title="Foto" icon="camera">
               <Text style={s.photoLabel}>Selfie</Text>
               {data.photoSelfieUrl ? (
-                <Image source={{ uri: data.photoSelfieUrl }} style={s.photoSelfie} resizeMode="cover" />
+                <ZoomImage source={{ uri: data.photoSelfieUrl }} style={s.photoSelfie} resizeMode="cover" />
               ) : (
                 <EmptyLine text="Tidak ada foto selfie." />
               )}
@@ -297,7 +301,7 @@ export default function VisitDetailWeb() {
                   {stockPhotos.length ? (
                     <View style={s.photoGrid}>
                       {stockPhotos.map((u, i) => (
-                        <Image key={i} source={{ uri: u }} style={s.photoTile} resizeMode="cover" />
+                        <ZoomImage key={i} source={{ uri: u }} gallery={stockPhotos} style={s.photoTile} resizeMode="cover" />
                       ))}
                     </View>
                   ) : (
@@ -321,6 +325,7 @@ export default function VisitDetailWeb() {
           }}
         />
       ) : null}
+      </View>
     </DesktopShell>
   );
 }

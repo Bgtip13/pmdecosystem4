@@ -1,6 +1,7 @@
 import IOSSpinner from "../components/IOSSpinner";
 import { useEffect, useState } from "react";
 import { View, ScrollView, TouchableOpacity, StyleSheet, Image, Modal, Alert, Linking } from "react-native";
+import { ZoomImage } from "../components/ImageViewer";
 import { Text, TextInput } from "../components/AppText";
 import { useRouter } from "expo-router";
 import { useAction, useQuery, useMutation } from "convex/react";
@@ -219,7 +220,7 @@ export default function LaporanEkspedisi() {
                                   <Text style={styles.openLinkText}>📂 Buka Folder POD di Google Drive</Text>
                                 </TouchableOpacity>
                               ) : isUrl(r.pod) || r.pod.includes("drive.google.com") ? (
-                                <Image source={{ uri: toImgUrl(r.pod) }} style={styles.podImg} resizeMode="cover" />
+                                <ZoomImage source={{ uri: toImgUrl(r.pod) }} style={styles.podImg} resizeMode="cover" />
                               ) : (
                                 <Text style={styles.itemGps} numberOfLines={1}>{r.pod}</Text>
                               )}

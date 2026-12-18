@@ -1,6 +1,7 @@
 import IOSSpinner from "../../components/IOSSpinner";
 import { useEffect, useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Alert, Image, Modal } from "react-native";
+import { ZoomImage } from "../../components/ImageViewer";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useMutation } from "convex/react";
 import { useConvexAuth } from "@convex-dev/auth/react";
@@ -499,7 +500,7 @@ export default function VisitScreen() {
               <View style={styles.photoRow}>
                 {stockPhotos.map((p, i) => (
                   <View key={i} style={styles.thumbBox}>
-                    <Image source={{ uri: p.uri }} style={styles.thumb} />
+                    <ZoomImage source={{ uri: p.uri }} style={styles.thumb} />
                     <TouchableOpacity style={styles.thumbDel} onPress={() => setStockPhotos(stockPhotos.filter((_, x) => x !== i))}>
                       <Text style={styles.thumbDelText}>✕</Text>
                     </TouchableOpacity>
@@ -520,7 +521,7 @@ export default function VisitScreen() {
           <View style={styles.photoRow}>
             {selfie ? (
               <View style={styles.thumbBox}>
-                <Image source={{ uri: selfie.uri }} style={styles.thumb} />
+                <ZoomImage source={{ uri: selfie.uri }} style={styles.thumb} />
                 <TouchableOpacity style={styles.thumbDel} onPress={() => setSelfie(null)}>
                   <Text style={styles.thumbDelText}>✕</Text>
                 </TouchableOpacity>

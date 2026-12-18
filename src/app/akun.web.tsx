@@ -1,6 +1,7 @@
 import IOSSpinner from "../components/IOSSpinner";
 import { useState } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, Image, Alert } from "react-native";
+import { ZoomImage } from "../components/ImageViewer";
 import { useRouter } from "expo-router";
 import { useQuery, useMutation } from "convex/react";
 import { useAuthActions } from "@convex-dev/auth/react";
@@ -122,7 +123,7 @@ export default function AkunWeb() {
           <View style={s.profileBody}>
             <TouchableOpacity onPress={pickPhoto} activeOpacity={0.85} disabled={photoBusy}>
               {viewer.image ? (
-                <Image source={{ uri: viewer.image }} style={s.avatarImg} />
+                <ZoomImage source={{ uri: viewer.image }} style={s.avatarImg} />
               ) : (
                 <View style={s.avatar}><Text style={s.avatarText}>{initial}</Text></View>
               )}

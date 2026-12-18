@@ -1,11 +1,13 @@
 import IOSSpinner from "../../components/IOSSpinner";
 import { useState } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Image, TextInput, Alert, Modal } from "react-native";
+import { ZoomImage } from "../../components/ImageViewer";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { SpkStatusBadge, ReviewNoteBox } from "../../components/SpkWorkflow";
 import { TOP_PAD } from "../../lib/layout";
+import { useDetailSeq, SeqBar } from "../../lib/detailNav";
 import VisitResultForm, { type VisitResultValues } from "../../components/VisitResultForm";
 
 import { useColors, useStyles } from "../../lib/themeContext";
@@ -36,6 +38,7 @@ export default function VisitDetail() {
   const styles = useStyles(createStyles);
   const router = useRouter();
   const { id } = useLocalSearchParams();
+  const nav = useDetailSeq(`/visit-detail/${id}`);
   const viewer = useQuery(api.users.viewer) as any;
   const data = useQuery(api.visits.getVisitDetail, { visitId: id as any }) as any;
   const closeVisit = useMutation(api.visits.supervisorCloseVisit);
@@ -91,8 +94,9 @@ export default function VisitDetail() {
     ) : null;
 
   return (
-    <View style={styles.screen}>
+    <View style={styles.screen} {...nav.panHandlers}>
       <View style={styles.topbar}>
+        <SeqBar nav={nav} style={{ position: "absolute", right: 16, top: TOP_PAD - 4, zIndex: 5 }} />
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <Text style={styles.backText}>‹ Kembali</Text>
         </TouchableOpacity>
@@ -174,7 +178,7 @@ export default function VisitDetail() {
             {data.photoStockUrls?.filter(Boolean).length ? (
               <View style={styles.photoRow}>
                 {data.photoStockUrls.filter(Boolean).map((u: string, i: number) => (
-                  <Image key={i} source={{ uri: u }} style={styles.photoBig} />
+                  <ZoomImage key={i} source={{ uri: u }} gallery={data.photoStockUrls.filter(Boolean)} style={styles.photoBig} />
                 ))}
               </View>
             ) : (
@@ -185,7 +189,7 @@ export default function VisitDetail() {
 
         <Text style={styles.photoTitle}>Foto Selfie</Text>
         {data.photoSelfieUrl ? (
-          <Image source={{ uri: data.photoSelfieUrl }} style={styles.photoSelfie} />
+          <ZoomImage source={{ uri: data.photoSelfieUrl }} style={styles.photoSelfie} />
         ) : (
           <Text style={styles.emptySmall}>Tidak ada foto selfie.</Text>
         )}

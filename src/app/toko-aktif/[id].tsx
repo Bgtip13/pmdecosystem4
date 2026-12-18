@@ -1,6 +1,7 @@
 import IOSSpinner from "../../components/IOSSpinner";
 import { useEffect, useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Image, Alert } from "react-native";
+import { ZoomImage } from "../../components/ImageViewer";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useMutation } from "convex/react";
 import * as ImagePicker from "expo-image-picker";
@@ -278,7 +279,7 @@ export default function TokoAktifDetail() {
         {proofUri ? (
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Bukti Chat WhatsApp</Text>
-            <Image source={{ uri: proofUri }} style={styles.photo} resizeMode="contain" />
+            <ZoomImage source={{ uri: proofUri }} style={styles.photo} resizeMode="contain" />
           </View>
         ) : null}
 
@@ -312,7 +313,7 @@ export default function TokoAktifDetail() {
             <Text style={styles.label}>BUKTI CHAT WHATSAPP *</Text>
             {shot ? (
               <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 8 }}>
-                <Image source={{ uri: shot.uri }} style={styles.thumb} />
+                <ZoomImage source={{ uri: shot.uri }} style={styles.thumb} />
                 <TouchableOpacity style={{ marginLeft: 12 }} onPress={() => setShot(null)}>
                   <Text style={styles.removeText}>✕ Batalkan pilihan ini</Text>
                 </TouchableOpacity>

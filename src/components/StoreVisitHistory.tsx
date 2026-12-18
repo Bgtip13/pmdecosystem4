@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
+import { setDetailSeq } from "../lib/detailNav";
 import { useRouter } from "expo-router";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
@@ -127,7 +128,7 @@ export default function StoreVisitHistory({ storeId }: { storeId: string }) {
                   key={String(v._id)}
                   style={styles.row}
                   activeOpacity={0.8}
-                  onPress={() => router.push(`/visit-detail/${v._id}` as any)}
+                  onPress={() => { setDetailSeq(filtered.map((x: any) => `/visit-detail/${x.visit._id}`)); router.push(`/visit-detail/${v._id}` as any); }}
                 >
                   <View style={styles.rowTop}>
                     <Text style={styles.rowDate} numberOfLines={1}>{fmtDate(v.checkinAt)}</Text>

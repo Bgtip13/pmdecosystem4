@@ -13,6 +13,8 @@ import Constants from "expo-constants";
 import { api } from "../../convex/_generated/api";
 import TabBar from "../components/TabBar";
 import AppIcon from "../components/AppIcon";
+import { MenuSections } from "../components/MenuTiles";
+import type { MobileMenuSection } from "../lib/mobileMenus";
 import { toFriendlyError } from "../lib/msg";
 import { theme } from "../lib/theme";
 import { TOP_PAD } from "../lib/layout";
@@ -118,23 +120,14 @@ export default function Akun() {
   const roleLabel: any = { owner: "Owner", field: "Sales Lapangan", telemarketing: "Telemarketing", supervisor: "Supervisor", ppic: "PPIC", hr: "HR", akunting: "Akunting" };
   const areaLabel = viewer.area ? viewer.area : "Semua Area";
 
-  const MenuRow = ({ icon, color, label, desc, onPress, count }: any) => (
-    <TouchableOpacity style={styles.menuCard} activeOpacity={0.85} onPress={onPress}>
-      <View style={[styles.menuIcon, { backgroundColor: (color ?? C.primary) + "1A" }]}>
-        <AppIcon name={icon} size={18} color={color ?? C.primary} />
-      </View>
-      <View style={{ flex: 1, marginLeft: 12 }}>
-        <Text style={styles.menuLabel}>{label}</Text>
-        {desc ? <Text style={styles.menuDesc}>{desc}</Text> : null}
-      </View>
-      {count > 0 ? (
-        <View style={styles.menuBadge}>
-          <Text style={styles.menuBadgeText}>{count > 9 ? "9+" : count}</Text>
-        </View>
-      ) : null}
-      <AppIcon name="chevron" size={18} color={C.inkFaint} />
-    </TouchableOpacity>
-  );
+  const menuSections: MobileMenuSection[] = [
+    {
+      items: [
+        { key: "notif", label: "Notifikasi", icon: "bell", color: C.primary, bg: C.primarySoft, to: "/notifikasi", badgeKey: "notif" },
+        { key: "pass", label: "Ganti Password", icon: "key", color: C.role.field, bg: C.chip.info.bg, to: "/ganti-password" },
+      ],
+    },
+  ];
 
   return (
     <View style={styles.screen}>
@@ -168,9 +161,10 @@ export default function Akun() {
           </View>
         </View>
 
-        {/* Menu */}
-        <MenuRow icon="bell" color={C.primary} label="Notifikasi" desc="Pesan supervisor & sistem" onPress={() => router.push("/notifikasi")} count={unread ?? 0} />
-        <MenuRow icon="key" color={C.role.field} label="Ganti Password" desc="Perbarui password akunmu" onPress={() => router.push("/ganti-password")} />
+        {/* Menu — kotak ikon + nama, sama seperti tab lain */}
+        <View style={{ marginTop: 14 }}>
+          <MenuSections sections={menuSections} badges={{ notif: unread ?? 0 }} onPress={(it) => router.push(it.to as any)} />
+        </View>
 
         {/* Tampilan */}
         <View style={styles.card}>

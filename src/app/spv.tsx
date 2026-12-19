@@ -4,7 +4,8 @@ import { useRouter } from "expo-router";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import TabBar from "../components/TabBar";
-import AppIcon from "../components/AppIcon";
+import { MenuSections } from "../components/MenuTiles";
+import { spvSections } from "../lib/mobileMenus";
 import { theme } from "../lib/theme";
 import { TOP_PAD } from "../lib/layout";
 
@@ -45,21 +46,16 @@ export default function SpvHub() {
 
   const pendingCount = pending === undefined ? null : pending.length;
 
-  const MenuCard = ({ icon, color, bg, label, desc, to, count }: any) => (
-    <TouchableOpacity style={styles.menuCard} activeOpacity={0.85} onPress={() => router.push(to)}>
-      <View style={[styles.iconBox, { backgroundColor: bg }]}>
-        <AppIcon name={icon} size={20} color={color} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.menuLabel}>{label}</Text>
-        <Text style={styles.menuDesc} numberOfLines={2}>{desc}</Text>
-      </View>
-      {count ? (
-        <View style={styles.badgeSmall}><Text style={styles.badgeSmallText}>{count}</Text></View>
-      ) : null}
-      <AppIcon name="chevron" size={18} color={C.inkFaint} style={{ marginLeft: 6 }} />
-    </TouchableOpacity>
-  );
+  const approvalCount = (jadwalPending ?? 0) + (pendingCount ?? 0);
+  const sections = spvSections(C, viewer.role);
+  // Persetujuan langsung ke tab yang ada isinya
+  const goTo = (it: any) => {
+    if (it.key === "approval") {
+      router.push(((jadwalPending ?? 0) === 0 && (pendingCount ?? 0) > 0 ? "/spv-approval?tab=lokasi" : "/spv-approval?tab=jadwal") as any);
+      return;
+    }
+    router.push(it.to as any);
+  };
 
   return (
     <View style={styles.screen}>
@@ -72,43 +68,8 @@ export default function SpvHub() {
         <Text style={styles.meta}>Halo, {viewer.name} — kelola semua aktivitas di sini</Text>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120 }}>
-        <Text style={styles.section}>Pantau</Text>
-        <MenuCard
-          icon="clock" color={C.chip.purple.fg} bg={C.chip.purple.bg}
-          label="Audit Aktivitas" desc="Siapa mengubah / menghapus / menyetujui apa, kapan"
-          to="/audit"
-        />
-        <MenuCard
-          icon="chart" color={C.chip.success.fg} bg={C.chip.success.bg}
-          label="Penilaian Sales & Telemarketing" desc="On-track/tidak per sales • kunjungan • follow-up"
-          to="/spv-penilaian"
-        />
-
-        <Text style={styles.section}>Persetujuan</Text>
-        <MenuCard
-          icon="check" color={C.role.supervisor} bg={C.purpleSoft}
-          label="Persetujuan" desc="Perubahan jadwal & usulan lokasi toko dari sales"
-          to={(jadwalPending ?? 0) === 0 && (pendingCount ?? 0) > 0 ? "/spv-approval?tab=lokasi" : "/spv-approval?tab=jadwal"}
-          count={(jadwalPending ?? 0) + (pendingCount ?? 0) > 0 ? (jadwalPending ?? 0) + (pendingCount ?? 0) : null}
-        />
-
-        <Text style={styles.section}>Kelola</Text>
-        <MenuCard
-          icon="calendar" color={C.violetDark} bg={C.chip.purple.bg}
-          label="Izin Sales" desc="Tandai sales tidak masuk / tidak keliling (bebas target harian)"
-          to="/izin"
-        />
-        <MenuCard
-          icon="key" color={C.chip.purple.fg} bg={C.chip.purple.bg}
-          label="Kelola Akun Sales" desc="Ubah peran / area, reset password"
-          to="/kelola-akun"
-        />
-        <MenuCard
-          icon="store" color={C.chip.info.fg} bg={C.chip.info.bg}
-          label="Kelola Toko" desc="Cari, tambah, dan perbarui data toko (nama, alamat, area, titik lokasi)"
-          to="/kelola-toko"
-        />
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 130 }}>
+        <MenuSections sections={sections} badges={{ approval: approvalCount }} onPress={goTo} />
       </ScrollView>
 
       <TabBar active="spv" />

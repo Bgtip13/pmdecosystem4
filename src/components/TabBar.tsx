@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { View, TouchableOpacity, StyleSheet, Platform } from "react-native";
+import { View, TouchableOpacity, StyleSheet, Platform, BackHandler } from "react-native";
 import { Text } from "./AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -12,6 +12,9 @@ import {
   cancelLegacyReminders,
 } from "../lib/notif";
 import AppIcon from "./AppIcon";
+import { MenuPopup } from "./MenuTiles";
+import { POPUP_TABS, POPUP_TITLE, sectionsForTab } from "../lib/mobileMenus";
+import type { MobileMenuItem } from "../lib/mobileMenus";
 import { useColors, useStyles } from "../lib/themeContext";
 import type { Colors } from "../lib/colors";
 
@@ -32,9 +35,29 @@ export default function TabBar({ active }: { active: string }) {
 
   // ← HEMAT: dulu query ini jalan di SEMUA role & SEMUA layar.
   // Sekarang hanya role yang menampilkan badge, dan hanya di layar SPK/Dashboard.
-  const needSpkBadge = withSpkBadge && (active === "spk" || active === "spk-sales" || active === "beranda");
+  // Popup menu: tab mana yang sedang terbuka + posisi tab-nya
+  const [menuTab, setMenuTab] = useState<string | null>(null);
+  const [xs, setXs] = useState<Record<string, number>>({});
+  const [barH, setBarH] = useState(0);
+
+  const needSpkBadge = withSpkBadge && (active === "spk" || active === "spk-sales" || active === "beranda" || menuTab === "spk");
   const pending = useQuery(api.piutang.pendingCount, needSpkBadge ? {} : "skip") as any;
+  // Badge isi popup — hanya ditarik saat popup-nya terbuka
+  const spvPopup = menuTab === "spv" && isSuper;
+  const locPending = useQuery(api.locationRequests.listPendingRequests, spvPopup ? {} : "skip") as any;
+  const jadwalPending = useQuery(api.jadwalRequests.pendingCount, spvPopup ? {} : "skip") as any;
+  const fuCounts = useQuery(
+    api.activeStores.counts,
+    menuTab === "spk" && role && role !== "field" && role !== "owner" && role !== "hr" && role !== "akunting" ? {} : "skip",
+  ) as any;
   const badge = withSpkBadge && pending?.count > 0 ? pending.count : 0;
+
+  // Tombol back HP menutup popup dulu
+  useEffect(() => {
+    if (!menuTab || Platform.OS === "web") return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => { setMenuTab(null); return true; });
+    return () => sub.remove();
+  }, [menuTab]);
 
   // Daftarkan token push perangkat (sekali) supaya bisa terima notif chat
   useEffect(() => {
@@ -125,58 +148,80 @@ export default function TabBar({ active }: { active: string }) {
     { key: "akun", label: "Akun", icon: "user" },
   ];
 
-  return (
-    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-      {TABS.map((t) => {
-        const on = active === t.key;
-        const showBadge = t.key === "spk" ? badge : 0;
-        return (
-          <TouchableOpacity key={t.key} style={styles.item} onPress={() => router.replace(`/${t.key}` as any)}>
-            <View style={[styles.iconWrap, on && styles.iconWrapOn]}>
-              <AppIcon name={t.icon} size={19} color={on ? C.primary : C.inkMuted} />
-              {showBadge > 0 ? (
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>{showBadge > 9 ? "9+" : showBadge}</Text>
-                </View>
-              ) : null}
-            </View>
-            <Text style={[styles.label, on && styles.labelOn]}>{t.label}</Text>
-          </TouchableOpacity>
-        );
-      })}
-    </View>
-  );
-}
+  const popupSections = menuTab ? sectionsForTab(menuTab, C, role) : [];
+  const badges = {
+    spkAdmin: withSpkBadge ? pending?.count ?? 0 : 0,
+    fuToko: fuCounts?.total?.open ?? 0,
+    approval: (jadwalPending ?? 0) + (locPending?.length ?? 0),
+  };
 
-// ===== Tombol Chat untuk HEADER layar (pengganti tab Chat) =====
-// Pakai di header mana pun:  <ChatHeaderButton />
-export function ChatHeaderButton({ color: colorProp, size = 21 }: { color?: string; size?: number }) {
-  const C = useColors();
-  const color = colorProp ?? C.primary;
-  const styles = useStyles(createStyles);
-  const router = useRouter();
-  const viewer = useQuery(api.users.viewer) as any;
-  // ← HEMAT: chat.ts sudah dibatasi rentang (dari lastRead) + take(50),
-  //   jadi query ini ringan walau tombol ikut terpasang di beberapa header.
-  const chatUnread = useQuery(api.chat.totalUnread, viewer ? undefined : "skip") as any;
+  const onTabPress = (key: string) => {
+    if ((POPUP_TABS as readonly string[]).includes(key)) {
+      // Tab yang punya sub-menu → popup (halaman di belakang tidak berpindah)
+      if (sectionsForTab(key, C, role).length > 0) {
+        setMenuTab((cur) => (cur === key ? null : key));
+        return;
+      }
+    }
+    setMenuTab(null);
+    router.replace(`/${key}` as any);
+  };
 
-  const n = (chatUnread as any) ?? 0;
+  const onSelect = (it: MobileMenuItem) => {
+    setMenuTab(null);
+    router.push(it.to as any);
+  };
 
   return (
-    <TouchableOpacity style={styles.chatBtn} activeOpacity={0.8} onPress={() => router.push("/chat" as any)}>
-      <AppIcon name="chat" size={size} color={color} />
-      {n > 0 ? (
-        <View style={styles.chatBadge}>
-          <Text style={styles.chatBadgeText}>{n > 9 ? "9+" : n}</Text>
-        </View>
+    <>
+      {menuTab ? (
+        <MenuPopup
+          title={POPUP_TITLE[menuTab] ?? "Menu"}
+          sections={popupSections}
+          badges={badges}
+          anchorX={xs[menuTab] ?? 0}
+          bottom={barH}
+          onSelect={onSelect}
+          onClose={() => setMenuTab(null)}
+        />
       ) : null}
-    </TouchableOpacity>
+      <View
+        style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}
+        onLayout={(e) => setBarH(e.nativeEvent.layout.height)}
+      >
+        {TABS.map((t) => {
+          const on = menuTab ? menuTab === t.key : active === t.key;
+          const showBadge = t.key === "spk" ? badge : 0;
+          return (
+            <TouchableOpacity
+              key={t.key}
+              style={styles.item}
+              onPress={() => onTabPress(t.key)}
+              onLayout={(e) => {
+                const { x, width } = e.nativeEvent.layout;
+                setXs((p) => (p[t.key] === x + width / 2 ? p : { ...p, [t.key]: x + width / 2 }));
+              }}
+            >
+              <View style={[styles.iconWrap, on && styles.iconWrapOn]}>
+                <AppIcon name={t.icon} size={19} color={on ? C.primary : C.inkMuted} />
+                {showBadge > 0 ? (
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeText}>{showBadge > 9 ? "9+" : showBadge}</Text>
+                  </View>
+                ) : null}
+              </View>
+              <Text style={[styles.label, on && styles.labelOn]}>{t.label}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    </>
   );
 }
 
 const createStyles = (C: Colors) => StyleSheet.create({
   bar: {
-    position: "absolute", bottom: 0, left: 0, right: 0,
+    position: "absolute", bottom: 0, left: 0, right: 0, zIndex: 60, elevation: 60,
     flexDirection: "row", backgroundColor: C.bg,
     borderTopWidth: 1, borderTopColor: C.borderTint,
     paddingTop: 8,

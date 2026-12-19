@@ -81,3 +81,13 @@ Kelola Toko, Izin, FU Toko (daftar), Laporan PCP / PCP Mingguan / DAP / Produk, 
 - Error "Could not find public function for piutangAll:storeFollowups": fungsinya ada di kode;
   backend Convex belum di-deploy → jalankan `npx convex deploy` (jalankan.bat menu 4).
 - Folder `src/app/menu/` (versi halaman hub) dihapus; tidak dipakai lagi.
+
+## E. Menu tab HP (APK) — kotak ikon + popup dinamis
+- Semua menu di tab (Laporan, SPV, hub SPK, Akun) kini kotak seragam: ikon + nama saja (`src/components/MenuTiles.tsx`).
+- Mengetuk tab SPK / SPV / Laporan membuka popup kecil di atas tab bar (gaya Accurate Online): tidak full layar,
+  lebar & tinggi mengikuti isi menu, halaman di belakang tidak berpindah. Ketuk di luar / tombol back untuk menutup.
+- Isi menu satu sumber di `src/lib/mobileMenus.ts` (tambah menu baru cukup di sini; berlaku di popup dan halaman tab).
+- `/spk?sec=admin|done|riwayat` kini diikuti walau layar SPK sudah terbuka.
+- Web tidak berubah.
+- Header SPK dibersihkan: ikon Riwayat Follow-up, Riwayat Kunjungan, Ekspor, Sinkron, dan Tambah dipindah jadi kotak ikon + nama
+  (di hub SPK dan di baris aksi tiap seksi).

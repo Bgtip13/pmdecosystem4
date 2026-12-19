@@ -13,6 +13,7 @@ import TabBar from "../../components/TabBar";
 import AppIcon from "../../components/AppIcon";
 import { SpkStatusBadge, normalizeWf } from "../../components/SpkWorkflow";
 import VoidReasonModal from "../../components/VoidReasonModal";
+import { MenuSections } from "../../components/MenuTiles";
 import SearchBar from "../../components/SearchBar";
 import { useDebounced } from "../../lib/useDebounced";
 import { useBulkSelect, BulkBar, BulkToggle, SelectBox } from "../../components/BulkSelect";
@@ -166,6 +167,13 @@ export default function Spk() {
   const params = useLocalSearchParams();
   const [sec, setSec] = useState(String((params as any)?.sec ?? "sales"));
   const [hubOpen, setHubOpen] = useState(!(params as any)?.sec);   // ← FASE 2: hub menu pembuka
+  // Popup menu tab bar membuka /spk?sec=... — ikuti parameter walau layar ini sudah terbuka
+  const secParam = (params as any)?.sec ? String((params as any).sec) : "";
+  useEffect(() => {
+    if (!secParam) return;
+    setSec(secParam);
+    setHubOpen(false);
+  }, [secParam]);
   const [areaChip, setAreaChip] = useState("ALL");
   const [q, setQ] = useState("");
   const [qDeb, setQDeb] = useState(""); // kata kunci yang dikirim ke server (setelah berhenti mengetik)
@@ -292,6 +300,15 @@ export default function Spk() {
     done: { emoji: "✅", bg: C.chip.success.bg, desc: "Hasil follow-up yang sudah CLSD (disetujui)" },
     riwayat: { emoji: "📍", bg: C.purpleSoft, desc: "Kunjungan sales lapangan — lihat & koreksi hasil" },
   };
+  const HUB_ICON: any = {
+    sales: { icon: "map", color: C.chip.info.fg },
+    admin: { icon: "clipboard", color: C.chip.warning.fg },
+    done: { icon: "checkDone", color: C.chip.success.fg },
+    riwayat: { icon: "pin", color: C.chip.purple.fg },
+    toko: { icon: "phone", color: C.chip.danger.fg },
+    jadwal: { icon: "calendar", color: C.chip.info.fg },
+    export: { icon: "download", color: C.chip.info.fg },
+  };
    // Hub = menu kerja saja.
   // - owner tidak punya menu kerja → 2 riwayatnya tampil sebagai kartu menu
   // - field/tele/supervisor: riwayat diakses lewat ikon di header
@@ -313,6 +330,12 @@ export default function Spk() {
       bg: C.chip.info.bg,
       desc: "Kunjungan hari ini sesuai jadwal bulanan — ketuk untuk check-in",
     });
+  }
+
+  // Riwayat & Ekspor jadi kotak menu (dulu ikon di header)
+  if (!isOwner) {
+    SEGS.filter((x: any) => x.key === "done" || x.key === "riwayat").forEach((x: any) => HUB.push({ ...x, ...(HUB_META[x.key] ?? {}) }));
+    HUB.push({ key: "export", label: "Ekspor", bg: C.chip.info.bg });
   }
 
   const showAreaFilter = isSuper && (effSec === "sales" || effSec === "admin" || effSec === "done");
@@ -1574,6 +1597,19 @@ export default function Spk() {
   // Riwayat Follow-up sudah jadi kartu menu di hub.
   const showHistIcons = isOwner ? !hubOpen : (isSuper || isTele || isField);
 
+  // Aksi seksi (Sinkron / Ekspor / Tambah) — kotak ikon + nama, bukan ikon di header
+  const actionItems: any[] = [];
+  if (!hubOpen) {
+    if (effSec === "admin" && isSuper) actionItems.push({ key: "sync", label: syncing ? "Sinkron..." : "Sinkron", icon: "refresh", color: C.chip.success.fg, bg: C.chip.success.bg, to: "" });
+    if (showHistIcons) actionItems.push({ key: "export", label: "Ekspor", icon: "download", color: C.chip.info.fg, bg: C.chip.info.bg, to: "" });
+    if (effSec === "riwayat" && isSuper) actionItems.push({ key: "manual", label: "Tambah", icon: "plus", color: C.chip.warning.fg, bg: C.chip.warning.bg, to: "" });
+  }
+  const onAction = (it: any) => {
+    if (it.key === "sync") { if (!syncing) onSync(); return; }
+    if (it.key === "export") { setExpSec(isField ? "riwayat" : "done"); setExpFrom(day); setExpTo(day); setShowExp(true); return; }
+    if (it.key === "manual") openManual();
+  };
+
   return (
     <View style={styles.screen}>
       {/* ================= HEADER ================= */}
@@ -1597,34 +1633,6 @@ export default function Spk() {
               </View>
             ) : null}
 
-            {showHistIcons ? (
-              <TouchableOpacity style={styles.hdrIconBtn} onPress={() => { setSec("done"); setHubOpen(false); }}>
-                <AppIcon name="check" size={19} color={C.primary} />
-              </TouchableOpacity>
-            ) : null}
-            {showHistIcons ? (
-              <TouchableOpacity style={styles.hdrIconBtn} onPress={() => { setSec("riwayat"); setHubOpen(false); }}>
-                <AppIcon name="eye" size={19} color={C.primary} />
-              </TouchableOpacity>
-            ) : null}
-            {effSec === "admin" && !hubOpen && isSuper ? (
-              <TouchableOpacity style={styles.hdrIconBtn} onPress={onSync} disabled={syncing}>
-                <AppIcon name="refresh" size={18} color={syncing ? C.inkMuted : C.primary} />
-              </TouchableOpacity>
-            ) : null}
-            {showHistIcons ? (
-              <TouchableOpacity
-                style={styles.hdrIconBtn}
-                onPress={() => { setExpSec(isField ? "riwayat" : "done"); setExpFrom(day); setExpTo(day); setShowExp(true); }}
-              >
-                <AppIcon name="download" size={17} color={C.primary} />
-              </TouchableOpacity>
-            ) : null}
-            {effSec === "riwayat" && !hubOpen && isSuper ? (
-              <TouchableOpacity style={styles.hdrIconBtn} onPress={openManual}>
-                <AppIcon name="plus" size={17} color={C.primary} />
-              </TouchableOpacity>
-            ) : null}
           </View>
         </View>
         {hubOpen ? null : <Text style={styles.title}>{secLabel}</Text>}
@@ -1633,39 +1641,37 @@ export default function Spk() {
 
 
       <View style={{ flex: 1 }}>
+        {!hubOpen && actionItems.length > 0 ? (
+          <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
+            <MenuSections sections={[{ items: actionItems }]} sidePad={32} onPress={onAction} />
+          </View>
+        ) : null}
         {!hubOpen && showAreaFilter ? AreaChipRow : null}
         {/* ================= HUB MENU ================= */}
         {hubOpen ? (
 
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: 110 }}>
-            {HUB.map((h: any) => {
-              const badge = h.key === "admin" ? adminCount : h.key === "toko" ? (fuCounts?.total?.open ?? 0) : 0;
-              return (
-                <TouchableOpacity
-                  key={h.key}
-                  style={styles.hubCard}
-                  activeOpacity={0.85}
-                  onPress={() => {
-                    if (h.key === "toko") { router.push("/toko-aktif" as any); return; }
-                    if (h.key === "jadwal") { router.push("/jadwal" as any); return; }
-                    setSec(h.key);
-                    setHubOpen(false);
-                  }}
-                >
-                  <View style={[styles.hubEmoji, { backgroundColor: h.bg ?? C.status.neutral.bg }]}>
-                    <Text style={{ fontSize: 22 }}>{h.emoji}</Text>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.hubTitle}>{h.label}</Text>
-                    <Text style={styles.hubDesc}>{h.desc}</Text>
-                  </View>
-                  {badge > 0 ? (
-                    <View style={styles.hubBadge}><Text style={styles.hubBadgeText}>{badge}</Text></View>
-                  ) : null}
-                  <Text style={styles.arrowTxt}>›</Text>
-                </TouchableOpacity>
-              );
-            })}
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: 130 }}>
+            <MenuSections
+              sections={[{
+                items: HUB.map((h: any) => ({
+                  key: h.key,
+                  label: h.label,
+                  icon: HUB_ICON[h.key]?.icon ?? "list",
+                  color: HUB_ICON[h.key]?.color ?? C.primary,
+                  bg: h.bg ?? C.status.neutral.bg,
+                  to: "",
+                  badgeKey: h.key === "admin" ? "spkAdmin" : h.key === "toko" ? "fuToko" : undefined,
+                })),
+              }]}
+              badges={{ spkAdmin: adminCount, fuToko: fuCounts?.total?.open ?? 0 }}
+              onPress={(it) => {
+                if (it.key === "toko") { router.push("/toko-aktif" as any); return; }
+                if (it.key === "jadwal") { router.push("/jadwal" as any); return; }
+                if (it.key === "export") { setExpSec(isField ? "riwayat" : "done"); setExpFrom(day); setExpTo(day); setShowExp(true); return; }
+                setSec(it.key);
+                setHubOpen(false);
+              }}
+            />
             </ScrollView>
         ) : effSec === "sales" ? (
           /* ================= SPK SALES ================= */

@@ -307,7 +307,6 @@ export default function Spk() {
     riwayat: { icon: "pin", color: C.chip.purple.fg },
     toko: { icon: "phone", color: C.chip.danger.fg },
     jadwal: { icon: "calendar", color: C.chip.info.fg },
-    export: { icon: "download", color: C.chip.info.fg },
   };
    // Hub = menu kerja saja.
   // - owner tidak punya menu kerja → 2 riwayatnya tampil sebagai kartu menu
@@ -332,10 +331,9 @@ export default function Spk() {
     });
   }
 
-  // Riwayat & Ekspor jadi kotak menu (dulu ikon di header)
+  // Riwayat jadi kotak menu (dulu ikon di header)
   if (!isOwner) {
     SEGS.filter((x: any) => x.key === "done" || x.key === "riwayat").forEach((x: any) => HUB.push({ ...x, ...(HUB_META[x.key] ?? {}) }));
-    HUB.push({ key: "export", label: "Ekspor", bg: C.chip.info.bg });
   }
 
   const showAreaFilter = isSuper && (effSec === "sales" || effSec === "admin" || effSec === "done");
@@ -1597,19 +1595,6 @@ export default function Spk() {
   // Riwayat Follow-up sudah jadi kartu menu di hub.
   const showHistIcons = isOwner ? !hubOpen : (isSuper || isTele || isField);
 
-  // Aksi seksi (Sinkron / Ekspor / Tambah) — kotak ikon + nama, bukan ikon di header
-  const actionItems: any[] = [];
-  if (!hubOpen) {
-    if (effSec === "admin" && isSuper) actionItems.push({ key: "sync", label: syncing ? "Sinkron..." : "Sinkron", icon: "refresh", color: C.chip.success.fg, bg: C.chip.success.bg, to: "" });
-    if (showHistIcons) actionItems.push({ key: "export", label: "Ekspor", icon: "download", color: C.chip.info.fg, bg: C.chip.info.bg, to: "" });
-    if (effSec === "riwayat" && isSuper) actionItems.push({ key: "manual", label: "Tambah", icon: "plus", color: C.chip.warning.fg, bg: C.chip.warning.bg, to: "" });
-  }
-  const onAction = (it: any) => {
-    if (it.key === "sync") { if (!syncing) onSync(); return; }
-    if (it.key === "export") { setExpSec(isField ? "riwayat" : "done"); setExpFrom(day); setExpTo(day); setShowExp(true); return; }
-    if (it.key === "manual") openManual();
-  };
-
   return (
     <View style={styles.screen}>
       {/* ================= HEADER ================= */}
@@ -1633,6 +1618,24 @@ export default function Spk() {
               </View>
             ) : null}
 
+            {effSec === "admin" && !hubOpen && isSuper ? (
+              <TouchableOpacity style={styles.hdrIconBtn} onPress={onSync} disabled={syncing}>
+                <AppIcon name="refresh" size={18} color={syncing ? C.inkMuted : C.primary} />
+              </TouchableOpacity>
+            ) : null}
+            {showHistIcons ? (
+              <TouchableOpacity
+                style={styles.hdrIconBtn}
+                onPress={() => { setExpSec(isField ? "riwayat" : "done"); setExpFrom(day); setExpTo(day); setShowExp(true); }}
+              >
+                <AppIcon name="download" size={17} color={C.primary} />
+              </TouchableOpacity>
+            ) : null}
+            {effSec === "riwayat" && !hubOpen && isSuper ? (
+              <TouchableOpacity style={styles.hdrIconBtn} onPress={openManual}>
+                <AppIcon name="plus" size={17} color={C.primary} />
+              </TouchableOpacity>
+            ) : null}
           </View>
         </View>
         {hubOpen ? null : <Text style={styles.title}>{secLabel}</Text>}
@@ -1641,11 +1644,6 @@ export default function Spk() {
 
 
       <View style={{ flex: 1 }}>
-        {!hubOpen && actionItems.length > 0 ? (
-          <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
-            <MenuSections sections={[{ items: actionItems }]} sidePad={32} onPress={onAction} />
-          </View>
-        ) : null}
         {!hubOpen && showAreaFilter ? AreaChipRow : null}
         {/* ================= HUB MENU ================= */}
         {hubOpen ? (
@@ -1667,7 +1665,6 @@ export default function Spk() {
               onPress={(it) => {
                 if (it.key === "toko") { router.push("/toko-aktif" as any); return; }
                 if (it.key === "jadwal") { router.push("/jadwal" as any); return; }
-                if (it.key === "export") { setExpSec(isField ? "riwayat" : "done"); setExpFrom(day); setExpTo(day); setShowExp(true); return; }
                 setSec(it.key);
                 setHubOpen(false);
               }}

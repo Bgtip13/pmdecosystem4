@@ -8,7 +8,7 @@ import type { WebItem, WebModule } from "../../lib/webModules";
 // Popup menu modul (gaya Accurate Online): melayang di atas halaman yang sedang terbuka,
 // kartu berwarna per jenis, dikelompokkan per bagian. Halaman di belakangnya tidak berpindah.
 export default function ModulePopup({
-  mod, role, badgeOf, onOpen, onClose, left, maxHeight,
+  mod, role, badgeOf, onOpen, onClose, left, anchorTop, viewW, viewH,
 }: {
   mod: WebModule;
   role?: string | null;
@@ -16,11 +16,27 @@ export default function ModulePopup({
   onOpen: (it: WebItem) => void;
   onClose: () => void;
   left: number;
-  maxHeight: number;
+  anchorTop?: number | null; // posisi atas ikon modul yang diklik (popup sejajar dengannya)
+  viewW: number;
+  viewH: number;
 }) {
   const sections = sectionsFor(mod, role);
+
+  // ===== Ukuran dinamis: lebar & tinggi kartu mengikuti isi menu =====
+  const maxItems = Math.max(1, ...sections.map((x) => x.items.length));
+  const availW = Math.max(240, viewW - left - 12);
+  const fit = Math.max(1, Math.floor((availW - PAD * 2 + GAP) / (TILE_W + GAP)));
+  const cols = Math.max(1, Math.min(4, maxItems, fit));
+  const cardW = Math.min(availW, Math.max(280, cols * TILE_W + (cols - 1) * GAP + PAD * 2));
+  const rowsH = sections.reduce((h, sec) => h + 36 + Math.ceil(sec.items.length / cols) * (TILE_H + GAP), 0);
+  const estH = Math.min(viewH - 24, HEAD_H + rowsH + PAD + 8);
+  const top = anchorTop == null
+    ? 12
+    : Math.max(12, Math.min(anchorTop - 12, viewH - 12 - estH));
+  const maxHeight = Math.max(200, viewH - top - 12);
+
   return (
-    <View style={[s.pop, { left, maxHeight }] as any}>
+    <View style={[s.pop, { left, top, width: cardW, maxHeight }] as any}>
       <View style={s.head}>
         <Text style={s.title}>{mod.title}</Text>
         <Pressable onPress={onClose} accessibilityLabel="Tutup" style={[s.close, { cursor: "pointer" } as any]}>
@@ -28,14 +44,14 @@ export default function ModulePopup({
         </Pressable>
       </View>
       <ScrollView showsVerticalScrollIndicator>
-        <View style={{ padding: 22, paddingTop: 6 }}>
+        <View style={{ padding: PAD, paddingTop: 6 }}>
           {sections.length === 0 ? (
             <Text style={s.empty}>Akun Anda belum memiliki menu di modul ini.</Text>
           ) : sections.map((sec, i) => (
             <View key={sec.title} style={i > 0 ? { marginTop: 22 } : undefined}>
               <Text style={s.secTitle}>{sec.title}</Text>
               <View style={s.rule} />
-              <View style={s.grid}>
+              <View style={[s.grid, { gap: GAP }]}>
                 {sec.items.map((it) => (
                   <Tile key={it.key} item={it} badge={badgeOf(it)} onPress={() => onOpen(it)} />
                 ))}
@@ -68,9 +84,15 @@ function Tile({ item, badge, onPress }: { item: WebItem; badge: number; onPress:
   );
 }
 
+const TILE_W = 160;
+const TILE_H = 138;
+const GAP = 12;
+const PAD = 22;
+const HEAD_H = 64;
+
 const s = StyleSheet.create({
   pop: {
-    position: "absolute", top: 12, right: 12, zIndex: 75,
+    position: "absolute", zIndex: 75,
     backgroundColor: A.surface, borderRadius: 18, borderWidth: 1, borderColor: A.border,
     overflow: "hidden", ...SHADOW_POP,
   } as any,
@@ -80,9 +102,9 @@ const s = StyleSheet.create({
   empty: { fontSize: 13.5, color: A.muted, paddingVertical: 24, fontFamily: FONT },
   secTitle: { fontSize: 13, fontWeight: "700", color: A.muted, letterSpacing: 0.3, textTransform: "uppercase", fontFamily: FONT } as any,
   rule: { height: 2, backgroundColor: "#F2386A", borderRadius: 2, marginTop: 8, marginBottom: 14 },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  grid: { flexDirection: "row", flexWrap: "wrap" },
   tile: {
-    width: 160, height: 138, borderRadius: 12, borderWidth: 1, paddingHorizontal: 10,
+    width: TILE_W, height: TILE_H, borderRadius: 12, borderWidth: 1, paddingHorizontal: 10,
     alignItems: "center", justifyContent: "center", gap: 10,
     shadowColor: "#1C2033", shadowOpacity: 0.08, shadowRadius: 8, shadowOffset: { width: 0, height: 3 },
   },

@@ -89,5 +89,5 @@ Kelola Toko, Izin, FU Toko (daftar), Laporan PCP / PCP Mingguan / DAP / Produk, 
 - Isi menu satu sumber di `src/lib/mobileMenus.ts` (tambah menu baru cukup di sini; berlaku di popup dan halaman tab).
 - `/spk?sec=admin|done|riwayat` kini diikuti walau layar SPK sudah terbuka.
 - Web tidak berubah.
-- Header SPK dibersihkan: ikon Riwayat Follow-up, Riwayat Kunjungan, Ekspor, Sinkron, dan Tambah dipindah jadi kotak ikon + nama
-  (di hub SPK dan di baris aksi tiap seksi).
+- Riwayat Follow-up & Riwayat Kunjungan jadi kotak menu di hub SPK; tombol Sinkron, Ekspor, Tambah tetap ikon di header.
+- WEB: popup menu modul kini ringkas ala Accurate Online — lebar & tinggi mengikuti isi menu (maks 4 kolom), sejajar dengan ikon modul yang diklik, tidak melebar penuh.

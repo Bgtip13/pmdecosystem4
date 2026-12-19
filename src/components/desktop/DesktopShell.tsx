@@ -70,6 +70,7 @@ export default function DesktopShell({
   const isMobile = width < 900;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [menuMod, setMenuMod] = useState<string | null>(null); // modul yang popup-nya terbuka
+  const [menuTop, setMenuTop] = useState<number | null>(null); // posisi atas ikon modul yang diklik
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteQuery, setPaletteQuery] = useState("");
   const [userMenu, setUserMenu] = useState(false);
@@ -189,9 +190,13 @@ export default function DesktopShell({
   const roleLabel = ROLE_LABEL[role] ?? role ?? "-";
 
   // Klik Beranda = pindah halaman. Klik modul = popup menu melayang (halaman terakhir tetap terbuka).
-  const onRailPress = (item: NavItem) => {
+  const onRailPress = (item: NavItem, e?: any) => {
     setUserMenu(false); setBellOpen(false); setPaletteOpen(false);
     if (item.key === "beranda") { setMenuMod(null); router.push(item.href as any); return; }
+    try {
+      const r = e?.currentTarget?.getBoundingClientRect?.();
+      setMenuTop(r && !isMobile ? r.top : null);
+    } catch { setMenuTop(null); }
     setMenuMod((v) => (v === item.key ? null : item.key));
     if (isMobile) setDrawerOpen(false);
   };
@@ -244,7 +249,7 @@ export default function DesktopShell({
 
       <ScrollView style={{ flex: 1, width: "100%" }} contentContainerStyle={s.navList} showsVerticalScrollIndicator={false}>
         {navItems.map((item) => (
-          <RailItem key={item.key} item={item} active={(menuMod ?? activeKey) === item.key} wide={isMobile} onPress={() => onRailPress(item)} />
+          <RailItem key={item.key} item={item} active={(menuMod ?? activeKey) === item.key} wide={isMobile} onPress={(e: any) => onRailPress(item, e)} />
         ))}
       </ScrollView>
 
@@ -321,7 +326,9 @@ export default function DesktopShell({
             onOpen={openPopupItem}
             onClose={() => setMenuMod(null)}
             left={isMobile ? 12 : 108}
-            maxHeight={Math.max(240, height - 24)}
+            anchorTop={isMobile ? null : menuTop}
+            viewW={width}
+            viewH={height}
           />
         </>
       ) : null}
@@ -447,7 +454,7 @@ export default function DesktopShell({
   );
 }
 
-function RailItem({ item, active, wide, onPress }: { item: NavItem; active: boolean; wide: boolean; onPress: () => void }) {
+function RailItem({ item, active, wide, onPress }: { item: NavItem; active: boolean; wide: boolean; onPress: (e: any) => void }) {
   const [hover, setHover] = useState(false);
   return (
     <Pressable

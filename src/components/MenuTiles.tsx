@@ -96,10 +96,16 @@ export function MenuPopup({
   const C = useColors();
   const { width: sw, height: sh } = useWindowDimensions();
 
-  const maxItems = Math.max(1, ...sections.map((x) => x.items.length));
-  const cols = Math.min(3, maxItems);
-  const gridW = cols * POPUP_TILE_W + (cols - 1) * TILE_GAP;
-  const cardW = Math.min(sw - 24, Math.max(200, gridW + 32));
+  // Selalu 3 kotak ke samping (kalau menunya memang ≥ 3); tinggi mengikuti isi
+  const totalItems = sections.reduce((n, x) => n + x.items.length, 0);
+  const cols = Math.max(1, Math.min(3, totalItems));
+  const CARD_PAD = 16;
+  const CARD_BORDER = 1;
+  const chrome = CARD_PAD * 2 + CARD_BORDER * 2;
+  const wantW = cols * POPUP_TILE_W + (cols - 1) * TILE_GAP + chrome;
+  const cardW = Math.min(sw - 24, Math.max(200, wantW));
+  // Kalau layar sempit, kotak ikut mengecil supaya tetap 3 ke samping
+  const tileW = Math.min(POPUP_TILE_W, Math.floor((cardW - chrome - TILE_GAP * (cols - 1)) / cols));
   const left = Math.max(12, Math.min(anchorX - cardW / 2, sw - cardW - 12));
   const caretLeft = Math.max(18, Math.min(anchorX - left - 7, cardW - 32));
   const maxH = Math.max(160, sh - bottom - 120);
@@ -114,7 +120,7 @@ export function MenuPopup({
           <Text style={s.empty}>Akun Anda belum memiliki menu di sini.</Text>
         ) : (
           <ScrollView style={{ flexGrow: 0, maxHeight: maxH }} showsVerticalScrollIndicator={false} bounces={false}>
-            <MenuSections sections={sections} badges={badges} onPress={onSelect} tileWidth={POPUP_TILE_W} />
+            <MenuSections sections={sections} badges={badges} onPress={onSelect} tileWidth={tileW} />
           </ScrollView>
         )}
         <View style={[s.caret, { left: caretLeft, backgroundColor: C.surface, borderColor: C.border }]} />

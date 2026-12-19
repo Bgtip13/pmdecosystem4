@@ -219,6 +219,32 @@ export default function TabBar({ active }: { active: string }) {
   );
 }
 
+// ===== Tombol Chat untuk HEADER layar (pengganti tab Chat) =====
+// Pakai di header mana pun:  <ChatHeaderButton />
+export function ChatHeaderButton({ color: colorProp, size = 21 }: { color?: string; size?: number }) {
+  const C = useColors();
+  const color = colorProp ?? C.primary;
+  const styles = useStyles(createStyles);
+  const router = useRouter();
+  const viewer = useQuery(api.users.viewer) as any;
+  // ← HEMAT: chat.ts sudah dibatasi rentang (dari lastRead) + take(50),
+  //   jadi query ini ringan walau tombol ikut terpasang di beberapa header.
+  const chatUnread = useQuery(api.chat.totalUnread, viewer ? undefined : "skip") as any;
+
+  const n = (chatUnread as any) ?? 0;
+
+  return (
+    <TouchableOpacity style={styles.chatBtn} activeOpacity={0.8} onPress={() => router.push("/chat" as any)}>
+      <AppIcon name="chat" size={size} color={color} />
+      {n > 0 ? (
+        <View style={styles.chatBadge}>
+          <Text style={styles.chatBadgeText}>{n > 9 ? "9+" : n}</Text>
+        </View>
+      ) : null}
+    </TouchableOpacity>
+  );
+}
+
 const createStyles = (C: Colors) => StyleSheet.create({
   bar: {
     position: "absolute", bottom: 0, left: 0, right: 0, zIndex: 60, elevation: 60,

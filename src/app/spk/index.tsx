@@ -1711,7 +1711,7 @@ export default function Spk() {
                   <TouchableOpacity style={styles.moreBtn} onPress={() => setStoreTake(storeTake + 30)}>
                     <Text style={styles.moreBtnText}>Muat 30 toko lagi</Text>
                   </TouchableOpacity>
-                ) : null
+                ) : undefined
               }
               ListEmptyComponent={
                 stores === undefined
@@ -1809,7 +1809,7 @@ export default function Spk() {
                     <AppIcon name="check" size={15} color={C.status.success.fg} style={{ marginRight: 6 }} />
                     <Text style={styles.okText}>Ada yang sudah dikerjakan hari ini. Kerja bagus!</Text>
                   </View>
-                ) : null
+                ) : undefined
               }
               ListEmptyComponent={
                 done === undefined

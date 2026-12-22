@@ -10,6 +10,7 @@ import { useEffect } from "react";
 import { initNotifications, setNotificationTapHandler } from "../lib/notif";
 import WebFrame from "../components/WebFrame";
 import LaunchSplash from "../components/LaunchSplash";
+import PermissionGuard from "../components/PermissionGuard";
 import { ThemeProvider, useColors, useTheme } from "../lib/themeContext";
 
 // Bungkam peringatan sementara dari expo-router saat redirect pertama (dev only)
@@ -94,6 +95,9 @@ export default function RootLayout() {
       <WebFrame>
         <View style={{ flex: 1 }}>
           <ThemedStack />
+
+          {/* Menutup layar yang izinnya dicabut supervisor */}
+          <PermissionGuard />
 
           {/* Animasi pembuka APK:logo menyusut, ring berdenyut, lalu fade ke aplikasi */}
           <LaunchSplash />

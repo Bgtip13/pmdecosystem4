@@ -15,6 +15,12 @@ export function setDownloadLogger(fn: ((fileName: string, rows: number) => void)
   downloadLogger = fn;
 }
 
+// Hak akses "Unduh CSV" (dipasang oleh PermissionGuard).
+let csvBlocked = false;
+export const CSV_BLOCKED_MSG = "Unduh CSV dinonaktifkan supervisor untuk akunmu.";
+export function setCsvBlocked(v: boolean) { csvBlocked = v; }
+export function isCsvBlocked() { return csvBlocked; }
+
 export function notifyDownload(fileName: string, rows: number) {
   try { downloadLogger?.(fileName, rows); } catch {}
 }
@@ -27,6 +33,7 @@ export function buildCsv(header: string[], rows: any[][]): string {
 // Mengembalikan false kalau browser tidak mendukung unduhan (mis. dirender di server).
 export function downloadCsv(fileName: string, header: string[], rows: any[][]): boolean {
   if (typeof document === "undefined" || typeof URL === "undefined") return false;
+  if (csvBlocked) { window.alert(CSV_BLOCKED_MSG); return false; }
   const name = /\.csv$/i.test(fileName) ? fileName : `${fileName}.csv`;
   const csv = buildCsv(header, rows);
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });

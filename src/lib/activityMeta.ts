@@ -51,7 +51,7 @@ const LABEL: Record<string, string> = {
   "activeStore.close": "Setujui FU Toko", "activeStore.reopen": "Buka ulang FU Toko",
   "location.request": "Ajukan lokasi toko", "location.approve": "Setujui lokasi toko", "location.reject": "Tolak lokasi toko",
   "leave.set": "Catat izin sales", "leave.clear": "Hapus izin sales",
-  "user.create": "Tambah akun", "user.update_role": "Ubah peran akun", "user.delete": "Hapus akun",
+  "user.create": "Tambah akun", "user.update_role": "Ubah peran akun", "user.delete": "Hapus akun", "user.permissions": "Ubah hak akses",
   "user.reset_password": "Reset password", "user.change_password": "Ganti password",
   "notification.send": "Kirim notifikasi", "laporan.edit_ekspedisi": "Ubah laporan ekspedisi",
 };

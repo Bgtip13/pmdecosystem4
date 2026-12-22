@@ -36,6 +36,8 @@ export default defineSchema({
     )),
     area: v.optional(AREA),
     mustChangePassword: v.optional(v.boolean()),
+    // Izin yang dicabut supervisor ("menu:<key>" / "fn:<key>")
+    permDenied: v.optional(v.array(v.string())),
   }),
 
   // ===== TOKO =====

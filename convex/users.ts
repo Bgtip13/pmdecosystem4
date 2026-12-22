@@ -1,3 +1,4 @@
+import { ALL_PERM_KEYS } from "./lib/permissions";
 import { query, mutation, action } from "./_generated/server";
 import { v } from "convex/values";
 import { getAuthUserId, createAccount, modifyAccountCredentials } from "@convex-dev/auth/server";
@@ -105,6 +106,7 @@ export const viewer = query({
       role: (user as any).role ?? "",
       area: (user as any).area ?? "",
       mustChangePassword: (user as any).mustChangePassword ?? false,
+      permDenied: (user as any).permDenied ?? [],
       image,
     };
   },
@@ -217,6 +219,7 @@ export const listUsersManage = query({
       role: u.role ?? "",
       area: u.area ?? null,
       mustChangePassword: u.mustChangePassword ?? false,
+      permDenied: u.permDenied ?? [],
     }));
   },
 });
@@ -256,6 +259,32 @@ export const updateUserRoleArea = mutation({
       summary: `Mengubah peran/area akun ${(target as any).name ?? ""}`,
       before: { role: (target as any).role, area: (target as any).area },
       after: { role: args.role, area: args.area },
+    });
+    return { ok: true };
+  },
+});
+
+// ===== KELOLA AKUN: HAK AKSES =====
+export const setUserPermissions = mutation({
+  args: { userId: v.id("users"), denied: v.array(v.string()) },
+  handler: async (ctx, { userId: targetId, denied }) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) throw new Error("Belum login.");
+    const me = await ctx.db.get(userId);
+    if ((me as any)?.role !== "supervisor") throw new Error("Khusus supervisor.");
+
+    const target: any = await ctx.db.get(targetId);
+    if (!target) throw new Error("User tidak ditemukan.");
+    if (target.role === "supervisor") throw new Error("Akun supervisor tidak bisa dibatasi.");
+
+    // Hanya kunci yang dikenal katalog; duplikat dibuang.
+    const permDenied = [...new Set(denied)].filter((k) => ALL_PERM_KEYS.includes(k)).sort();
+    await ctx.db.patch(targetId, { permDenied });
+    await logAudit(ctx, {
+      actorId: userId, action: "user.permissions", entityType: "user", entityId: String(targetId),
+      summary: `Mengubah hak akses akun ${target.name ?? ""}`,
+      before: { permDenied: target.permDenied ?? [] },
+      after: { permDenied },
     });
     return { ok: true };
   },

@@ -1,3 +1,4 @@
+import { isCsvBlocked, CSV_BLOCKED_MSG } from "../lib/downloadCsv";
 import IOSSpinner from "../components/IOSSpinner";
 import { useEffect, useMemo, useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Image, Platform } from "react-native";
@@ -61,6 +62,7 @@ const shiftMonth = (mk: string, n: number) => {
 };
 
 function downloadCsv(fileName: string, header: string[], rows: any[][]) {
+  if (isCsvBlocked()) { window.alert(CSV_BLOCKED_MSG); return false; }
   if (Platform.OS !== "web" || typeof document === "undefined") return false;
   const cell = (v: any) => {
     const s = String(v ?? "").replace(/\r?\n/g, " ").trim();

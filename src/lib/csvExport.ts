@@ -7,7 +7,7 @@
 import * as Sharing from "expo-sharing";
 import { File, Paths } from "expo-file-system";
 import { Platform } from "react-native";
-import { notifyDownload } from "./downloadCsv";
+import { notifyDownload, isCsvBlocked, CSV_BLOCKED_MSG } from "./downloadCsv";
 
 // Satu sel CSV. Newline di dalam sel diubah jadi spasi (aman di Excel/Sheets),
 // dibungkus tanda kutip hanya kalau memang perlu.
@@ -34,6 +34,8 @@ export type ExportCsvResult = { file: string; rows: number };
 
 export async function exportCsv(opts: ExportCsvOpts): Promise<ExportCsvResult> {
   const { header, rows } = opts;
+
+  if (isCsvBlocked()) throw new Error(CSV_BLOCKED_MSG);
 
   if (!header || header.length === 0) throw new Error("Header ekspor kosong.");
   if (!rows || rows.length === 0) {

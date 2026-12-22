@@ -1,6 +1,6 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { query, mutation } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { logAudit } from "./lib/audit";
 
 const AREA = v.union(v.literal("SOLO"), v.literal("DIY"), v.literal("SEMARANG"));
@@ -248,21 +248,25 @@ export const addStore = mutation({
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
-    if (userId === null) throw new Error("Belum login.");
+    if (userId === null) throw new ConvexError("Belum login.");
     const user = await ctx.db.get(userId);
     const role = (user as any)?.role;
-    if (role !== "field" && role !== "supervisor") throw new Error("Tidak diizinkan mendaftarkan toko.");
+    if (role !== "field" && role !== "supervisor") throw new ConvexError("Tidak diizinkan mendaftarkan toko.");
 
     let area: any = (user as any)?.area;
     if (role === "supervisor") {
-      if (!args.area) throw new Error("Pilih area toko.");
+      if (!args.area) throw new ConvexError("Pilih area toko.");
       area = args.area;
     }
-    if (!area) throw new Error("Area tidak diketahui.");
+    if (!area) throw new ConvexError("Area tidak diketahui.");
 
     const name = args.name.trim();
-    if (!name) throw new Error("Nama toko wajib diisi.");
-    if (!args.address.trim()) throw new Error("Alamat wajib diisi.");
+    if (!name) throw new ConvexError("Nama toko wajib diisi.");
+    if (!args.address.trim()) throw new ConvexError("Alamat wajib diisi.");
+
+    if (!(Math.abs(args.lat) <= 90 && Math.abs(args.lng) <= 180) || (args.lat === 0 && args.lng === 0)) {
+      throw new ConvexError("Koordinat tidak valid.");
+    }
 
     const phone = (args.phone || "").trim();
     if (phone) {
@@ -270,14 +274,15 @@ export const addStore = mutation({
       const byPhone = await ctx.db.query("stores")
         .withIndex("by_phone", (q) => q.eq("phone", phone))
         .first();
-      if (byPhone) throw new Error("No HP sudah terdaftar untuk: " + byPhone.name);
+      if (byPhone) throw new ConvexError("No HP sudah terdaftar untuk: " + byPhone.name);
     }
 
-    const byName = await ctx.db.query("stores")
-      .withIndex("by_area", (q) => q.eq("area", area))
-      .filter((q) => q.eq(q.field("name"), name))
-      .first();
-    if (byName) throw new Error("Nama toko sudah terdaftar di area ini: " + byName.name);
+    // Cocokkan nama tanpa membedakan huruf besar/kecil (sama seperti impor)
+    const mirip = await ctx.db.query("stores")
+      .withSearchIndex("by_name", (q) => q.search("name", name).eq("area", area))
+      .take(50);
+    const byName = mirip.find((r) => keyOf(r.area, r.name) === keyOf(area, name));
+    if (byName) throw new ConvexError("Nama toko sudah terdaftar di area ini: " + byName.name);
 
     const id = await ctx.db.insert("stores", {
       name,
@@ -287,7 +292,7 @@ export const addStore = mutation({
       area,
       lat: args.lat,
       lng: args.lng,
-      latSource: "sales_registered",
+      latSource: role === "supervisor" ? "supervisor" : "sales_registered",
       status: "active",
       createdBy: userId,
       createdAt: Date.now(),

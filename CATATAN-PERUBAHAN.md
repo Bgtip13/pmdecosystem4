@@ -91,3 +91,6 @@ Kelola Toko, Izin, FU Toko (daftar), Laporan PCP / PCP Mingguan / DAP / Produk, 
 - Web tidak berubah.
 - Riwayat Follow-up & Riwayat Kunjungan jadi kotak menu di hub SPK; tombol Sinkron, Ekspor, Tambah tetap ikon di header.
 - WEB: popup menu modul kini ringkas ala Accurate Online — lebar & tinggi mengikuti isi menu (maks 4 kolom), sejajar dengan ikon modul yang diklik, tidak melebar penuh.
+- VERSI otomatis (X.Y.Z = generasi.build.OTA): `npm run ota -- "pesan"` menaikkan angka OTA lalu `eas update` (channel preview);
+  `npm run build:apk` menaikkan angka build (OTA jadi 0) lalu `eas build`. Skrip: `scripts/versi.mjs`. Tambah `--dry` untuk uji tanpa EAS.
+- Perbaikan: bar aksi massal (CLSD/VOID) kembali tampil di atas tab bar.

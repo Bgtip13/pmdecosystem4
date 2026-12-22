@@ -55,7 +55,9 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "ota": "node scripts/versi.mjs ota",
+    "build:apk": "node scripts/versi.mjs build"
   },
   "private": true
 }

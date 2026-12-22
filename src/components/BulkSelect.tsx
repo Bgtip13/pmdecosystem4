@@ -128,7 +128,7 @@ const createB = (C: Colors) => StyleSheet.create({
   toggleText: { fontSize: 12, fontWeight: "800", color: C.inkSoft },
 
   bar: {
-    position: "absolute", left: 0, right: 0, bottom: 0,
+    position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 100, elevation: 100, // di atas TabBar (zIndex 60)
     backgroundColor: C.card, borderTopWidth: 1, borderTopColor: C.border,
     paddingHorizontal: 16, paddingTop: 10,
   },

@@ -178,12 +178,67 @@ export const getMeta = internalQuery({
     await ctx.db.query("produk_meta").withIndex("by_bulan", (q) => q.eq("bulan", bulan)).first(),
 });
 
+// Per batch (500), idempoten: baris yang sudah ada dilewati.
+export const bangunRingkas = internalMutation({
+  args: { bulan: v.string(), gen: v.number(), cursor: v.union(v.string(), v.null()) },
+  handler: async (ctx, { bulan, gen, cursor }) => {
+    const p = await ctx.db.query("produk_bulan")
+      .withIndex("by_bulan_gen", (q) => q.eq("bulan", bulan).eq("gen", gen))
+      .paginate({ cursor, numItems: 500 });
+    for (const r of p.page) {
+      const ada = await ctx.db.query("produk_toko_bulan")
+        .withIndex("by_month_gen_store", (q) => q.eq("monthKey", bulan).eq("gen", gen).eq("storeKey", r.tokoKey)).first();
+      if (ada) continue;
+      await ctx.db.insert("produk_toko_bulan", {
+        monthKey: bulan, gen, storeKey: r.tokoKey, area: r.area,
+        totalRp: r.rp, totalQty: r.qty, statusSudahOrder: r.rp > 0 || r.qty > 0,
+      });
+    }
+    return { cursor: p.continueCursor, done: p.isDone };
+  },
+});
+
+async function buatRingkas(ctx: any, bulan: string, gen: number) {
+  let cursor: string | null = null;
+  for (;;) {
+    const r: any = await ctx.runMutation(internal.produkSync.bangunRingkas, { bulan, gen, cursor });
+    if (r.done) return;
+    cursor = r.cursor;
+  }
+}
+
+export const tandaiRingkas = internalMutation({
+  args: { bulan: v.string(), gen: v.number() },
+  handler: async (ctx, { bulan, gen }) => {
+    const m = await ctx.db.query("produk_meta").withIndex("by_bulan", (q) => q.eq("bulan", bulan)).first();
+    if (m && m.gen === gen) await ctx.db.patch(m._id, { ringkasGen: gen });
+  },
+});
+
+export const daftarMeta = internalQuery({
+  args: {},
+  handler: async (ctx) => (await ctx.db.query("produk_meta").collect()).map((m) => ({ bulan: m.bulan, gen: m.gen })),
+});
+
+// Sekali jalan setelah deploy: npx convex run produkSync:backfillRingkas
+export const backfillRingkas = internalAction({
+  args: {},
+  handler: async (ctx): Promise<number> => {
+    const metas: { bulan: string; gen: number }[] = await ctx.runQuery(internal.produkSync.daftarMeta, {});
+    for (const m of metas) {
+      await buatRingkas(ctx, m.bulan, m.gen);
+      await ctx.runMutation(internal.produkSync.tandaiRingkas, m);
+    }
+    return metas.length;
+  },
+});
+
 // Titik "ganti data" — setelah ini, data gen baru langsung terlihat oleh semua HP.
 export const commitMeta = internalMutation({
   args: { bulan: v.string(), gen: v.number(), hash: v.string(), rincianCount: v.number(), tokoCount: v.number() },
   handler: async (ctx, a) => {
     const ada = await ctx.db.query("produk_meta").withIndex("by_bulan", (q) => q.eq("bulan", a.bulan)).first();
-    const doc = { ...a, syncedAt: Date.now() };
+    const doc = { ...a, ringkasGen: a.gen, syncedAt: Date.now() };
     if (ada) await ctx.db.replace(ada._id, doc);
     else await ctx.db.insert("produk_meta", doc);
   },
@@ -199,7 +254,10 @@ export const purgeOld = internalMutation({
     const b = await ctx.db.query("produk_bulan")
       .withIndex("by_bulan_gen", (q) => q.eq("bulan", bulan).lt("gen", gen)).take(BATCH);
     for (const d of b) await ctx.db.delete(d._id);
-    return { more: r.length === BATCH || b.length === BATCH };
+    const s = await ctx.db.query("produk_toko_bulan")
+      .withIndex("by_month_gen_store", (q) => q.eq("monthKey", bulan).lt("gen", gen)).take(BATCH);
+    for (const d of s) await ctx.db.delete(d._id);
+    return { more: r.length === BATCH || b.length === BATCH || s.length === BATCH };
   },
 });
 
@@ -257,6 +315,7 @@ async function syncBulan(ctx: any, idx: number, tahun: number, force: boolean, f
   for (let i = 0; i < pairs.length; i += BATCH)
     await ctx.runMutation(internal.produkSync.upsertKatalog, { brands: [], pairs: pairs.slice(i, i + BATCH) });
 
+  await buatRingkas(ctx, bulan, gen);
   await ctx.runMutation(internal.produkSync.commitMeta, {
     bulan, gen, hash, rincianCount: rincian.length, tokoCount: tokos.length,
   });

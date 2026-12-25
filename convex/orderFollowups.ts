@@ -233,8 +233,7 @@ export const listActive = query({
     // (a) belum dikerjakan, hari ini
     const pending = myArea
       ? await ctx.db.query("order_followups")
-          .withIndex("by_area_status", (q) => q.eq("area", myArea).eq("status", "pending"))
-          .filter((q) => q.eq(q.field("day"), theDay))
+          .withIndex("by_area_status_day", (q) => q.eq("area", myArea).eq("status", "pending").eq("day", theDay))
           .collect()
       : await ctx.db.query("order_followups")
           .withIndex("by_day_status", (q) => q.eq("day", theDay).eq("status", "pending"))
@@ -292,8 +291,7 @@ export const pendingCount = query({
     let items;
     if (area) {
       items = await ctx.db.query("order_followups")
-        .withIndex("by_area_status", (q) => q.eq("area", area).eq("status", "pending"))
-        .filter((q) => q.eq(q.field("day"), theDay))
+        .withIndex("by_area_status_day", (q) => q.eq("area", area).eq("status", "pending").eq("day", theDay))
         .collect();
     } else {
       items = await ctx.db.query("order_followups")

@@ -421,8 +421,7 @@ export const checkIn = mutation({
     const jarakM = cekRadius(lat, lng, store);
 
     const ongoing = await ctx.db.query("visits")
-      .withIndex("by_sales_checkin", (q) => q.eq("salesId", userId))
-      .filter((q) => q.eq(q.field("status"), "ongoing"))
+      .withIndex("by_sales_status", (q) => q.eq("salesId", userId).eq("status", "ongoing"))
       .first();
     if (ongoing) throw new Error("Kamu masih punya kunjungan berjalan. Check-out dulu.");
 
@@ -657,8 +656,7 @@ export const adHocCheckIn = mutation({
     const monthKey = today.slice(0, 7);
 
     const ongoing = await ctx.db.query("visits")
-      .withIndex("by_sales_checkin", (q) => q.eq("salesId", userId))
-      .filter((q) => q.eq(q.field("status"), "ongoing"))
+      .withIndex("by_sales_status", (q) => q.eq("salesId", userId).eq("status", "ongoing"))
       .first();
     if (ongoing) throw new Error("Kamu masih punya kunjungan berjalan. Check-out dulu.");
 

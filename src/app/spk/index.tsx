@@ -297,7 +297,7 @@ export default function Spk() {
   const HUB_META: any = {
     sales: { emoji: "🧭", bg: C.chip.info.bg, desc: "Daftar toko & SPK kunjungan sales lapangan" },
     admin: { emoji: "🗂️", bg: C.chip.warning.bg, desc: "Follow up tagihan, FU H+1 kunjungan sales & FU Toko" },
-    done: { emoji: "✅", bg: C.chip.success.bg, desc: "Hasil follow-up yang sudah CLSD (disetujui)" },
+    done: { emoji: "✅", bg: C.chip.success.bg, desc: "Hasil follow-up yang sudah order (disetujui)" },
     riwayat: { emoji: "📍", bg: C.purpleSoft, desc: "Kunjungan sales lapangan — lihat & koreksi hasil" },
   };
   const HUB_ICON: any = {
@@ -390,7 +390,7 @@ export default function Spk() {
   // Badge jumlah: pakai query ringan (TabBar juga sudah memakainya, jadi praktis gratis)
   const pCount = useQuery(api.piutang.pendingCount, usesPiutang ? undefined : "skip") as any;
   const oCount = useQuery(api.orderFollowups.pendingCount, usesPiutang ? undefined : "skip") as any;
-  const fuCounts = useQuery(api.activeStores.counts, !isOwner && !isField ? {} : "skip") as any;
+  const fuCounts = useQuery(api.fuDap.counts, !isOwner && !isField ? {} : "skip") as any;
 
   const canRvFilter = !!viewer && (isTele || isSuper || isOwner);
   const histArgs = effSec === "riwayat" && !rvSearching
@@ -547,7 +547,7 @@ export default function Spk() {
           onPress: async () => {
             try {
               await closeTask({ taskId: t._id });
-              Alert.alert("Beres", "Tugas sudah CLSD.");
+              Alert.alert("Beres", "Tugas sudah order.");
             } catch (e: any) {
               Alert.alert("Gagal", toFriendlyError(e));
             }
@@ -1096,7 +1096,7 @@ export default function Spk() {
           onPress: async () => {
             try {
               await closeOrderTask({ taskId: t._id });
-              Alert.alert("Beres", "Tugas sudah CLSD.");
+              Alert.alert("Beres", "Tugas sudah order.");
             } catch (e: any) {
               Alert.alert("Gagal", toFriendlyError(e));
             }
@@ -1482,7 +1482,7 @@ export default function Spk() {
       if (fromBulk) bulk.reset();
       Alert.alert(
         "VOID selesai",
-        `${r?.voided ?? voidReq.ids.length} tugas di-VOID${r?.skippedCount ? `, ${r.skippedCount} dilewati (sudah CLSD).` : "."}\nBisa dikembalikan dari Riwayat.`
+        `${r?.voided ?? voidReq.ids.length} tugas di-VOID${r?.skippedCount ? `, ${r.skippedCount} dilewati (sudah order).` : "."}\nBisa dikembalikan dari Riwayat.`
       );
     } catch (e: any) {
       Alert.alert("Gagal VOID", toFriendlyError(e));
@@ -1661,7 +1661,7 @@ export default function Spk() {
                   badgeKey: h.key === "admin" ? "spkAdmin" : h.key === "toko" ? "fuToko" : undefined,
                 })),
               }]}
-              badges={{ spkAdmin: adminCount, fuToko: fuCounts?.total?.open ?? 0 }}
+              badges={{ spkAdmin: adminCount, fuToko: fuCounts?.open ?? 0 }}
               onPress={(it) => {
                 if (it.key === "toko") { router.push("/toko-aktif" as any); return; }
                 if (it.key === "jadwal") { router.push("/jadwal" as any); return; }

@@ -1,7 +1,8 @@
+import { hitungFu } from "./fuDap";
 import { query } from "./_generated/server";
 import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
-import { loadJadwalAct, orderInfoOf } from "./lib/fuTokoAct";
+import { loadJadwalAct, orderInfoOf, storeKeyOf } from "./lib/fuTokoAct";
 import { isOwnerLike } from "./lib/roles";
 
 const AREA = v.union(v.literal("SOLO"), v.literal("DIY"), v.literal("SEMARANG"));
@@ -35,8 +36,8 @@ export const supervisorTodayOverview = query({
     const leaveMap = new Map<string, any>();
     for (const l of leaveRows) leaveMap.set(String(l.salesId), l);
 
-    const allUsers = await ctx.db.query("users").collect();
-    const sales = allUsers.filter((u: any) => u.role === "field" && (!area || u.area === area));
+    const fieldUsers = await ctx.db.query("users").withIndex("by_role", (q) => q.eq("role", "field")).collect();
+    const sales = fieldUsers.filter((u: any) => !area || u.area === area);
 
     // sales yang wajib kena target (izin dikecualikan)
     const eligibleSales = sales.filter((s: any) => !leaveMap.has(String(s._id)));
@@ -47,8 +48,7 @@ export const supervisorTodayOverview = query({
     for (const s of sales) {
       const leave = leaveMap.get(String(s._id)) ?? null;
       const today = await ctx.db.query("visits")
-        .withIndex("by_sales_checkin", (q) => q.eq("salesId", s._id))
-        .filter((q) => q.gte(q.field("checkinAt"), start))
+        .withIndex("by_sales_checkin", (q) => q.eq("salesId", s._id).gte("checkinAt", start).lt("checkinAt", start + 86400000))
         .collect();
       const done = today.filter((x: any) => x.status === "done");
       const ongoing = today.find((x: any) => x.status === "ongoing") ?? null;
@@ -102,8 +102,8 @@ export const supervisorTodayOverview = query({
     const locationApprovalPending = lrRows.filter((r: any) => !area || r.area === area).length;
 
     const notifs = await ctx.db.query("notifications")
-      .withIndex("by_user_created", (q) => q.eq("userId", userId)).collect();
-    const unreadNotifications = notifs.filter((n: any) => !n.readAt).length;
+      .withIndex("by_user_read", (q) => q.eq("userId", userId).eq("readAt", undefined)).collect();
+    const unreadNotifications = notifs.length;
 
     // Status sinkron piutang — acuan: SUPERVISOR yang menekan sinkron
     const runs = await ctx.db.query("piutang_sync_runs")
@@ -176,9 +176,8 @@ export const todaySpkExceptions = query({
     const leaveMap = new Map<string, any>();
     for (const l of leaveRows) leaveMap.set(String(l.salesId), l);
 
-    const allUsers = await ctx.db.query("users").collect();
-    let sales = allUsers.filter((u: any) => u.role === "field");
-    if (me.role === "field") sales = sales.filter((u: any) => String(u._id) === String(userId));
+    // sales hanya perlu datanya sendiri (sudah dibaca di atas)
+    let sales: any[] = me.role === "field" ? [me] : await ctx.db.query("users").withIndex("by_role", (q) => q.eq("role", "field")).collect();
     if (area) sales = sales.filter((u: any) => u.area === area);
 
     const items: any[] = [];
@@ -186,8 +185,7 @@ export const todaySpkExceptions = query({
       const leave = leaveMap.get(String(s._id)) ?? null;
 
       const today = await ctx.db.query("visits")
-        .withIndex("by_sales_checkin", (q) => q.eq("salesId", s._id))
-        .filter((q) => q.gte(q.field("checkinAt"), start))
+        .withIndex("by_sales_checkin", (q) => q.eq("salesId", s._id).gte("checkinAt", start).lt("checkinAt", start + 86400000))
         .collect();
       const done = today.filter((x: any) => x.status === "done");
       const ongoing = today.find((x: any) => x.status === "ongoing") ?? null;
@@ -219,7 +217,8 @@ export const todaySpkExceptions = query({
       }
     }
 
-    const spkRows = await ctx.db.query("order_followups")
+    // hanya supervisor yang menampilkan item ini
+    const spkRows = me.role !== "supervisor" ? [] : await ctx.db.query("order_followups")
       .withIndex("by_status", (q) => q.eq("status", "pending")).collect();
     const spkFiltered = spkRows.filter((r: any) => !area || r.area === area);
     if (spkFiltered.length > 0 && me.role === "supervisor") {
@@ -234,33 +233,13 @@ export const todaySpkExceptions = query({
 
     // ← BARU: FU Toko — menunggu review (INPG) atau belum dihubungi (OPEN)
     if (me.role === "supervisor") {
-      const mk = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 7);
-      const ast = await ctx.db.query("active_store_tasks")
-        .withIndex("by_month", (q) => q.eq("monthKey", mk))
-        .collect();
-      // Toko yang sudah ada ACT bulan ini tidak dihitung "belum dihubungi".
-      const actMap = await loadJadwalAct(ctx, mk);
-      const mine = ast.filter((r: any) => !area || r.area === area);
-      const inpg = mine.filter((r: any) => r.workflowStatus === "INPG").length;
-      const open = mine.filter(
-        (r: any) => r.workflowStatus === "OPEN" && !orderInfoOf(actMap, r.area, r.storeName).sudahOrder
-      ).length;
-
-      if (inpg > 0) {
-        items.push({
-          kind: "futoko_review", severity: "warning",
-          userName: "", area: "",
-          title: `FU Toko menunggu review (${inpg})`,
-          description: "Sudah diisi telemarketing, belum disetujui (CLSD).",
-          link: "/toko-aktif",
-        });
-      }
+      const { open } = await hitungFu(ctx, area || undefined);
       if (open > 0) {
         items.push({
           kind: "futoko_open", severity: "warning",
           userName: "", area: "",
-          title: `FU Toko belum dihubungi (${open})`,
-          description: "Masih OPEN — telemarketing belum follow-up.",
+          title: `FU Toko belum order (${open})`,
+          description: "Belum ada order bulan berjalan (DAP).",
           link: "/toko-aktif",
         });
       }
@@ -291,28 +270,9 @@ export const activeStoreMonthly = query({
     const role = me?.role;
     if (role !== "supervisor" && !isOwnerLike(role) && role !== "telemarketing") return null;
 
-    // "YYYY-MM" dalam WIB — periode kerja FU Toko
-    const mk = monthKey ?? new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 7);
-
-    let rows = await ctx.db.query("active_store_tasks")
-      .withIndex("by_month", (q) => q.eq("monthKey", mk))
-      .collect();
-
-    const myArea = role === "telemarketing" ? (me?.area ?? null) : (area ?? null);
-    if (myArea) rows = rows.filter((r) => r.area === myArea);
-
-    // ACT bulan berjalan dari tarikan JADWAL → toko dianggap sudah order.
-    const actMap = await loadJadwalAct(ctx, mk);
-    const isOrdered = (r: any) => orderInfoOf(actMap, r.area, r.storeName).sudahOrder;
-
-    const open = rows.filter((r) => r.workflowStatus === "OPEN").length;
-    const inpg = rows.filter((r) => r.workflowStatus === "INPG").length;
-    const clsd = rows.filter((r) => r.workflowStatus === "CLSD").length;
-    const sudahOrder = rows.filter(isOrdered).length;
-    // Yang sudah order otomatis tidak perlu di-FU lagi → tidak dihitung pending.
-    const pending = rows.filter((r) => r.workflowStatus !== "CLSD" && !isOrdered(r)).length;
-
-    return { monthKey: mk, area: myArea ?? null, total: rows.length, open, inpg, clsd, sudahOrder, pending };
+    // Sumber: ringkasan sinkron DAP terakhir (1 dokumen).
+    const myArea = role === "telemarketing" ? (me?.area ?? "") : area;
+    return { ...(await hitungFu(ctx, myArea)), area: myArea ?? null };
   },
 });
 // ===== LAPORAN: rekap FU Toko per area (satu bulan) =====

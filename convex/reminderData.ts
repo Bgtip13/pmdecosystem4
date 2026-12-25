@@ -77,8 +77,7 @@ export const collectPending = internalQuery({
     let visitTotal = 0, visitDone = 0, visitInpg = 0;
     for (const s of users.filter((u: any) => u.role === "field")) {
       const today = await ctx.db.query("visits")
-        .withIndex("by_sales_checkin", (q) => q.eq("salesId", s._id))
-        .filter((q) => q.gte(q.field("checkinAt"), start))
+        .withIndex("by_sales_checkin", (q) => q.eq("salesId", s._id).gte("checkinAt", start).lt("checkinAt", start + 86400000))
         .collect();
       const done = today.filter((x: any) => x.status === "done");
       visitTotal += today.length;

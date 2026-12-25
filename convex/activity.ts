@@ -1,4 +1,6 @@
-import { mutation, query } from "./_generated/server";
+import { internalAction, internalMutation, mutation, query } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { HARI, Ringkas, ambilHari, awalHari, bangunHari, dariEvent, eventAntara, gabung, hariWIB, kosong } from "./lib/ringkasAktivitas";
 import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { logAudit } from "./lib/audit";
@@ -134,54 +136,60 @@ export const stats = query({
     const sup = await requireSupervisor(ctx);
     if (!sup) return null;
     const now = Date.now();
-    const OFFSET = 7 * 3600 * 1000; // WIB
-    const dayKey = (ms: number) => new Date(ms + OFFSET).toISOString().slice(0, 10);
-    const weekAgo = now - 7 * 86400000;
-    const rows: any[] = await ctx.db.query("audit_events")
-      .withIndex("by_created", (q) => q.gte("createdAt", weekAgo))
-      .order("desc")
-      .take(1500);
+    const weekAgo = now - 7 * HARI;
+    const today = hariWIB(now);
 
-    const today = dayKey(now);
-    const byDay: Record<string, number> = {};
-    const byAction: Record<string, number> = {};
-    const actors: Record<string, { name: string; role: string | null; count: number; last: number }> = {};
-    const todayHours: { hour: number; action: string; actorName: string; summary: string }[] = [];
-    let todayCount = 0;
-    let logins = 0;
-    for (const r of rows) {
-      const dk = dayKey(r.createdAt);
-      byDay[dk] = (byDay[dk] ?? 0) + 1;
-      byAction[r.action] = (byAction[r.action] ?? 0) + 1;
-      const k = String(r.actorId ?? r.actorName);
-      const a = actors[k] ?? (actors[k] = { name: r.actorName, role: r.actorRole ?? null, count: 0, last: 0 });
-      a.count++;
-      a.last = Math.max(a.last, r.createdAt);
-      if (dk === today) {
-        todayCount++;
-        const d = new Date(r.createdAt + OFFSET);
-        todayHours.push({
-          hour: d.getUTCHours() + d.getUTCMinutes() / 60,
-          action: r.action,
-          actorName: r.actorName,
-          summary: r.summary,
-        });
-        if (r.action === "auth.login") logins++;
-      }
-    }
+    // Jendela 7×24 jam = sebagian hari ke-7 lalu + 6 ringkasan hari penuh + hari ini.
+    const semua = kosong();
+    const tambah = (rows: any[], t: Ringkas) => { for (const e of rows) gabung(t, dariEvent(e)); };
+    tambah(await eventAntara(ctx, weekAgo, awalHari(hariWIB(weekAgo)) + HARI).collect(), semua);
+
+    const terbaru = await eventAntara(ctx, awalHari(today), awalHari(today) + HARI).order("desc").collect();
+    const todayRingkas = kosong();
+    tambah(terbaru, todayRingkas);
+
     const days: { key: string; count: number }[] = [];
-    for (let i = 6; i >= 0; i--) {
-      const k = dayKey(now - i * 86400000);
-      days.push({ key: k, count: byDay[k] ?? 0 });
+    for (let i = 6; i >= 1; i--) {
+      const key = hariWIB(now - i * HARI);
+      let r: Ringkas | null = await ambilHari(ctx, key);
+      if (!r) {
+        r = kosong();
+        tambah(await eventAntara(ctx, awalHari(key), awalHari(key) + HARI).collect(), r);
+      }
+      days.push({ key, count: r.total });
+      gabung(semua, r);
     }
+    days.push({ key: today, count: todayRingkas.total });
+    gabung(semua, todayRingkas);
+
+    // Urutan seri sama seperti sebelumnya: aktor yang paling baru aktif lebih dulu.
+    const aktor = semua.aktor.sort((a, b) => b.count - a.count || b.last - a.last);
     return {
-      todayCount,
-      logins,
+      todayCount: todayRingkas.total,
+      logins: todayRingkas.aksi.find((x) => x.a === "auth.login")?.n ?? 0,
       days,
-      byAction,
-      todayHours: todayHours.slice(0, 120),
-      topActors: Object.values(actors).sort((a, b) => b.count - a.count).slice(0, 6),
-      capped: rows.length >= 1500,
+      byAction: Object.fromEntries(semua.aksi.map((x) => [x.a, x.n])),
+      todayHours: terbaru.slice(0, 120).map((r: any) => {
+        const d = new Date(r.createdAt + 7 * 3600 * 1000);
+        return { hour: d.getUTCHours() + d.getUTCMinutes() / 60, action: r.action, actorName: r.actorName, summary: r.summary };
+      }),
+      topActors: aktor.slice(0, 6).map(({ k: _k, ...a }) => a),
+      capped: false,
     };
   },
 });
+
+export const bangunUlang = internalMutation({
+  args: { day: v.string(), paksa: v.boolean() },
+  handler: async (ctx, { day, paksa }) => bangunHari(ctx, day, paksa),
+});
+
+const ringkasLewat = async (ctx: any, paksa: boolean) => {
+  for (let i = 1; i <= 7; i++) {
+    await ctx.runMutation(internal.activity.bangunUlang, { day: hariWIB(Date.now() - i * HARI), paksa });
+  }
+};
+// Cron harian: hanya membangun hari yang belum punya ringkasan.
+export const ringkasHarian = internalAction({ args: {}, handler: async (ctx) => ringkasLewat(ctx, false) });
+// npx convex run activity:backfillHarian  (hitung ulang, aman diulang)
+export const backfillHarian = internalAction({ args: {}, handler: async (ctx) => ringkasLewat(ctx, true) });

@@ -2,7 +2,7 @@ import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { logAudit } from "./lib/audit";
-import { loadJadwalAct, orderInfoOf } from "./lib/fuTokoAct";
+import { loadJadwalAct, orderInfoOf, storeKeyOf } from "./lib/fuTokoAct";
 import { isOwnerLike } from "./lib/roles";
 
 const AREA_V = v.union(v.literal("SOLO"), v.literal("DIY"), v.literal("SEMARANG"));
@@ -56,13 +56,19 @@ export const list = query({
     const { me, role } = auth;
 
     const mk = monthKey ?? monthKeyWIB();
-    let rows = await ctx.db.query("active_store_tasks")
-      .withIndex("by_month", (x) => x.eq("monthKey", mk))
-      .collect();
-
-    if (role === "telemarketing") rows = rows.filter((r) => r.area === me.area);
-    else if (area) rows = rows.filter((r) => r.area === area);
-    if (wf && wf !== "ALL") rows = rows.filter((r) => r.workflowStatus === wf);
+    // Filter area & status langsung di indeks
+    const ar: any = role === "telemarketing" ? me.area : area;
+    const st = wf && wf !== "ALL" ? wf : undefined;
+    const t = () => ctx.db.query("active_store_tasks");
+    const src =
+      role === "telemarketing" || ar
+        ? st
+          ? t().withIndex("by_month_area_workflow", (x) => x.eq("monthKey", mk).eq("area", ar).eq("workflowStatus", st))
+          : t().withIndex("by_month_area", (x) => x.eq("monthKey", mk).eq("area", ar))
+        : st
+          ? t().withIndex("by_month_workflow", (x) => x.eq("monthKey", mk).eq("workflowStatus", st))
+          : t().withIndex("by_month", (x) => x.eq("monthKey", mk));
+    let rows = await src.collect();
 
     const needle = (q ?? "").trim().toLowerCase();
     if (needle) rows = rows.filter((r) => r.storeName.toLowerCase().includes(needle));
@@ -72,7 +78,7 @@ export const list = query({
       a.storeName.localeCompare(b.storeName));
 
     // ACT bulan berjalan dari tarikan JADWAL → penanda "sudah order" otomatis.
-    const actMap = await loadJadwalAct(ctx, mk);
+    const actMap = rows.length ? await loadJadwalAct(ctx, mk, rows.map((r: any) => storeKeyOf(r.area, r.storeName))) : new Map();
 
     const ids = new Set<string>();
     for (const r of rows) {
@@ -81,10 +87,10 @@ export const list = query({
       if (r.reviewedBy) ids.add(String(r.reviewedBy));
     }
     const nameMap = new Map<string, string>();
-    for (const id of ids) {
+    await Promise.all([...ids].map(async (id) => {
       const u: any = await ctx.db.get(id as any);
       nameMap.set(id, u?.name ?? "");
-    }
+    }));
 
     return {
       monthKey: mk,
@@ -108,14 +114,10 @@ export const listLeftover = query({
     if (role === "telemarketing") return { monthKey: monthKeyWIB(), items: [] };
 
     const mk = monthKeyWIB();
-    const open = await ctx.db.query("active_store_tasks")
-      .withIndex("by_workflow", (x) => x.eq("workflowStatus", "OPEN"))
+    const older = (st: "OPEN" | "INPG") => ctx.db.query("active_store_tasks")
+      .withIndex("by_workflow_month", (x) => x.eq("workflowStatus", st).lt("monthKey", mk))
       .collect();
-    const inpg = await ctx.db.query("active_store_tasks")
-      .withIndex("by_workflow", (x) => x.eq("workflowStatus", "INPG"))
-      .collect();
-
-    const rows = [...open, ...inpg].filter((r) => r.monthKey < mk);
+    const rows = [...(await older("OPEN")), ...(await older("INPG"))];
     rows.sort((a, b) => b.monthKey.localeCompare(a.monthKey) ||
       a.area.localeCompare(b.area) || a.storeName.localeCompare(b.storeName));
 
@@ -132,12 +134,12 @@ export const counts = query({
     const { me, role } = auth;
 
     const mk = monthKey ?? monthKeyWIB();
-    let rows = await ctx.db.query("active_store_tasks")
-      .withIndex("by_month", (x) => x.eq("monthKey", mk))
-      .collect();
-    if (role === "telemarketing") rows = rows.filter((r) => r.area === me.area);
+    const rows = await (role === "telemarketing"
+      ? ctx.db.query("active_store_tasks").withIndex("by_month_area", (x) => x.eq("monthKey", mk).eq("area", me.area))
+      : ctx.db.query("active_store_tasks").withIndex("by_month", (x) => x.eq("monthKey", mk))
+    ).collect();
 
-    const actMap = await loadJadwalAct(ctx, mk);
+    const actMap = rows.length ? await loadJadwalAct(ctx, mk, rows.map((r: any) => storeKeyOf(r.area, r.storeName))) : new Map();
     const blank = () => ({ open: 0, inpg: 0, closed: 0, all: 0, sudahOrder: 0 });
     const total = blank();
     const map = new Map<string, any>();
@@ -176,7 +178,7 @@ export const getTask = query({
     const nameOf = async (id: any) => (id ? ((await ctx.db.get(id)) as any)?.name ?? "" : "");
 
     // ACT dari tarikan JADWAL untuk bulan tugas ini.
-    const actMap = await loadJadwalAct(ctx, task.monthKey);
+    const actMap = await loadJadwalAct(ctx, task.monthKey, [storeKeyOf(task.area, task.storeName)]);
 
     return {
       task,
@@ -292,7 +294,7 @@ async function noteUntukTutup(ctx: any, task: any, reviewNote?: string): Promise
   const note = (reviewNote ?? "").trim();
   const wf = task.workflowStatus ?? "OPEN";
   if (wf !== "OPEN" || task.result != null) return note || undefined; // jalur normal: INPG → CLSD
-  const jadwalAct = await loadJadwalAct(ctx, task.monthKey);
+  const jadwalAct = await loadJadwalAct(ctx, task.monthKey, [storeKeyOf(task.area, task.storeName)]);
   if (!orderInfoOf(jadwalAct, task.area, task.storeName).sudahOrder) {
     throw new Error(`“${task.storeName}” belum order dan belum diisi petugas, jadi belum bisa langsung ditutup.`);
   }

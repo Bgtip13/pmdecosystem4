@@ -11,7 +11,7 @@ const PCP_BULANAN_URL =
   "https://docs.google.com/spreadsheets/d/e/2PACX-1vSGlsTx4NinTEqLvG3W7BjDBmlSKY3WqDpUVGxHR4-o5QCaOFrljy92iXGx8sV5tIkPTRy5KeRlGnS4/pub?gid=137493638&single=true&output=csv";
 
 // Parser CSV benar (tahan koma & kutip di dalam sel)
-function parseCsv(text: string): string[][] {
+export function parseCsv(text: string): string[][] {
   const out: string[][] = [];
   let row: string[] = [];
   let cur = "";
@@ -31,7 +31,7 @@ function parseCsv(text: string): string[][] {
   return out.filter((r) => r.some((c) => c.trim() !== ""));
 }
 
-function toInt(v?: string): number | null {
+export function toInt(v?: string): number | null {
   if (!v) return null;
   const n = parseInt(v.replace(/[^\d]/g, ""), 10);
   return isNaN(n) ? null : n;
@@ -236,7 +236,7 @@ export const fetchPcpMingguan = action({
   },
 });
 
-const DAP_URL =
+export const DAP_URL =
   "https://docs.google.com/spreadsheets/d/e/2PACX-1vSGlsTx4NinTEqLvG3W7BjDBmlSKY3WqDpUVGxHR4-o5QCaOFrljy92iXGx8sV5tIkPTRy5KeRlGnS4/pub?gid=963300823&single=true&output=csv";
 const DAP_MONTHS = ["JAN", "FEB", "MAR", "APR", "MEI", "JUN", "JUL", "AGU", "SEP", "OKT", "NOV", "DES"];
 

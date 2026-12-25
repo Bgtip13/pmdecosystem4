@@ -125,9 +125,9 @@ export const unreadCount = query({
     const userId = await getAuthUserId(ctx);
     if (userId === null) return 0;
     const mine = await ctx.db.query("notifications")
-      .withIndex("by_user_created", (q) => q.eq("userId", userId))
+      .withIndex("by_user_read", (q) => q.eq("userId", userId).eq("readAt", undefined))
       .collect();
-    return mine.filter((n: any) => !n.readAt).length;
+    return mine.length;
   },
 });
 

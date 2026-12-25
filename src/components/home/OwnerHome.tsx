@@ -156,7 +156,7 @@ export default function OwnerHome() {
             <SummaryRow
               icon="store"
               label="FU Toko"
-              sub={fuToko ? `${fuToko.open} OPEN • ${fuToko.inpg} INPG` : "Memuat…"}
+              sub={fuToko ? `${fuToko.open} belum order` : "Memuat…"}
               value={fuToko ? `${fuToko.pending} belum` : "–"}
               tone={fuToko?.pending > 0 ? C.role.telemarketing : C.status.success.fg}
               onPress={() => router.push("/toko-aktif" as any)}

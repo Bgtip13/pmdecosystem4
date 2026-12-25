@@ -418,7 +418,9 @@ export const raw = internalQuery({
     }
 
     // ACT bulan berjalan dari tarikan JADWAL → dasar penilaian "sudah order".
-    const jadwalAct = await loadJadwalAct(ctx, monthKey);
+    // FU Toko dinilai dari DAP. Bulan sebelum ada data DAP tetap memakai cara lama.
+    const dapDocs = await ctx.db.query("fu_dap").withIndex("by_month_area", (q) => q.eq("monthKey", monthKey)).collect();
+    const jadwalAct = dapDocs.length ? new Map() : await loadJadwalAct(ctx, monthKey);
 
     // ---------- DATA HARIAN PER AREA (sekali baca untuk semua telemarketing) ----------
     const piutangDaily = new Map<string, Map<string, any[]>>();
@@ -489,9 +491,18 @@ export const raw = internalQuery({
       }
     }
 
+    const dariDap = (items: { v: number }[]) => {
+      const total = items.length, order = items.filter((i) => i.v > 0).length;
+      return {
+        fuDap: true, fuTotal: total, fuOrder: order, fuAutoOrder: 0, fuPlan: 0, fuNoRespon: 0,
+        fuTidakOrder: total - order, fuPct: total > 0 ? Math.round((order / total) * 100) : null,
+      };
+    };
+
     const metricsForArea = async (area: string) => {
       // ===== FU Toko (sheet Toko_aktif) =====
-      const fuRows: any[] = (await ctx.db
+      const dap = dapDocs.find((d) => d.area === area);
+      const fuRows: any[] = (dapDocs.length ? [] : await ctx.db
         .query("active_store_tasks")
         .withIndex("by_month_area", (q) => q.eq("monthKey", monthKey).eq("area", area as any))
         .collect())
@@ -562,6 +573,7 @@ export const raw = internalQuery({
         spkNoRespon: oHasil("no_respon"),
         spkTidakOrder: oHasil("tidak_order"),
         spkPct: spkOrderPct,
+        ...(dapDocs.length ? dariDap(dap?.items ?? []) : {}),
       };
     };
 
@@ -727,10 +739,12 @@ async function computeMonthly(ctx: any, monthKey: string, opts: { omsetSource?: 
           label: "FU Toko",
           bobot: 25,
           pct: t.fuPct,
-          nilai: `${t.fuOrder} order + ${t.fuPlan} rencana / ${t.fuTotal} FU`,
-          target: "Order & rencana order dihargai",
-          sumber: "Sheet Toko Aktif + tarikan SPK Jadwal (ACT)",
-          penjelasan:
+          nilai: t.fuDap ? `${t.fuOrder} / ${t.fuTotal} toko sudah order` : `${t.fuOrder} order + ${t.fuPlan} rencana / ${t.fuTotal} FU`,
+          target: t.fuDap ? "Persentase toko area yang sudah order" : "Order & rencana order dihargai",
+          sumber: t.fuDap ? "Spreadsheet DAP (sinkron terakhir)" : "Sheet Toko Aktif + tarikan SPK Jadwal (ACT)",
+          penjelasan: t.fuDap
+            ? `${t.fuOrder} dari ${t.fuTotal} toko di DAP sudah order bulan ini.`
+            :
             `Hasil FU bulan ini: ${t.fuOrder} berhasil order (${t.fuAutoOrder} otomatis dari ACT/Produk), ` +
             `${t.fuPlan} rencana order, ${t.fuNoRespon} no respon, ${t.fuTidakOrder} tidak order. ` +
             `Toko yang nama+areanya terhubung dengan SPK Jadwal (ACT > 0) atau punya penjualan di data Produk ` +

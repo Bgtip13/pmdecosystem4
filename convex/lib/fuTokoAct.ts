@@ -37,11 +37,12 @@ export function storeKeyOf(area: any, name: any) {
 }
 
 // Satu query per bulan (bukan satu query per toko), lalu dicocokkan di memori.
-export async function loadJadwalAct(ctx: any, monthKey: string) {
+// keys = toko yang benar-benar dibutuhkan (opsional).
+export async function loadJadwalAct(ctx: any, monthKey: string, keys?: string[]) {
   const rows: any[] = await ctx.db
     .query("visit_schedules")
     .withIndex("by_month", (q: any) => q.eq("monthKey", monthKey))
-    .take(4000);
+    .collect();
 
   const map = new Map<string, JadwalActRow>();
   for (const r of rows) {
@@ -78,10 +79,20 @@ export async function loadJadwalAct(ctx: any, monthKey: string) {
       .collect();
     const gen = metas[0]?.gen;
     if (gen != null) {
-      const prod: any[] = await ctx.db
-        .query("produk_bulan")
-        .withIndex("by_bulan_gen", (q: any) => q.eq("bulan", monthKey).eq("gen", gen))
-        .take(8000);
+      const asli = () => ctx.db.query("produk_bulan")
+        .withIndex("by_bulan_gen", (q: any) => q.eq("bulan", monthKey).eq("gen", gen)).collect();
+      let prod: any[];
+      if (metas[0].ringkasGen !== gen) prod = await asli(); // belum backfill
+      else {
+        const t = () => ctx.db.query("produk_toko_bulan");
+        const unik = keys ? [...new Set(keys)] : null;
+        // Sedikit toko → ambil satu-satu; banyak → sekali baca rentang.
+        const baris: any[] = unik && unik.length <= 1000 && unik.length * 4 <= metas[0].tokoCount
+          ? (await Promise.all(unik.map((k) => t().withIndex("by_month_gen_store",
+              (q: any) => q.eq("monthKey", monthKey).eq("gen", gen).eq("storeKey", k)).first()))).filter(Boolean)
+          : await t().withIndex("by_month_gen_store", (q: any) => q.eq("monthKey", monthKey).eq("gen", gen)).collect();
+        prod = baris.map((b) => ({ tokoKey: b.storeKey, rp: b.totalRp, qty: b.totalQty }));
+      }
       for (const p of prod) {
         const rp = Number(p.rp ?? 0);
         const qty = Number(p.qty ?? 0);

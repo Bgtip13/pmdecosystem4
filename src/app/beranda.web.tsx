@@ -286,12 +286,11 @@ function TeleHome({ viewer }: { viewer: any }) {
           {fuToko === undefined ? <Loading text="Memuat FU Toko…" /> : !fuToko ? <Empty text="Data FU Toko belum tersedia." /> : (
             <View style={{ gap: 14 }}>
               <HBarList items={[
-                { label: "OPEN", value: fuToko.open, max: Math.max(1, fuToko.total), color: A.rose, right: String(fuToko.open) },
-                { label: "INPG", value: fuToko.inpg, max: Math.max(1, fuToko.total), color: A.amber, right: String(fuToko.inpg) },
-                { label: "CLSD", value: fuToko.clsd, max: Math.max(1, fuToko.total), color: A.teal, right: String(fuToko.clsd) },
+                { label: "Belum order", value: fuToko.open, max: Math.max(1, fuToko.total), color: A.rose, right: String(fuToko.open) },
+                { label: "Sudah order", value: fuToko.clsd, max: Math.max(1, fuToko.total), color: A.teal, right: String(fuToko.clsd) },
               ]} />
-              <Text style={s.muted}>{fuToko.pending > 0 ? `${fuToko.pending} dari ${fuToko.total} toko belum CLSD.` : `Semua ${fuToko.total} toko sudah CLSD.`}</Text>
-              <WebButton label={fuToko.pending > 0 ? "Lanjutkan FU Toko" : "Riwayat FU Toko"} icon="store" onPress={() => router.push((fuToko.pending > 0 ? "/toko-aktif" : "/fu-toko-riwayat") as any)} />
+              <Text style={s.muted}>{fuToko.pending > 0 ? `${fuToko.pending} dari ${fuToko.total} toko belum order.` : `Semua ${fuToko.total} toko sudah order.`}</Text>
+              <WebButton label={fuToko.pending > 0 ? "Lanjutkan FU Toko" : "FU Toko"} icon="store" onPress={() => router.push((fuToko.pending > 0 ? "/toko-aktif" : "/toko-aktif") as any)} />
             </View>
           )}
         </Panel>
@@ -480,7 +479,7 @@ function SupervisorHome() {
         <Panel title="Pantau berikutnya" sub="Pekerjaan yang paling dekat jatuh tempo" basis={440}>
           <HBarList items={[
             { label: "SPK Admin & piutang", value: t ? t.spkAdminPending + t.piutangPending : 0, max: Math.max(10, t ? t.spkAdminPending + t.piutangPending : 0), color: A.rose, right: t ? `${t.spkAdminPending} SPK • ${t.piutangPending} piutang` : "…" },
-            { label: "FU Toko belum CLSD", value: fuToko?.pending ?? 0, max: Math.max(1, fuToko?.total ?? 1), color: A.amber, right: fuToko ? `${fuToko.open} OPEN • ${fuToko.inpg} INPG` : "…" },
+            { label: "FU Toko belum order", value: fuToko?.pending ?? 0, max: Math.max(1, fuToko?.total ?? 1), color: A.amber, right: fuToko ? `${fuToko.pending} toko` : "…" },
             { label: "Izin sales hari ini", value: t?.excusedSales ?? 0, max: Math.max(1, t?.eligibleSales ?? 1), color: A.violet, right: t ? `${t.excusedSales} sales` : "…" },
             { label: "Sales kurang target", value: t?.salesBelowTarget ?? 0, max: Math.max(1, t?.eligibleSales ?? 1), color: A.red, right: t ? `${t.salesBelowTarget} sales` : "…" },
           ]} />
@@ -587,7 +586,7 @@ function OwnerHome() {
         </Panel>
 
         <Panel title="Operasional" sub="Ringkasan lintas modul" basis={360}>
-          <QuickLink icon="store" tone="amber" label="FU Toko" desc={fuToko ? `${fuToko.pending} belum • ${fuToko.open} OPEN • ${fuToko.inpg} INPG` : "Memuat…"} onPress={() => router.push("/toko-aktif" as any)} />
+          <QuickLink icon="store" tone="amber" label="FU Toko" desc={fuToko ? `${fuToko.pending} belum order` : "Memuat…"} onPress={() => router.push("/toko-aktif" as any)} />
           <QuickLink icon="users" tone="green" label="Sales on track" desc={`${onTrack}/${timRows.length} skor kunjungan ≥ 70`} onPress={() => router.push("/spv-penilaian" as any)} />
           <QuickLink icon="trend" tone="violet" label="Laporan PCP" desc="Bulanan, mingguan, target vs aktual" onPress={() => router.push("/laporan-pcp" as any)} />
           <QuickLink icon="chart" tone="blue" label="Laporan lengkap" desc="Semua rekap dalam satu tempat" onPress={() => router.push("/laporan" as any)} />

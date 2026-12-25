@@ -14,11 +14,9 @@ const crons = cronJobs();
 // piutangSync.ts hanya berisi mutation (belum ada action pengambil sheet).
 // Deploy akan gagal bila cron menunjuk fungsi yang tidak ada.
 // crons.daily("sync piutang 08.00 WIB", { hourUTC: 1, minuteUTC: 0 }, internal.piutang.autoSync);
-crons.daily("sync jadwal 08.05 WIB", { hourUTC: 1, minuteUTC: 5 }, internal.jadwalSync.autoSync);
 
 // Sinkron penjualan produk (menu Laporan → Produk per Toko): 08.00–18.00 WIB tiap 2 jam.
 // Hanya bulan berjalan + bulan sebelumnya; kalau isi sheet tidak berubah, tidak ada yang ditulis.
-crons.cron("sync produk per toko", "0 1,3,5,7,9,11 * * *", internal.produkSync.autoSync);
 
 // ===== ARSIP RAPOR PENILAIAN =====
 // 00.10 WIB (17.10 UTC) tiap hari: kalau rapor bulan lalu belum diarsipkan, kunci sekarang.
@@ -50,5 +48,7 @@ crons.daily("notif riwayat 17.00", { hourUTC: 10, minuteUTC: 0 }, internal.remin
 
 // Notifikasi (1) "piutang selesai disinkron SPV" TIDAK dijadwalkan di sini —
 // dikirim langsung dari finishRun sinkron piutang. Lihat convex/piutangSync.ts.
+
+crons.daily("ringkas aktivitas 00.05 WIB", { hourUTC: 17, minuteUTC: 5 }, internal.activity.ringkasHarian);
 
 export default crons;

@@ -47,7 +47,7 @@ export default function TabBar({ active }: { active: string }) {
   const locPending = useQuery(api.locationRequests.listPendingRequests, spvPopup ? {} : "skip") as any;
   const jadwalPending = useQuery(api.jadwalRequests.pendingCount, spvPopup ? {} : "skip") as any;
   const fuCounts = useQuery(
-    api.activeStores.counts,
+    api.fuDap.counts,
     menuTab === "spk" && role && role !== "field" && role !== "owner" && role !== "hr" && role !== "akunting" ? {} : "skip",
   ) as any;
   const badge = withSpkBadge && pending?.count > 0 ? pending.count : 0;
@@ -151,7 +151,7 @@ export default function TabBar({ active }: { active: string }) {
   const popupSections = menuTab ? sectionsForTab(menuTab, C, role) : [];
   const badges = {
     spkAdmin: withSpkBadge ? pending?.count ?? 0 : 0,
-    fuToko: fuCounts?.total?.open ?? 0,
+    fuToko: fuCounts?.open ?? 0,
     approval: (jadwalPending ?? 0) + (locPending?.length ?? 0),
   };
 

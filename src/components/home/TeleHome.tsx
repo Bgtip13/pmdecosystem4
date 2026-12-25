@@ -147,30 +147,24 @@ export default function TeleHome({ viewer }: { viewer: any }) {
                 <Text style={[st.triValue, { color: fuToko.open > 0 ? C.primary : C.status.success.fg }]}>
                   {fuToko.open}
                 </Text>
-                <Text style={st.triLabel}>OPEN</Text>
-              </View>
-              <View style={st.tri}>
-                <Text style={[st.triValue, { color: fuToko.inpg > 0 ? C.role.telemarketing : C.status.success.fg }]}>
-                  {fuToko.inpg}
-                </Text>
-                <Text style={st.triLabel}>INPG</Text>
+                <Text style={st.triLabel}>Belum order</Text>
               </View>
               <View style={st.tri}>
                 <Text style={[st.triValue, { color: C.status.success.fg }]}>{fuToko.clsd}</Text>
-                <Text style={st.triLabel}>CLSD</Text>
+                <Text style={st.triLabel}>Sudah order</Text>
               </View>
             </View>
             <Text style={st.helper}>
               {fuToko.pending > 0
-                ? `${fuToko.pending} dari ${fuToko.total} toko belum CLSD.`
-                : `Semua ${fuToko.total} toko sudah CLSD 👍`}
+                ? `${fuToko.pending} dari ${fuToko.total} toko belum order.`
+                : `Semua ${fuToko.total} toko sudah order 👍`}
             </Text>
             <PrimaryButton
-              label={fuToko.pending > 0 ? "Lanjutkan FU Toko" : "Lihat riwayat FU Toko"}
+              label={fuToko.pending > 0 ? "Lanjutkan FU Toko" : "Lihat FU Toko"}
               icon="store"
               tone={fuToko.pending > 0 ? C.role.telemarketing : C.inkSoft}
               onPress={() =>
-                router.push((fuToko.pending > 0 ? "/toko-aktif" : "/fu-toko-riwayat") as any)
+                router.push((fuToko.pending > 0 ? "/toko-aktif" : "/toko-aktif") as any)
               }
             />
           </>

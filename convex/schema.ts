@@ -38,7 +38,7 @@ export default defineSchema({
     mustChangePassword: v.optional(v.boolean()),
     // Izin yang dicabut supervisor ("menu:<key>" / "fn:<key>")
     permDenied: v.optional(v.array(v.string())),
-  }),
+  }).index("by_role", ["role"]),
 
   // ===== TOKO =====
   stores: defineTable({
@@ -115,7 +115,8 @@ export default defineSchema({
     reviewNote: v.optional(v.string()),
     createdBy: v.optional(v.id("users")),
     updatedAt: v.optional(v.number()),
-  }).index("by_sales_checkin", ["salesId", "checkinAt"])
+  }).index("by_sales_status", ["salesId", "status", "checkinAt"])
+    .index("by_sales_checkin", ["salesId", "checkinAt"])
     .index("by_store", ["storeId"])
     .index("by_status", ["status"])
     .index("by_status_checkout", ["status", "checkoutAt"])
@@ -222,7 +223,8 @@ export default defineSchema({
     dedupeKey: v.string(),
     createdAt: v.number(),
     updatedAt: v.optional(v.number()),
-  }).index("by_dedupe", ["dedupeKey"])
+  }).index("by_area_status_day", ["area", "status", "day"])
+    .index("by_dedupe", ["dedupeKey"])
     .index("by_day_status", ["day", "status"])
     .index("by_area_status", ["area", "status"])
     .index("by_status", ["status"])
@@ -253,7 +255,7 @@ export default defineSchema({
     link: v.optional(v.string()),   // tujuan saat kartu diklik
     createdAt: v.number(),
     readAt: v.optional(v.number()),
-  }).index("by_user_created", ["userId", "createdAt"]),
+  }).index("by_user_read", ["userId", "readAt"]).index("by_user_created", ["userId", "createdAt"]),
 
   // ===== CHAT & PUSH NOTIFICATION =====
   push_tokens: defineTable({
@@ -375,6 +377,13 @@ export default defineSchema({
     seenAt: v.number(),
   }).index("by_user", ["userId"]),
 
+  audit_harian: defineTable({
+    day: v.string(),
+    total: v.number(),
+    aksi: v.array(v.object({ a: v.string(), n: v.number() })),
+    aktor: v.array(v.object({ k: v.string(), name: v.string(), role: v.union(v.string(), v.null()), count: v.number(), last: v.number() })),
+  }).index("by_day", ["day"]),
+
   audit_events: defineTable({
     actorId: v.optional(v.id("users")),
     actorName: v.string(),
@@ -463,7 +472,8 @@ export default defineSchema({
 
     createdAt: v.number(),
     updatedAt: v.optional(v.number()),
-  })
+  }).index("by_workflow_month", ["workflowStatus", "monthKey"])
+    
     .index("by_month", ["monthKey"])
     .index("by_month_area", ["monthKey", "area"])
     .index("by_month_workflow", ["monthKey", "workflowStatus"])
@@ -692,7 +702,22 @@ export default defineSchema({
     .index("by_brand", ["brand", "barang"]),
 
   // Satu baris per bulan: gen yang berlaku + sidik jari CSV (kalau sama, sinkron dilewati).
+  // Turunan produk_bulan: satu baris ramping per toko per bulan per generasi.
+  produk_toko_bulan: defineTable({
+    monthKey: v.string(), storeKey: v.string(), area: v.string(),
+    totalRp: v.number(), totalQty: v.number(), statusSudahOrder: v.boolean(), gen: v.number(),
+  }).index("by_month_gen_store", ["monthKey", "gen", "storeKey"]),
+  fu_dap: defineTable({
+    monthKey: v.string(), area: v.string(),
+    items: v.array(v.object({ n: v.string(), v: v.number(), t: v.number() })),
+  }).index("by_month_area", ["monthKey", "area"]),
+  fu_dap_meta: defineTable({
+    monthKey: v.string(), syncedAt: v.number(),
+    // jumlah per area, supaya dashboard & badge tidak membaca daftar toko
+    ringkas: v.optional(v.array(v.object({ area: v.string(), total: v.number(), sudah: v.number() }))),
+  }),
   produk_meta: defineTable({
+    ringkasGen: v.optional(v.number()), // gen yang ringkasannya sudah lengkap
     bulan: v.string(),
     gen: v.number(),
     hash: v.string(),

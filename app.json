@@ -1,0 +1,73 @@
+{
+  "expo": {
+    "name": "PMD Ecosystem",
+    "slug": "pmd-ecosystem",
+    "version": "4.3.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "pmdecosystem",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "icon": "./assets/icon.png",
+      "bundleIdentifier": "y",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#ffffff",
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "monochromeImage": "./assets/adaptive-icon-mono.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.primamandiridistribusi.pmdecosystem"
+    },
+    "web": {
+      "output": "static",
+      "favicon": "./assets/logo.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-kosong.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "backgroundColor": "#FAFAFA",
+          "dark": {
+            "image": "./assets/splash-kosong.png",
+            "backgroundColor": "#FAFAFA"
+          }
+        }
+      ],
+      "expo-secure-store",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Gunakan Face ID untuk membuka PMD Ecosystem."
+        }
+      ],
+      "@react-native-community/datetimepicker",
+      "expo-sharing",
+      "expo-image",
+      "expo-status-bar",
+      "expo-web-browser"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "b7f1a5fd-d466-4443-8c91-2e10f5493147"
+      }
+    },
+    "runtimeVersion": "4.2.0",
+    "updates": {
+      "url": "https://u.expo.dev/b7f1a5fd-d466-4443-8c91-2e10f5493147"
+    }
+  }
+}

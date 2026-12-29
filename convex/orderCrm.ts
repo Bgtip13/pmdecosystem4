@@ -1,0 +1,370 @@
+import { internalMutation, mutation, query } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { v } from "convex/values";
+import { getAuthUserId } from "@convex-dev/auth/server";
+import { akses } from "./produk";
+import { parseMessage, priceAt, type Sale } from "./lib/orderEngine";
+import { frasaDari, sarankan } from "./lib/saranBarang";
+import { ALASAN, alokasi, geserHari, hariKirimAkhir, hariIniWIB } from "./lib/orderSupply";
+
+async function boleh(ctx: any, tokoKey?: string) {
+  const a = await akses(ctx);
+  const userId = await getAuthUserId(ctx);
+  const me: any = userId && (await ctx.db.get(userId));
+  if (!a || !userId || me?.permDenied?.includes(me?.role === "telemarketing" ? "menu:spk-orderan" : "menu:crm-order") || (tokoKey && !a.semuaArea && !tokoKey.startsWith(a.area + "||")))
+    throw new Error("Tidak punya akses CRM Orderan.");
+  if (me?.role === "field") throw new Error("Tidak punya akses CRM Orderan.");
+  return { ...a, userId, role: me.role as string, nama: (me.name ?? "") as string };
+}
+
+// Input, rapikan, dan hapus order: hanya supervisor.
+async function supervisor(ctx: any, tokoKey?: string) {
+  const me = await boleh(ctx, tokoKey);
+  if (me.role !== "supervisor") throw new Error("Input order WhatsApp hanya untuk supervisor.");
+  return me;
+}
+
+// Penjualan toko dari hasil sinkron Produk per Toko (hanya generasi yang berlaku).
+async function penjualan(ctx: any, tokoKey: string, bulan: string[]): Promise<Sale[]> {
+  const gen = new Map((await ctx.db.query("produk_meta").collect()).map((m: any) => [m.bulan, m.gen]));
+  const docs = (await Promise.all([...new Set(bulan)].map((b) =>
+    ctx.db.query("produk_harian").withIndex("by_toko_bulan", (q: any) => q.eq("tokoKey", tokoKey).eq("bulan", b)).collect()))).flat();
+  return docs.filter((d: any) => gen.get(d.bulan) === d.gen).flatMap((d: any) => d.rows.map((r: any) => ({
+    id: `${tokoKey}|${r.tanggal}|${r.barang}`, customerId: tokoKey, productId: r.barang,
+    date: r.tanggal, qty: r.qty, amount: r.rp, unit: "QTY",
+  })));
+}
+
+async function kamusBarang(ctx: any) {
+  const katalog: string[] = [...new Set<string>((await ctx.db.query("produk_katalog").collect()).map((p: any) => p.barang))];
+  const belajar = await ctx.db.query("order_belajar").collect();
+  return { katalog, belajar };
+}
+
+const bulanSekitar = (tanggal: string) => {
+  const [th, bl] = tanggal.split("-").map(Number);
+  return [0, 1, 2].map((n) => new Date(Date.UTC(th, bl - 1 - n, 1)).toISOString().slice(0, 7));
+};
+const hargaToko = (sales: Sale[], tokoKey: string, barang: string, tanggal: string) =>
+  priceAt(sales, { customerId: tokoKey, productId: barang, orderDate: tanggal, unit: "QTY" }).price;
+
+// Estimasi untuk barang yang belum pernah dibeli toko itu: harga tengah toko lain (3 bulan terakhir).
+async function estimasiHarga(ctx: any, barang: string[], tanggal: string) {
+  const hasil = new Map<string, number>();
+  if (!barang.length) return hasil;
+  const gen = new Map((await ctx.db.query("produk_meta").collect()).map((m: any) => [m.bulan, m.gen]));
+  for (const b of new Set(barang)) {
+    const k = await ctx.db.query("produk_katalog").withIndex("by_barang", (q: any) => q.eq("barang", b)).first();
+    if (!k) continue;
+    for (const bulan of bulanSekitar(tanggal)) {
+      const rows = await ctx.db.query("produk_rincian")
+        .withIndex("by_bulan_brand_barang", (q: any) => q.eq("bulan", bulan).eq("brand", k.brand).eq("barang", b)).take(20);
+      const h = rows.filter((r: any) => r.gen === gen.get(bulan) && r.qty > 0 && r.rp > 0).map((r: any) => r.rp / r.qty).sort((x: number, y: number) => x - y);
+      if (h.length) { hasil.set(b, Math.round(h[Math.floor(h.length / 2)])); break; }
+    }
+  }
+  return hasil;
+}
+
+// Harga untuk form input, sebelum order disimpan.
+export const harga = query({
+  args: { tokoKey: v.string(), tanggal: v.string(), barang: v.array(v.string()) },
+  handler: async (ctx, { tokoKey, tanggal, barang }) => {
+    await supervisor(ctx, tokoKey);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) return [];
+    const sales = await penjualan(ctx, tokoKey, bulanSekitar(tanggal));
+    const toko = barang.map((b) => hargaToko(sales, tokoKey, b, tanggal));
+    const est = await estimasiHarga(ctx, barang.filter((b, i) => b && toko[i] == null), tanggal);
+    return barang.map((b, i) => ({ barang: b, harga: toko[i] ?? est.get(b) ?? null, estimasi: toko[i] == null }));
+  },
+});
+
+export const rapikan = query({
+  args: { pesan: v.string() },
+  handler: async (ctx, { pesan }) => {
+    await supervisor(ctx);
+    const { katalog, belajar } = await kamusBarang(ctx);
+    return parseMessage(pesan).map((l) => ({ raw: l.raw, qty: l.qty, barang: sarankan(l.name, katalog, belajar).barang }));
+  },
+});
+
+// Katalog + hafalan dikirim sekali ke HP; saran dihitung di HP (tidak membaca server tiap ketikan).
+export const kamus = query({
+  args: {},
+  handler: async (ctx) => { await supervisor(ctx); return kamusBarang(ctx); },
+});
+
+// Realisasi disimpan di order, dihitung hanya saat order disimpan dan setelah sinkron penjualan.
+async function segarkan(ctx: any, tokoKey: string, hari: number) {
+  const dari = geserHari(hariIniWIB(), -hari);
+  const orders: any[] = await ctx.db.query("order_crm").withIndex("by_toko", (q: any) => q.eq("tokoKey", tokoKey).gte("tanggal", geserHari(dari, -7))).collect();
+  if (!orders.length) return;
+  const sales = await penjualan(ctx, tokoKey, orders.flatMap((o) => [o.tanggal.slice(0, 7), hariKirimAkhir(o.tanggal).slice(0, 7)]));
+  const alok = alokasi(orders, sales);
+  for (const o of orders) {
+    // Order pada 7 hari konteks hanya ikut alokasi, tidak ditulis ulang.
+    if (o.tanggal < dari) continue;
+    const items = o.items.map((i: any, n: number) => ({ ...i, ada: alok.get(`${o._id}#${n}`) ?? 0 }));
+    if (JSON.stringify(items) !== JSON.stringify(o.items)) await ctx.db.patch(o._id, { items });
+  }
+}
+
+export const segarkanToko = internalMutation({
+  args: { tokoKey: v.string(), hari: v.number() },
+  handler: async (ctx, { tokoKey, hari }) => segarkan(ctx, tokoKey, hari),
+});
+
+// Satu transaksi per toko supaya tidak menabrak batas baca Convex.
+export const segarkanSemua = internalMutation({
+  args: { hari: v.number() },
+  handler: async (ctx, { hari }) => {
+    const orders = await ctx.db.query("order_crm").withIndex("by_tanggal", (q) => q.gte("tanggal", geserHari(hariIniWIB(), -hari))).collect();
+    for (const tokoKey of new Set(orders.map((o) => o.tokoKey))) await ctx.scheduler.runAfter(0, internal.orderCrm.segarkanToko, { tokoKey, hari });
+  },
+});
+
+// Penjualan belum disinkron sesudah masa kirim order terbaru yang sudah jatuh tempo?
+export const perluSinkron = query({
+  args: {},
+  handler: async (ctx) => {
+    await boleh(ctx);
+    const baru = await ctx.db.query("order_crm").withIndex("by_tanggal", (q) => q.lt("tanggal", geserHari(hariIniWIB(), -1))).order("desc").take(1);
+    if (!baru.length) return null;
+    const batas = hariKirimAkhir(baru[0].tanggal);
+    if (hariIniWIB() <= batas) return null;
+    const meta = await ctx.db.query("produk_meta").withIndex("by_bulan", (q) => q.eq("bulan", batas.slice(0, 7))).first();
+    return !meta || new Date(meta.syncedAt + 7 * 3600000).toISOString().slice(0, 10) <= batas ? batas : null;
+  },
+});
+
+export const simpan = mutation({
+  args: { tokoKey: v.string(), toko: v.string(), tanggal: v.string(), pesan: v.string(), paksa: v.boolean(),
+    items: v.array(v.object({ barang: v.string(), qty: v.number(), raw: v.optional(v.string()), mix: v.optional(v.boolean()) })) },
+  handler: async (ctx, { paksa, ...a }) => {
+    const me = await supervisor(ctx, a.tokoKey);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(a.tanggal) || !a.items.length || a.items.some((i) => !i.barang || !(i.qty > 0)))
+      throw new Error("Tanggal, barang, dan qty wajib benar.");
+    const sama = await ctx.db.query("order_crm").withIndex("by_toko", (q) => q.eq("tokoKey", a.tokoKey).eq("tanggal", a.tanggal)).collect();
+    if (!paksa && sama.some((o) => o.items.some((i) => a.items.some((x) => x.barang === i.barang)))) return { duplikat: true };
+    // harga dicari di bulan order dan 2 bulan sebelumnya
+    const [th, bl] = a.tanggal.split("-").map(Number);
+    const sales = await penjualan(ctx, a.tokoKey, [0, 1, 2].map((n) => new Date(Date.UTC(th, bl - 1 - n, 1)).toISOString().slice(0, 7)));
+    const harga = a.items.map((i) => hargaToko(sales, a.tokoKey, i.barang, a.tanggal));
+    const est = await estimasiHarga(ctx, a.items.filter((_, n) => harga[n] == null).map((i) => i.barang), a.tanggal);
+    const items = a.items.map((i, n) => {
+      const p = harga[n] ?? est.get(i.barang);
+      return p == null ? i : { ...i, harga: p, estimasi: harga[n] == null };
+    });
+    await ctx.db.insert("order_crm", { ...a, items, area: a.tokoKey.split("||")[0], createdBy: me.userId, createdAt: Date.now() });
+    // Belajar: ingat tulisan toko -> barang yang dipilih.
+    for (const { raw, barang } of a.items) {
+      const frasa = raw ? frasaDari(raw) : "";
+      if (!frasa) continue;
+      // Hanya pelajari barang yang memang ada di katalog.
+      if (!(await ctx.db.query("produk_katalog").withIndex("by_barang", (q) => q.eq("barang", barang)).first())) continue;
+      const ada = await ctx.db.query("order_belajar").withIndex("by_frasa", (q) => q.eq("frasa", frasa).eq("barang", barang)).first();
+      if (ada) await ctx.db.patch(ada._id, { n: ada.n + 1 });
+      else await ctx.db.insert("order_belajar", { frasa, barang, n: 1 });
+    }
+    await ctx.scheduler.runAfter(0, internal.orderCrm.segarkanToko, { tokoKey: a.tokoKey, hari: 31 });
+    return { duplikat: false };
+  },
+});
+
+// Edit tanggal & barang order (supervisor). Harga lama dipertahankan bila tanggal dan barang tidak berubah.
+export const ubah = mutation({
+  args: { id: v.id("order_crm"), tanggal: v.string(), items: v.array(v.object({ barang: v.string(), qty: v.number() })) },
+  handler: async (ctx, { id, tanggal, items }) => {
+    const o = await ctx.db.get(id);
+    if (!o) throw new Error("Order tidak ditemukan.");
+    await supervisor(ctx, o.tokoKey);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal) || tanggal > hariIniWIB() || !items.length || items.some((i) => !i.barang || !(i.qty > 0)))
+      throw new Error("Tanggal, barang, dan qty wajib benar.");
+    const tetap = tanggal === o.tanggal;
+    const sisa = [...o.items];
+    const lama = items.map((i) => {
+      const n = tetap ? sisa.findIndex((x) => x.barang === i.barang) : -1;
+      return n < 0 ? null : sisa.splice(n, 1)[0];
+    });
+    const sales = await penjualan(ctx, o.tokoKey, bulanSekitar(tanggal));
+    const harga = items.map((i, n) => (lama[n] ? null : hargaToko(sales, o.tokoKey, i.barang, tanggal)));
+    const est = await estimasiHarga(ctx, items.filter((_, n) => !lama[n] && harga[n] == null).map((i) => i.barang), tanggal);
+    const baru = items.map((i, n) => {
+      const l = lama[n];
+      if (l) return { ...l, qty: i.qty };
+      const asal = o.items.find((x) => x.barang === i.barang);
+      if (asal) i = { ...i, raw: asal.raw, mix: asal.mix } as typeof i;
+      const p = harga[n] ?? est.get(i.barang);
+      return p == null ? i : { ...i, harga: p, estimasi: harga[n] == null };
+    });
+    await ctx.db.patch(id, { tanggal, items: baru });
+    // Hitung ulang realisasi mulai dari tanggal yang paling lama (lama atau baru).
+    const awal = tanggal < o.tanggal ? tanggal : o.tanggal;
+    const hari = Math.max(31, Math.ceil((Date.parse(hariIniWIB()) - Date.parse(awal)) / 86400000));
+    await ctx.scheduler.runAfter(0, internal.orderCrm.segarkanToko, { tokoKey: o.tokoKey, hari });
+  },
+});
+
+// Daftar order untuk Cek, SPK Orderan, Revisi, dan Reminder. Dibatasi 400 order terbaru.
+export const daftar = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await boleh(ctx);
+    const orders = await (me.semuaArea
+      ? ctx.db.query("order_crm").withIndex("by_tanggal")
+      : ctx.db.query("order_crm").withIndex("by_area", (q) => q.eq("area", me.area))).order("desc").take(800);
+    const brand = new Map((await ctx.db.query("produk_katalog").collect()).map((p) => [p.barang, p.brand]));
+    const bisa = await cekSinkron(ctx);
+    // Kategori diambil dari rincian penjualan (kolom di samping brand pada spreadsheet).
+    const kategori = new Map<string, string>();
+    const bulan = bulanSekitar(hariIniWIB());
+    for (const barang of new Set(orders.flatMap((o) => o.items.map((i) => i.barang)))) {
+      const b = brand.get(barang);
+      if (!b) continue;
+      for (const bl of bulan) {
+        const r = await ctx.db.query("produk_rincian").withIndex("by_bulan_brand_barang", (q) => q.eq("bulan", bl).eq("brand", b).eq("barang", barang)).first();
+        if (r?.kategori) { kategori.set(barang, r.kategori); break; }
+      }
+    }
+    return orders.map((o) => ({ ...o, bisa: bisa(o.tanggal), items: o.items.map((i, n) => ({ ...i, n, brand: brand.get(i.barang) ?? "Lainnya", kategori: kategori.get(i.barang) ?? "Lainnya" })) }));
+  },
+});
+
+// Satu kali simpan untuk semua alasan yang dipilih.
+export const simpanAlasan = mutation({
+  args: { isi: v.array(v.object({ id: v.id("order_crm"), n: v.number(), barang: v.string(), alasan: v.string(), catatan: v.string() })) },
+  handler: async (ctx, { isi }) => {
+    for (const id of new Set(isi.map((x) => x.id))) {
+      const o = await ctx.db.get(id);
+      if (!o) throw new Error("Order tidak ditemukan.");
+      const me = await boleh(ctx, o.tokoKey);
+      if (me.role !== "telemarketing" && me.role !== "supervisor") throw new Error("Hanya telemarketing atau supervisor yang bisa mengisi alasan.");
+      if (!(await cekSinkron(ctx))(o.tanggal)) throw new Error("Sinkron data penjualan dulu, baru alasan bisa diisi.");
+      const items = o.items.map((i, n) => {
+        const x = isi.find((y) => y.id === id && y.n === n);
+        if (!x) return i;
+        if (x.barang !== i.barang) throw new Error("Order sudah diubah pengguna lain. Pilih ulang alasannya.");
+        const catatan = x.catatan.trim().slice(0, 300);
+        if (!(ALASAN as readonly string[]).includes(x.alasan) || (x.alasan === "Lainnya" && !catatan)) throw new Error("Lengkapi alasannya.");
+        return { ...i, alasan: x.alasan, catatan: x.alasan === "Lainnya" ? catatan : "", alasanOleh: me.nama, alasanAt: Date.now() };
+      });
+      await ctx.db.patch(id, { items });
+    }
+  },
+});
+
+// Hitung ulang realisasi order 31 hari terakhir dari data penjualan yang sudah disinkron.
+export const hitungUlang = mutation({
+  args: {},
+  handler: async (ctx) => {
+    await supervisor(ctx);
+    await ctx.scheduler.runAfter(0, internal.orderCrm.segarkanSemua, { hari: 31 });
+  },
+});
+
+export const hapusBarang = mutation({
+  args: { id: v.id("order_crm"), n: v.number() },
+  handler: async (ctx, { id, n }) => {
+    const o = await ctx.db.get(id);
+    if (!o) return;
+    await supervisor(ctx, o.tokoKey);
+    const items = o.items.filter((_, x) => x !== n);
+    if (!items.length) return void (await ctx.db.delete(id));
+    await ctx.db.patch(id, { items });
+    await ctx.scheduler.runAfter(0, internal.orderCrm.segarkanToko, { tokoKey: o.tokoKey, hari: 31 });
+  },
+});
+
+export const hapus = mutation({
+  args: { id: v.id("order_crm") },
+  handler: async (ctx, { id }) => {
+    const o = await ctx.db.get(id);
+    if (!o) return;
+    await supervisor(ctx, o.tokoKey);
+    await ctx.db.delete(id);
+  },
+});
+
+// Alasan boleh diisi begitu data penjualan disinkron pada/sesudah hari order.
+async function cekSinkron(ctx: any) {
+  const meta = await ctx.db.query("produk_meta").collect();
+  const hari = new Map<string, string>(meta.map((m: any) => [m.bulan, new Date(m.syncedAt + 7 * 3600000).toISOString().slice(0, 10)]));
+  return (tanggal: string) => (hari.get(tanggal.slice(0, 7)) ?? "") >= tanggal;
+}
+
+// Order dari..sampai (sesuai area) beserta realisasi dan harganya.
+async function hitung(ctx: any, dari: string, sampai: string, tokoKey?: string) {
+  const me = await boleh(ctx, tokoKey);
+  const awal = dari;
+  const semua: any[] = await (tokoKey
+    ? ctx.db.query("order_crm").withIndex("by_toko", (q: any) => q.eq("tokoKey", tokoKey).gte("tanggal", awal).lte("tanggal", sampai))
+    : me.semuaArea
+    ? ctx.db.query("order_crm").withIndex("by_tanggal", (q: any) => q.gte("tanggal", awal).lte("tanggal", sampai))
+    : ctx.db.query("order_crm").withIndex("by_area", (q: any) => q.eq("area", me.area).gte("tanggal", awal).lte("tanggal", sampai))
+  ).collect();
+  const orders = semua.filter((o) => o.tanggal >= dari);
+  const bisa = await cekSinkron(ctx);
+  return orders.map((o) => ({
+    id: o._id, toko: o.toko as string, area: o.area as string, tanggal: o.tanggal as string,
+    lewat: bisa(o.tanggal),
+    items: o.items.map((i: any, n: number) => {
+      const ada = (i.ada ?? 0) as number;
+      return { n, barang: i.barang as string, qty: i.qty as number, ada, kurang: Math.round((i.qty - ada) * 1000) / 1000,
+        harga: (i.harga ?? null) as number | null, estimasi: !!i.estimasi,
+        alasan: (i.alasan ?? "") as string, catatan: (i.catatan ?? "") as string, oleh: (i.alasanOleh ?? "") as string };
+    }),
+  })).sort((a, b) => b.tanggal.localeCompare(a.tanggal) || a.toko.localeCompare(b.toko));
+}
+
+// Daftar toko: hanya membaca order (ringan). Realisasi dihitung saat toko dibuka.
+export const daftarToko = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await boleh(ctx);
+    const awal = geserHari(hariIniWIB(), -30);
+    const orders = await (me.semuaArea
+      ? ctx.db.query("order_crm").withIndex("by_tanggal", (q) => q.gte("tanggal", awal))
+      : ctx.db.query("order_crm").withIndex("by_area", (q) => q.eq("area", me.area).gte("tanggal", awal))
+    ).collect();
+    const map = new Map<string, { tokoKey: string; toko: string; area: string; order: number; terakhir: string }>();
+    for (const o of orders) {
+      const t = map.get(o.tokoKey) ?? { tokoKey: o.tokoKey, toko: o.toko, area: o.area, order: 0, terakhir: "" };
+      t.order++; if (o.tanggal > t.terakhir) t.terakhir = o.tanggal;
+      map.set(o.tokoKey, t);
+    }
+    return [...map.values()].sort((a, b) => b.terakhir.localeCompare(a.terakhir) || a.toko.localeCompare(b.toko));
+  },
+});
+
+export const orderToko = query({
+  args: { tokoKey: v.string() },
+  handler: async (ctx, { tokoKey }) => hitung(ctx, geserHari(hariIniWIB(), -30), hariIniWIB(), tokoKey),
+});
+
+// Semua toko pada satu periode (maks. 31 hari). Dipanggil sekali lewat tombol, tidak berlangganan.
+export const rekap = query({
+  args: { dari: v.string(), sampai: v.string() },
+  handler: async (ctx, { dari, sampai }) => {
+    if ((await boleh(ctx)).role === "telemarketing") throw new Error("Rekap hanya untuk supervisor.");
+    const batas = geserHari(sampai, -30);
+    return hitung(ctx, dari < batas ? batas : dari, sampai);
+  },
+});
+
+// Alasan barang tidak tersupply: telemarketing (areanya sendiri) atau supervisor.
+export const isiAlasan = mutation({
+  args: { id: v.id("order_crm"), ns: v.array(v.number()), alasan: v.string(), catatan: v.optional(v.string()) },
+  handler: async (ctx, { id, ns, alasan, catatan }) => {
+    const o = await ctx.db.get(id);
+    if (!o || ns.some((n) => !o.items[n])) throw new Error("Order tidak ditemukan.");
+    const me = await boleh(ctx, o.tokoKey);
+    if (me.role !== "telemarketing" && me.role !== "supervisor") throw new Error("Hanya telemarketing atau supervisor yang bisa mengisi alasan.");
+    if (!(ALASAN as readonly string[]).includes(alasan)) throw new Error("Alasan tidak dikenal.");
+    const teks = (catatan ?? "").trim().slice(0, 300);
+    if (alasan === "Lainnya" && !teks) throw new Error("Tulis alasannya.");
+    if (!(await cekSinkron(ctx))(o.tanggal)) throw new Error("Sinkron data penjualan dulu, baru alasan bisa diisi.");
+    const items = o.items.map((i, x) => ns.includes(x)
+      ? { ...i, alasan, catatan: alasan === "Lainnya" ? teks : "", alasanOleh: me.nama, alasanAt: Date.now() } : i);
+    await ctx.db.patch(id, { items });
+  },
+});

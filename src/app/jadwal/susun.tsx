@@ -1,3 +1,4 @@
+import GlobalHeader from "../../components/GlobalHeader";
 import IOSSpinner from "../../components/IOSSpinner";
 import { useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Alert } from "react-native";
@@ -84,13 +85,8 @@ export default function SusunJadwal() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.topbar}>
-        <TouchableOpacity onPress={back}><Text style={styles.backText}>‹ Kembali</Text></TouchableOpacity>
-        <Text style={styles.title}>Susun Jadwal</Text>
-        <Text style={styles.meta}>
-          Pilih tanggal, tambahkan toko ke draf, lalu simpan sekaligus. Jadwal susunan bisa kamu ubah atau hapus sendiri selama masih "Belum".
-        </Text>
-      </View>
+      <GlobalHeader title="Susun Jadwal" subtitle={<>Pilih tanggal, tambahkan toko ke draf, lalu simpan sekaligus. Jadwal susunan bisa kamu ubah atau hapus sendiri selama masih "Belum".</>}
+      />
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
         {/* ===== 1. Tanggal + cari toko ===== */}

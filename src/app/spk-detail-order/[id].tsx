@@ -1,3 +1,4 @@
+import GlobalHeader from "../../components/GlobalHeader";
 import { tgl, tglJam } from "../../../convex/lib/tgl";
 import IOSSpinner from "../../components/IOSSpinner";
 import { useState } from "react";
@@ -119,11 +120,10 @@ export default function SpkDetailOrder() {
 
   return (
     <View style={styles.screen} {...nav.panHandlers}>
-      <View style={styles.topbar}>
-        <SeqBar nav={nav} style={{ position: "absolute", right: 16, top: TOP_PAD - 4, zIndex: 5 }} />
-        <TouchableOpacity onPress={back}><Text style={styles.backText}>‹ Kembali</Text></TouchableOpacity>
-        <Text style={styles.title}>Detail Follow-up Orderan</Text>
-      </View>
+      <GlobalHeader title="Detail Follow-up Orderan"
+      >
+        <SeqBar nav={nav} style={{ alignSelf: "flex-end" }} />
+      </GlobalHeader>
 
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
         <View style={styles.nameRow}>

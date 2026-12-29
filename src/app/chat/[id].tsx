@@ -1,3 +1,4 @@
+import GlobalHeader from "../../components/GlobalHeader";
 import IOSSpinner from "../../components/IOSSpinner";
 import { useEffect, useRef, useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, FlatList, KeyboardAvoidingView, Platform, Alert } from "react-native";
@@ -80,6 +81,8 @@ export default function ChatRoom() {
 
   return (
     <View style={styles.screen}>
+      <GlobalHeader title={info.title} subtitle={info.isGroup ? "Grup" : "Percakapan pribadi"}
+        desktop={
       <View style={styles.topbar}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <AppIcon name="back" size={16} color={C.primary} style={{ marginRight: 4 }} />
@@ -88,6 +91,8 @@ export default function ChatRoom() {
         <Text style={styles.title} numberOfLines={1}>{info.title}</Text>
         <Text style={styles.meta}>{info.isGroup ? "Grup" : "Percakapan pribadi"}</Text>
       </View>
+        }
+      />
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <FlatList

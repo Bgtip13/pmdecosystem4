@@ -1,3 +1,4 @@
+import GlobalHeader, { TombolHeader } from "../../components/GlobalHeader";
 import { tgl, tglJam } from "../../../convex/lib/tgl";
 import IOSSpinner from "../../components/IOSSpinner";
 import { useState } from "react";
@@ -110,6 +111,8 @@ export default function LaporanJadwal() {
 
   return (
     <View style={styles.screen}>
+      <GlobalHeader title="Laporan Jadwal" subtitle="Capaian kunjungan bulanan & toko terlewat"
+        desktop={
       <View style={styles.topbar}>
         <TouchableOpacity onPress={back}><Text style={styles.backText}>‹ Kembali</Text></TouchableOpacity>
         <View style={styles.titleRow}>
@@ -133,6 +136,19 @@ export default function LaporanJadwal() {
           </TouchableOpacity>
         </View>
       </View>
+        }
+        aksi={<TombolHeader icon="download" label="Unduh Excel" disabled={busy} onPress={doExport} />}
+      >
+        <View style={styles.monthNav}>
+          <TouchableOpacity onPress={() => shiftMonth(-1)} style={styles.navArrow}>
+            <Text style={styles.navArrowText}>‹</Text>
+          </TouchableOpacity>
+          <Text style={styles.monthLabel}>{monthLabel(mk)}</Text>
+          <TouchableOpacity onPress={() => shiftMonth(1)} style={styles.navArrow}>
+            <Text style={styles.navArrowText}>›</Text>
+          </TouchableOpacity>
+        </View>
+      </GlobalHeader>
 
       {data === undefined ? (
         <View style={styles.center}><IOSSpinner size="large" color={C.primary} /></View>

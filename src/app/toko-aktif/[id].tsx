@@ -1,3 +1,4 @@
+import GlobalHeader from "../../components/GlobalHeader";
 import { tgl, tglJam } from "../../../convex/lib/tgl";
 import IOSSpinner from "../../components/IOSSpinner";
 import { useEffect, useState } from "react";
@@ -212,10 +213,8 @@ export default function TokoAktifDetail() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.topbar}>
-        <TouchableOpacity onPress={back}><Text style={styles.backText}>‹ Kembali</Text></TouchableOpacity>
-        <Text style={styles.title}>FU Toko</Text>
-      </View>
+      <GlobalHeader title="FU Toko"
+      />
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
         <Text style={styles.storeName}>{t.storeName}</Text>

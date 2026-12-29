@@ -1,3 +1,4 @@
+import GlobalHeader from "../components/GlobalHeader";
 import IOSSpinner from "../components/IOSSpinner";
 import { useEffect, useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, FlatList, Modal, Alert, ScrollView } from "react-native";
@@ -149,15 +150,10 @@ export default function KelolaAkun() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.topbar}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <AppIcon name="back" size={16} color={RED} style={{ marginRight: 4 }} />
-          <Text style={styles.backText}>Kembali</Text>
-        </TouchableOpacity>
+      <GlobalHeader title="Kelola Akun" subtitle="Kelola akun sales lapangan & telemarketing"
+      >
         <View style={styles.headRow}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.title}>Kelola Akun</Text>
-            <Text style={styles.meta}>Kelola akun sales lapangan & telemarketing</Text>
           </View>
           <TouchableOpacity style={styles.addBtn} onPress={() => setShowAdd(true)}>
             <AppIcon name="plus" size={15} color="#fff" style={{ marginRight: 4 }} />
@@ -178,7 +174,7 @@ export default function KelolaAkun() {
             );
           })}
         </View>
-      </View>
+      </GlobalHeader>
 
       {rows === undefined ? (
         <View style={styles.center}><IOSSpinner size="large" color={RED} /></View>

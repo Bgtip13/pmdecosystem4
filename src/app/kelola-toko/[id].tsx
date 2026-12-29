@@ -1,3 +1,4 @@
+import GlobalHeader from "../../components/GlobalHeader";
 import { tglJam } from "../../../convex/lib/tgl";
 import IOSSpinner from "../../components/IOSSpinner";
 import { useEffect, useMemo, useState } from "react";
@@ -197,6 +198,8 @@ export default function EditToko() {
 
   return (
     <View style={styles.screen}>
+      <GlobalHeader title={canEdit ? "Edit Toko" : "Detail Toko"} subtitle={store.name}
+        desktop={
       <View style={styles.topbar}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <Text style={styles.backText}>‹ Kembali</Text>
@@ -219,6 +222,24 @@ export default function EditToko() {
           </View>
         </View>
       </View>
+        }
+      >
+        <View style={styles.headChips}>
+          <View style={[styles.chipTag, { backgroundColor: AREA_BG[store.area] ?? C.status.neutral.bg }]}>
+            <Text style={[styles.chipTagText, { color: AREA_TX[store.area] ?? C.inkMuted }]}>{store.area}</Text>
+          </View>
+          <View style={[styles.chipTag, { backgroundColor: store.status === "active" ? C.chip.success.bg : C.status.neutral.bg }]}>
+            <Text style={[styles.chipTagText, { color: store.status === "active" ? C.status.success.fg : C.inkMuted }]}>
+              {store.status === "active" ? "Aktif" : "Nonaktif"}
+            </Text>
+          </View>
+          <View style={[styles.chipTag, { backgroundColor: store.lat != null ? C.status.info.bg : C.warnTint }]}>
+            <Text style={[styles.chipTagText, { color: store.lat != null ? C.status.info.fg : C.status.warning.fg }]}>
+              {store.lat != null ? "Ada koordinat" : "Tanpa koordinat"}
+            </Text>
+          </View>
+        </View>
+      </GlobalHeader>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: canEdit ? 150 : 40 }} keyboardShouldPersistTaps="handled">
         {!canEdit ? (

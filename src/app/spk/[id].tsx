@@ -1,3 +1,4 @@
+import GlobalHeader from "../../components/GlobalHeader";
 import IOSSpinner from "../../components/IOSSpinner";
 import { useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Alert, Image, KeyboardAvoidingView, Platform } from "react-native";
@@ -131,6 +132,8 @@ export default function FollowUp() {
 
   return (
     <View style={styles.screen}>
+      <GlobalHeader title="Follow-up Piutang" subtitle={<>{task.storeName} • {task.area}</>}
+        desktop={
       <View style={styles.topbar}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <Text style={styles.backText}>‹ Kembali</Text>
@@ -138,6 +141,8 @@ export default function FollowUp() {
         <Text style={styles.title}>Follow-up Piutang</Text>
         <Text style={styles.meta}>{task.storeName} • {task.area}</Text>
       </View>
+        }
+      />
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <ScrollView

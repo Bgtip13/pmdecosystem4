@@ -1,3 +1,5 @@
+import Pilih from "../components/Pilih";
+import GlobalHeader from "../components/GlobalHeader";
 import { useState } from "react";
 import { FlatList, StyleSheet, TouchableOpacity, View } from "react-native";
 import { Text, TextInput } from "../components/AppText";
@@ -33,20 +35,11 @@ export default function PiutangSemua() {
 
   return (
     <View style={st.screen}>
-      <View style={st.topbar}>
-        <TouchableOpacity onPress={back}><Text style={st.back}>‹ Kembali</Text></TouchableOpacity>
-        <Text style={st.title}>Piutang Semua Area</Text>
-        <Text style={st.sub}>
-          {summary?.hasData ? `Sinkron ${fmtSynced(summary.syncedAt)}` : "Belum ada data — sinkronkan di menu Sinkronisasi Data"}
-        </Text>
-      </View>
+      <GlobalHeader title="Piutang Semua Area" subtitle={<>{summary?.hasData ? `Sinkron ${fmtSynced(summary.syncedAt)}` : "Belum ada data — sinkronkan di menu Sinkronisasi Data"}</>}
+      />
 
       <View style={st.filters}>
-        {FILTERS.map((f) => (
-          <TouchableOpacity key={f} style={[st.chip, area === f && st.chipOn]} onPress={() => setArea(f)}>
-            <Text style={[st.chipText, area === f && st.chipTextOn]}>{f === "ALL" ? "Semua" : f}</Text>
-          </TouchableOpacity>
-        ))}
+        <Pilih label="Area" value={area} onChange={(v) => setArea(v as any)} options={FILTERS.map((f) => [f, f === "ALL" ? "Semua" : f] as [string, string])} />
       </View>
       <View style={st.searchWrap}>
         <TextInput

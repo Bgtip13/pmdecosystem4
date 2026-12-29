@@ -1,3 +1,4 @@
+import PilihBanyak from "./PilihBanyak";
 // Tab Cek toko, Pending, dan Laporan. Hemat I/O: penjualan hanya dibaca untuk toko yang dibuka.
 import { tgl } from "../../convex/lib/tgl";
 import { useEffect, useState } from "react";
@@ -62,6 +63,7 @@ export default function CrmRekap({ tab, bisaIsi, isSuper }: { tab: "ringkas" | "
   const diArea: any[] = (orders ?? []).filter((o) => !area || o.area === area);
   const items = diArea.flatMap((o) => o.items.map((i: any) => ({ ...i, order: o, toko: o.toko })));
   const kurang = items.filter((i) => i.kurang > 0);
+  const tambahan = items.filter((i: any) => i.tambahan);
   const kelompok = (a: typeof items, kunci: (i: (typeof items)[number]) => string) => {
     const g = new Map<string, typeof items>();
     for (const i of a) g.set(kunci(i), [...(g.get(kunci(i)) ?? []), i]);
@@ -125,6 +127,7 @@ export default function CrmRekap({ tab, bisaIsi, isSuper }: { tab: "ringkas" | "
       {!diArea.length
         ? <View style={[kartu, { alignItems: "center", paddingVertical: 28 }]}><Text style={tebal}>Belum ada order</Text><Text style={redup}>Ubah tanggal atau area, lalu ketuk Tampilkan.</Text></View>
         : <View style={kartu}><Text style={redup}>{diArea.length} order dari {new Set(diArea.map((o) => o.toko)).size} toko</Text><Ringkas items={items} /></View>}
+      <Text style={{ color: C.ink, fontWeight: "700" }}>Tambahan (di luar order): {tambahan.reduce((t: number, i: any) => t + i.qty, 0)} qty • Rp {Math.round(tambahan.reduce((t: number, i: any) => t + i.qty * (i.harga ?? 0), 0)).toLocaleString("id-ID")}</Text>
       {tab === "ringkas" && teratas.length > 0 && <View style={kartu}>
         <Text style={tebal}>Toko paling banyak belum terpenuhi</Text>
         {teratas.map((x, n) => <View key={x.t} style={{ gap: 4, paddingVertical: 4 }}>
@@ -205,12 +208,12 @@ export function EditOrder({ order, selesai }: { order: any; selesai: () => void 
   const ubah = useMutation(api.orderCrm.ubah);
   const kamus = useQuery(api.orderCrm.kamus, {});
   const [tanggal, setTanggal] = useState<string>(order.tanggal);
-  const [baris, setBaris] = useState<{ k: number; barang: string; qty: string }[]>(() => order.items.map((i: any, k: number) => ({ k, barang: i.barang, qty: String(i.qty).replace(".", ",") })));
+  const [baris, setBaris] = useState<{ k: number; barang: string; qty: string; ket?: string; mix?: boolean }[]>(() => order.items.filter((i: any) => !i.tambahan).map((i: any, k: number) => ({ k, ket: i.ket as string | undefined, mix: !!i.mix, barang: i.barang, qty: String(i.qty).replace(".", ",") })));
   const [galat, setGalat] = useState("");
   const [sibuk, setSibuk] = useState(false);
-  const atur = (k: number, isi: { barang?: string; qty?: string }) => setBaris((a) => a.map((b) => (b.k === k ? { ...b, ...isi } : b)));
+  const atur = (k: number, isi: { barang?: string; qty?: string; ket?: string }) => setBaris((a) => a.map((b) => (b.k === k ? { ...b, ...isi } : b)));
   const simpan = async () => {
-    const items = baris.map((b) => ({ barang: b.barang, qty: Number(b.qty.replace(",", ".")) }));
+    const items = baris.map((b) => ({ barang: b.barang, qty: Number(b.qty.replace(",", ".")), ket: b.ket }));
     if (!items.length || items.some((i) => !i.barang || !(i.qty > 0))) return setGalat("Lengkapi barang dan qty di setiap baris.");
     setSibuk(true); setGalat("");
     try { await ubah({ id: order.id, tanggal, items }); selesai(); } catch (e: any) { setGalat(e.message); setSibuk(false); }
@@ -224,13 +227,15 @@ export function EditOrder({ order, selesai }: { order: any; selesai: () => void 
     <Text style={{ color: C.ink, fontWeight: "800" }}>Edit order {tgl(order.tanggal)}</Text>
     <View style={{ flexDirection: "row" }}><TombolTanggal label="Tanggal order" value={tanggal} onPick={setTanggal} /></View>
     {baris.map((b) => <View key={b.k} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-      <PilihBarang value={b.barang} raw="" kamus={kamus} onPick={(barang) => atur(b.k, { barang })} />
+      <PilihBarang value={b.barang} raw="" saranAwal={order.items.filter((i: any) => i.tambahan).map((i: any) => i.barang)} kamus={kamus} onPick={(barang) => atur(b.k, { barang })} />
       <TextInput value={b.qty} onChangeText={(qty) => atur(b.k, { qty })} keyboardType="numeric" placeholder="Qty" accessibilityLabel="Qty" style={{ width: 60, minHeight: 48, borderWidth: 1, borderColor: C.border, borderRadius: 12, paddingHorizontal: 10, color: C.ink }} />
       <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Hapus ${b.barang || "baris"}`} onPress={() => setBaris((a) => a.filter((x) => x.k !== b.k))} style={{ width: 40, height: 44, alignItems: "center", justifyContent: "center" }}>
         <AppIcon name="trash" size={20} color={C.status.danger.fg} />
       </TouchableOpacity>
     </View>)}
-    <View style={{ flexDirection: "row" }}>{tombol("+ Tambah barang", () => setBaris((a) => [...a, { k: Math.max(-1, ...a.map((x) => x.k)) + 1, barang: "", qty: "" }]))}</View>
+    {baris.filter((b) => b.mix).map((b) => <TextInput key={`ket${b.k}`} value={b.ket ?? ""} onChangeText={(ket) => atur(b.k, { ket })} placeholder={`Keterangan mix: ${b.barang}`} style={{ borderWidth: 1, borderColor: C.border, borderRadius: 12, padding: 10, color: C.ink }} />)}
+    <PilihBanyak katalog={kamus?.katalog} onPilih={(x) => setBaris((a) => { const m = Math.max(-1, ...a.map((y) => y.k)); return [...a, ...x.map((barang, n) => ({ k: m + 1 + n, barang, qty: "" }))]; })} />
+    <View style={{ flexDirection: "row", gap: 8 }}>{tombol("Urutkan A–Z", () => setBaris((a) => [...a].sort((x, y) => x.barang.localeCompare(y.barang))))}{tombol("+ Tambah barang", () => setBaris((a) => [...a, { k: Math.max(-1, ...a.map((x) => x.k)) + 1, barang: "", qty: "" }]))}</View>
     {!!galat && <Text style={{ color: C.status.danger.fg, fontSize: 12 }}>{galat}</Text>}
     <View style={{ flexDirection: "row", gap: 8 }}>
       {tombol("Batal", selesai)}

@@ -1,3 +1,4 @@
+import GlobalHeader from "../../components/GlobalHeader";
 import IOSSpinner from "../../components/IOSSpinner";
 import { useEffect, useState } from "react";
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
@@ -129,6 +130,8 @@ export default function StoreDetail() {
 
   return (
     <View style={styles.screen}>
+      <GlobalHeader title="Detail Toko"
+        desktop={
       <View style={styles.topbar}>
         <TouchableOpacity
           onPress={() => { if (router.canGoBack()) router.back(); else router.replace("/jadwal"); }}
@@ -137,6 +140,8 @@ export default function StoreDetail() {
           <Text style={styles.backText}>‹ Kembali</Text>
         </TouchableOpacity>
       </View>
+        }
+      />
 
       {store === undefined ? (
         <View style={styles.center}><IOSSpinner size="large" color={C.primary} /></View>

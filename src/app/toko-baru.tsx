@@ -1,3 +1,4 @@
+import GlobalHeader from "../components/GlobalHeader";
 import IOSSpinner from "../components/IOSSpinner";
 import { useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Alert, Platform, Linking } from "react-native";
@@ -125,10 +126,14 @@ export default function TokoBaru() {
 
   return (
     <View style={styles.screen}>
+      <GlobalHeader title="Daftarkan Toko Baru"
+        desktop={
       <View style={styles.topbar}>
         <TouchableOpacity onPress={() => router.back()}><Text style={styles.backText}>‹ Kembali</Text></TouchableOpacity>
         <Text style={styles.title}>Daftarkan Toko Baru</Text>
       </View>
+        }
+      />
 
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 60 }}>
         <Text style={styles.label}>Nama toko *</Text>

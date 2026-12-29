@@ -1,3 +1,4 @@
+import GlobalHeader from "../components/GlobalHeader";
 import IOSSpinner from "../components/IOSSpinner";
 import { useEffect, useState } from "react";
 import { View, ScrollView, TouchableOpacity, StyleSheet } from "react-native";
@@ -89,13 +90,8 @@ export default function LaporanPcp() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.topbar}>
-        <TouchableOpacity onPress={() => { if (router.canGoBack()) router.back(); else router.replace("/spv"); }}>
-          <Text style={styles.backText}>‹ Kembali</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>PCP Bulanan</Text>
-        <Text style={styles.sub}>Pencapaian Bulanan • {data ? new Date(data.fetchedAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : ""}</Text>
-      </View>
+      <GlobalHeader title="PCP Bulanan" subtitle={<>Pencapaian Bulanan • {data ? new Date(data.fetchedAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : ""}</>}
+      />
 
       <View style={styles.chips}>
         {viewer?.role === "supervisor" ? (

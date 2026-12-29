@@ -1,3 +1,4 @@
+import Pilih from "./Pilih";
 import { useEffect, useMemo, useState } from "react";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -82,10 +83,10 @@ export default function PetaKunjungan() {
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <View style={{ padding: 12, gap: 8 }}>
         {deret([chip("toko", "Semua toko", mode === "toko", () => setMode("toko")), chip("rute", "Rute kunjungan", mode === "rute", () => setMode("rute"))])}
-        {info?.semua && deret(["ALL", "SOLO", "DIY", "SEMARANG"].map((a) => chip(a, a === "ALL" ? "Semua Area" : a, area === a, () => setArea(a))))}
+        {info?.semua && <View style={{ flexDirection: "row" }}><Pilih label="Area" value={area} onChange={setArea} options={[["ALL", "Semua Area"], ["SOLO", "SOLO"], ["DIY", "DIY"], ["SEMARANG", "SEMARANG"]]} /></View>}
         {mode === "toko" ? <SearchBar value={cari} onChangeText={setCari} placeholder="Cari toko di peta" /> : (
           <>
-            {deret(daftar.map((s) => chip(String(s.id), s.nama, s.id === salesId, () => setPilih(s.id))))}
+            <View style={{ flexDirection: "row" }}><Pilih label="Sales" value={String(salesId ?? "")} onChange={(v) => setPilih(daftar.find((x) => String(x.id) === v)?.id as any)} options={daftar.map((x) => [String(x.id), x.nama] as [string, string])} /></View>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
               {chip("prev", "‹", false, () => setGeser(geser - 1))}
               <Text style={{ color: C.ink, fontWeight: "700" }}>{geser === 0 ? "Hari ini" : hari(geser)}</Text>

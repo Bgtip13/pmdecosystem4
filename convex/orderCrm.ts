@@ -3,8 +3,8 @@ import { internal } from "./_generated/api";
 import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { akses } from "./produk";
-import { parseMessage, priceAt, type Sale } from "./lib/orderEngine";
-import { frasaDari, sarankan } from "./lib/saranBarang";
+import { priceAt, type Sale } from "./lib/orderEngine";
+import { frasaDari } from "./lib/saranBarang";
 import { ALASAN, alokasi, geserHari, hariKirimAkhir, hariIniWIB } from "./lib/orderSupply";
 
 async function boleh(ctx: any, tokoKey?: string) {
@@ -14,7 +14,8 @@ async function boleh(ctx: any, tokoKey?: string) {
   if (!a || !userId || me?.permDenied?.includes(me?.role === "telemarketing" ? "menu:spk-orderan" : "menu:crm-order") || (tokoKey && !a.semuaArea && !tokoKey.startsWith(a.area + "||")))
     throw new Error("Tidak punya akses CRM Orderan.");
   if (me?.role === "field") throw new Error("Tidak punya akses CRM Orderan.");
-  return { ...a, userId, role: me.role as string, nama: (me.name ?? "") as string };
+  // Telemarketing selalu dibatasi ke areanya sendiri.
+  return { ...a, semuaArea: me.role === "telemarketing" ? false : a.semuaArea, userId, role: me.role as string, nama: (me.name ?? "") as string };
 }
 
 // Input, rapikan, dan hapus order: hanya supervisor.
@@ -79,16 +80,6 @@ export const harga = query({
   },
 });
 
-export const rapikan = query({
-  args: { pesan: v.string() },
-  handler: async (ctx, { pesan }) => {
-    await supervisor(ctx);
-    const { katalog, belajar } = await kamusBarang(ctx);
-    return parseMessage(pesan).map((l) => ({ raw: l.raw, qty: l.qty, barang: sarankan(l.name, katalog, belajar).barang }));
-  },
-});
-
-// Katalog + hafalan dikirim sekali ke HP; saran dihitung di HP (tidak membaca server tiap ketikan).
 export const kamus = query({
   args: {},
   handler: async (ctx) => { await supervisor(ctx); return kamusBarang(ctx); },
@@ -97,15 +88,26 @@ export const kamus = query({
 // Realisasi disimpan di order, dihitung hanya saat order disimpan dan setelah sinkron penjualan.
 async function segarkan(ctx: any, tokoKey: string, hari: number) {
   const dari = geserHari(hariIniWIB(), -hari);
-  const orders: any[] = await ctx.db.query("order_crm").withIndex("by_toko", (q: any) => q.eq("tokoKey", tokoKey).gte("tanggal", geserHari(dari, -7))).collect();
-  if (!orders.length) return;
+  const semua: any[] = await ctx.db.query("order_crm").withIndex("by_toko", (q: any) => q.eq("tokoKey", tokoKey).gte("tanggal", geserHari(dari, -7))).collect();
+  if (!semua.length) return;
+  // Baris (Tambahan) disusun ulang tiap kali; alokasi hanya untuk baris yang benar-benar diorder.
+  const orders = semua.filter((o) => !o.batal).map((o) => ({ ...o, asal: o.items, items: o.items.filter((i: any) => !i.tambahan) }));
   const sales = await penjualan(ctx, tokoKey, orders.flatMap((o) => [o.tanggal.slice(0, 7), hariKirimAkhir(o.tanggal).slice(0, 7)]));
   const alok = alokasi(orders, sales);
+  const sudah = new Set<string>(); // tambahan cukup dicatat di satu order per tanggal
   for (const o of orders) {
     // Order pada 7 hari konteks hanya ikut alokasi, tidak ditulis ulang.
     if (o.tanggal < dari) continue;
     const items = o.items.map((i: any, n: number) => ({ ...i, ada: alok.get(`${o._id}#${n}`) ?? 0 }));
-    if (JSON.stringify(items) !== JSON.stringify(o.items)) await ctx.db.patch(o._id, { items });
+    const dipesan = new Set(orders.filter((x) => x.tanggal === o.tanggal).flatMap((x) => x.items.map((i: any) => i.barang)));
+    const jual = new Map<string, { qty: number; rp: number }>();
+    if (!sudah.has(o.tanggal)) for (const s of sales) if (s.date === o.tanggal && !dipesan.has(s.productId)) {
+      const j = jual.get(s.productId) ?? { qty: 0, rp: 0 };
+      jual.set(s.productId, { qty: j.qty + s.qty, rp: j.rp + s.amount });
+    }
+    sudah.add(o.tanggal);
+    for (const [barang, j] of jual) if (j.qty > 0) items.push({ barang, qty: j.qty, ada: j.qty, harga: Math.round(j.rp / j.qty), estimasi: false, tambahan: true });
+    if (JSON.stringify(items) !== JSON.stringify(o.asal)) await ctx.db.patch(o._id, { items });
   }
 }
 
@@ -139,7 +141,7 @@ export const perluSinkron = query({
 
 export const simpan = mutation({
   args: { tokoKey: v.string(), toko: v.string(), tanggal: v.string(), pesan: v.string(), paksa: v.boolean(),
-    items: v.array(v.object({ barang: v.string(), qty: v.number(), raw: v.optional(v.string()), mix: v.optional(v.boolean()) })) },
+    items: v.array(v.object({ barang: v.string(), qty: v.number(), raw: v.optional(v.string()), mix: v.optional(v.boolean()), ket: v.optional(v.string()) })) },
   handler: async (ctx, { paksa, ...a }) => {
     const me = await supervisor(ctx, a.tokoKey);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(a.tanggal) || !a.items.length || a.items.some((i) => !i.barang || !(i.qty > 0)))
@@ -173,12 +175,12 @@ export const simpan = mutation({
 
 // Edit tanggal & barang order (supervisor). Harga lama dipertahankan bila tanggal dan barang tidak berubah.
 export const ubah = mutation({
-  args: { id: v.id("order_crm"), tanggal: v.string(), items: v.array(v.object({ barang: v.string(), qty: v.number() })) },
+  args: { id: v.id("order_crm"), tanggal: v.string(), items: v.array(v.object({ barang: v.string(), qty: v.number(), ket: v.optional(v.string()) })) },
   handler: async (ctx, { id, tanggal, items }) => {
     const o = await ctx.db.get(id);
     if (!o) throw new Error("Order tidak ditemukan.");
     await supervisor(ctx, o.tokoKey);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal) || tanggal > hariIniWIB() || !items.length || items.some((i) => !i.barang || !(i.qty > 0)))
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal) || !items.length || items.some((i) => !i.barang || !(i.qty > 0)))
       throw new Error("Tanggal, barang, dan qty wajib benar.");
     const tetap = tanggal === o.tanggal;
     const sisa = [...o.items];
@@ -191,7 +193,7 @@ export const ubah = mutation({
     const est = await estimasiHarga(ctx, items.filter((_, n) => !lama[n] && harga[n] == null).map((i) => i.barang), tanggal);
     const baru = items.map((i, n) => {
       const l = lama[n];
-      if (l) return { ...l, qty: i.qty };
+      if (l) return { ...l, qty: i.qty, ket: i.ket };
       const asal = o.items.find((x) => x.barang === i.barang);
       if (asal) i = { ...i, raw: asal.raw, mix: asal.mix } as typeof i;
       const p = harga[n] ?? est.get(i.barang);
@@ -262,6 +264,25 @@ export const hitungUlang = mutation({
   },
 });
 
+// Batalkan / aktifkan lagi satu order, catatan, dan pindah nama toko.
+export const aturOrder = mutation({
+  args: { id: v.id("order_crm"), batal: v.optional(v.boolean()), catatan: v.optional(v.string()), toko: v.optional(v.object({ tokoKey: v.string(), toko: v.string() })) },
+  handler: async (ctx, { id, batal, catatan, toko }) => {
+    const o = await ctx.db.get(id);
+    if (!o) throw new Error("Order tidak ditemukan.");
+    await supervisor(ctx, o.tokoKey);
+    const isi: any = {};
+    if (batal !== undefined) isi.batal = batal;
+    if (catatan !== undefined) isi.catatan = catatan.trim().slice(0, 500);
+    if (toko && toko.tokoKey !== o.tokoKey) {
+      const me: any = await supervisor(ctx, toko.tokoKey);
+      Object.assign(isi, toko, me.area ? { area: me.area } : {});
+    }
+    await ctx.db.patch(id, isi);
+    for (const tokoKey of new Set([o.tokoKey, toko?.tokoKey ?? o.tokoKey])) await ctx.scheduler.runAfter(0, internal.orderCrm.segarkanToko, { tokoKey, hari: 31 });
+  },
+});
+
 export const hapusBarang = mutation({
   args: { id: v.id("order_crm"), n: v.number() },
   handler: async (ctx, { id, n }) => {
@@ -301,8 +322,8 @@ async function hitung(ctx: any, dari: string, sampai: string, tokoKey?: string) 
     : me.semuaArea
     ? ctx.db.query("order_crm").withIndex("by_tanggal", (q: any) => q.gte("tanggal", awal).lte("tanggal", sampai))
     : ctx.db.query("order_crm").withIndex("by_area", (q: any) => q.eq("area", me.area).gte("tanggal", awal).lte("tanggal", sampai))
-  ).collect();
-  const orders = semua.filter((o) => o.tanggal >= dari);
+  ).filter((q: any) => q.neq(q.field("batal"), true)).collect();
+  const orders = semua.filter((o) => o.tanggal >= dari && !o.batal);
   const bisa = await cekSinkron(ctx);
   return orders.map((o) => ({
     id: o._id, toko: o.toko as string, area: o.area as string, tanggal: o.tanggal as string,

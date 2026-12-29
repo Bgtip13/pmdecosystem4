@@ -1,3 +1,4 @@
+import GlobalHeader from "../components/GlobalHeader";
 import IOSSpinner from "../components/IOSSpinner";
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from "react-native";
 import { useRouter } from "expo-router";
@@ -59,6 +60,8 @@ export default function SpvHub() {
 
   return (
     <View style={styles.screen}>
+      <GlobalHeader title="Menu Supervisor" subtitle="Kelola semua aktivitas di sini"
+        desktop={
       <View style={styles.topbar}>
         <TouchableOpacity onPress={() => { if (router.canGoBack()) router.back(); else router.replace("/beranda"); }} style={styles.backBtn}>
           <Text style={styles.backText}>‹ Kembali</Text>
@@ -67,6 +70,8 @@ export default function SpvHub() {
         <Text style={styles.title}>Menu Supervisor</Text>
         <Text style={styles.meta}>Halo, {viewer.name} — kelola semua aktivitas di sini</Text>
       </View>
+        }
+      />
 
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 130 }}>
         <MenuSections sections={sections} badges={{ approval: approvalCount }} onPress={goTo} />

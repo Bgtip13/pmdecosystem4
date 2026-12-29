@@ -1,3 +1,4 @@
+import GlobalHeader from "../components/GlobalHeader";
 import { useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert } from "react-native";
 import { useRouter } from "expo-router";
@@ -46,12 +47,16 @@ export default function GantiPassword() {
 
   return (
     <View style={styles.screen}>
+      <GlobalHeader title="Ganti Password"
+        desktop={
       <View style={styles.topbar}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <Text style={styles.backText}>‹ Kembali</Text>
         </TouchableOpacity>
         <Text style={styles.title}>Ganti Password</Text>
       </View>
+        }
+      />
 
       <View style={{ padding: 16 }}>
         <View style={styles.card}>

@@ -1,7 +1,8 @@
+import GlobalHeader from "../components/GlobalHeader";
 import { tglJam } from "../../convex/lib/tgl";
 import IOSSpinner from "../components/IOSSpinner";
 import { useEffect, useState } from "react";
-import { View, ScrollView, TouchableOpacity, StyleSheet } from "react-native";
+import { View, ScrollView, TouchableOpacity, StyleSheet, BackHandler } from "react-native";
 import { Text, TextInput } from "../components/AppText";
 import { useRouter } from "expo-router";
 import { useAction, useQuery } from "convex/react";
@@ -70,6 +71,12 @@ export default function LaporanProduk() {
   );
 
 
+  // Back Android: mundur satu tingkat di dalam laporan dulu.
+  useEffect(() => {
+    const h = BackHandler.addEventListener("hardwareBackPress", () => { if (!mode) return false; kembali(); return true; });
+    return () => h.remove();
+  });
+
   const kembali = () => {
     if (mode === "produk") {
       if (pbarang) setPbarang(null);
@@ -97,13 +104,8 @@ export default function LaporanProduk() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.topbar}>
-        <TouchableOpacity onPress={kembali}>
-          <Text style={styles.backText}>‹ Kembali</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>Produk per Toko</Text>
-        <Text style={styles.sub}>{updatedText || "Cari per toko atau per produk"}</Text>
-      </View>
+      <GlobalHeader title="Produk per Toko" subtitle={updatedText || "Cari per toko atau per produk"}
+      />
 
       {/* Jejak pilihan — ketuk untuk kembali ke langkah itu */}
       {mode === "toko" && toko && (

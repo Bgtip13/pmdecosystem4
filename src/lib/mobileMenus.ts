@@ -71,7 +71,7 @@ export function spkSections(C: Colors, role?: string | null): MobileMenuSection[
 
   const kerja: MobileMenuItem[] = [];
   if (tele || role === "supervisor") kerja.push({ key: "spk-orderan", label: "SPK Orderan", icon: "clipboard", color: C.cyan, bg: C.cyanSoft, to: "/spk-orderan" });
-  if (sup || owner) kerja.push({ key: "crm-order", label: "CRM Orderan", icon: "clipboard", color: C.cyan, bg: C.cyanSoft, to: "/crm-order" });
+  if (sup || owner || tele) kerja.push({ key: "crm-order", label: "CRM Orderan", icon: "clipboard", color: C.cyan, bg: C.cyanSoft, to: "/crm-order" });
   if (!owner && !field) {
     kerja.unshift({ key: "admin", label: "SPK Admin", icon: "clipboard", color: C.chip.warning.fg, bg: C.chip.warning.bg, to: "/spk?sec=admin", badgeKey: "spkAdmin" });
     kerja.push({ key: "toko", label: "FU Toko", icon: "phone", color: C.chip.danger.fg, bg: C.chip.danger.bg, to: "/toko-aktif", badgeKey: "fuToko" });

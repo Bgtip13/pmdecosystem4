@@ -1,3 +1,4 @@
+import GlobalHeader from "../../components/GlobalHeader";
 import IOSSpinner from "../../components/IOSSpinner";
 import { useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Alert } from "react-native";
@@ -49,6 +50,8 @@ export default function NewChat() {
 
   return (
     <View style={styles.screen}>
+      <GlobalHeader title="Chat Baru" subtitle={isSuper ? "Supervisor: pilih beberapa orang untuk buat grup." : "Pilih 1 orang (supervisor / se-area)."}
+        desktop={
       <View style={styles.topbar}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <AppIcon name="back" size={16} color={C.primary} style={{ marginRight: 4 }} />
@@ -59,6 +62,8 @@ export default function NewChat() {
           {isSuper ? "Supervisor: pilih beberapa orang untuk buat grup." : "Pilih 1 orang (supervisor / se-area)."}
         </Text>
       </View>
+        }
+      />
 
       {contacts === undefined ? (
         <View style={styles.center}><IOSSpinner size="large" color={C.primary} /></View>

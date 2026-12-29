@@ -1,3 +1,4 @@
+import GlobalHeader from "../components/GlobalHeader";
 import { tgl, tglJam } from "../../convex/lib/tgl";
 import IOSSpinner from "../components/IOSSpinner";
 import { useState } from "react";
@@ -241,12 +242,8 @@ export default function SpvApproval() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.topbar}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <Text style={styles.backText}>‹ Kembali</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>Pusat Persetujuan</Text>
-        <Text style={styles.meta}>Keputusan langsung tercatat di audit & dikirim ke pengaju.</Text>
+      <GlobalHeader title="Pusat Persetujuan" subtitle="Keputusan langsung tercatat di audit & dikirim ke pengaju."
+      >
 
         <View style={styles.tabs}>
           <TouchableOpacity
@@ -268,7 +265,7 @@ export default function SpvApproval() {
             </Text>
           </TouchableOpacity>
         </View>
-      </View>
+      </GlobalHeader>
 
       {tab === "jadwal" ? (
         jadwalLoading ? (

@@ -1,3 +1,4 @@
+import GlobalHeader from "../components/GlobalHeader";
 import { tgl, tglTeks } from "../../convex/lib/tgl";
 import IOSSpinner from "../components/IOSSpinner";
 import { View, Text, TouchableOpacity, StyleSheet, SectionList, Alert } from "react-native";
@@ -83,21 +84,15 @@ export default function Notifikasi() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.topbar}>
-        <TouchableOpacity onPress={() => { if (router.canGoBack()) router.back(); else router.replace("/beranda"); }}>
-          <Text style={styles.backText}>‹ Kembali</Text>
-        </TouchableOpacity>
-
-        <View style={styles.headRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.title}>Notifikasi</Text>
-            <Text style={styles.sub}>
-              {rows === undefined
+      <GlobalHeader title="Notifikasi" subtitle={<>{rows === undefined
                 ? "Memuat…"
                 : unread > 0
                   ? `${unread} belum dibaca dari ${list.length} pesan`
-                  : `Semua sudah dibaca • ${list.length} pesan`}
-            </Text>
+                  : `Semua sudah dibaca • ${list.length} pesan`}</>}
+      >
+
+        <View style={styles.headRow}>
+          <View style={{ flex: 1 }}>
           </View>
           {unread > 0 ? (
             <View style={styles.headBadge}><Text style={styles.headBadgeText}>{unread}</Text></View>
@@ -108,7 +103,7 @@ export default function Notifikasi() {
             </TouchableOpacity>
           ) : null}
         </View>
-      </View>
+      </GlobalHeader>
 
       {rows === undefined ? (
         <View style={styles.center}><IOSSpinner size="large" color={C.primary} /></View>

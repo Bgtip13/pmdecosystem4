@@ -1,3 +1,5 @@
+import Pilih from "../../components/Pilih";
+import GlobalHeader, { TombolHeader } from "../../components/GlobalHeader";
 import { tgl } from "../../../convex/lib/tgl";
 import IOSSpinner from "../../components/IOSSpinner";
 import { useState } from "react";
@@ -402,6 +404,8 @@ export default function JadwalList() {
 
   return (
     <View style={styles.screen}>
+      <GlobalHeader title="SPK Jadwal" subtitle={`${done + ongoing} dari ${total} toko sudah dikunjungi · ${persen}%`}
+        desktop={
       <View style={styles.topbar}>
         <View style={styles.titleRow}>
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -462,6 +466,49 @@ export default function JadwalList() {
           </View>
         ) : null}
       </View>
+        }
+        aksi={isSuper ? <TombolHeader icon="download" label="Unduh laporan jadwal" onPress={() => router.push("/jadwal/laporan" as any)} /> : null}
+      >
+        {/* ===== Pemilih tanggal: panah ‹ › + ketuk untuk kalender ===== */}
+        <View style={styles.dateRow}>
+          <TouchableOpacity style={styles.arrowBtn} onPress={() => shiftDay(-1)}>
+            <Text style={styles.arrowBtnText}>‹</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.dateBtn} onPress={() => setCalOpen(true)} activeOpacity={0.85}>
+            <AppIcon name="calendar" size={16} color={C.primary} style={{ marginRight: 8 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.dateBtnText}>{fmtShort(dk)}</Text>
+              <Text style={styles.dateBtnSub}>
+                {dk === todayKeyWIB() ? "Hari ini" : fmtTanggal(dk)}
+              </Text>
+            </View>
+            <Text style={styles.dateBtnHint}>Ubah</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.arrowBtn} onPress={() => shiftDay(1)}>
+            <Text style={styles.arrowBtnText}>›</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* ===== Aksi: susun jadwal sendiri · tambah toko di luar jadwal (dua jalur terpisah) ===== */}
+        {canAdd ? (
+          <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
+            <TouchableOpacity
+              style={[styles.addBtn, { flex: 1, marginTop: 0, backgroundColor: C.primary, borderColor: C.primary }]}
+              onPress={() => router.push("/jadwal/susun" as any)}
+              activeOpacity={0.85}
+            >
+              <AppIcon name="calendar" size={15} color={C.onPrimary} style={{ marginRight: 6 }} />
+              <Text style={[styles.addBtnText, { color: C.onPrimary }]}>Susun Jadwal</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.addBtn, { flex: 1, marginTop: 0 }]} onPress={() => router.push("/jadwal/luar" as any)} activeOpacity={0.85}>
+              <AppIcon name="plus" size={15} color={C.status.danger.fg} style={{ marginRight: 6 }} />
+              <Text style={styles.addBtnText}>Toko luar jadwal</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+      </GlobalHeader>
 
       <View style={styles.statRow}>
         <Stat label="TOTAL" value={total} />
@@ -502,32 +549,10 @@ export default function JadwalList() {
       ) : null}
 
       {/* ===== Filter status + area ===== */}
-      <View style={styles.filterWrap}>
-        <View style={styles.chipRow}>
-          {FILTERS.map((f) => (
-            <Chip
-              key={f.key}
-              label={f.key === "ALL" ? `${f.label} (${countBy.ALL})` : `${f.label} (${countBy[f.key] ?? 0})`}
-              on={statusFilter === f.key}
-              onPress={() => setStatusFilter(f.key)}
-            />
-          ))}
-        </View>
-        {!isField ? (
-          <View style={styles.chipRow}>
-            <Chip label="Semua area" on={area === AREA_ALL} onPress={() => setArea(AREA_ALL)} />
-            {AREAS.map((a) => (
-              <Chip key={a} label={a} on={area === a} onPress={() => setArea(a)} />
-            ))}
-            {missingCount > 0 ? (
-              <Chip
-                label={`Belum terhubung (${missingCount})`}
-                on={onlyMissing}
-                onPress={() => setOnlyMissing((v) => !v)}
-              />
-            ) : null}
-          </View>
-        ) : null}
+      <View style={[styles.filterWrap, { flexDirection: "row", flexWrap: "wrap", gap: 8 }]}>
+        <Pilih label="Status" value={statusFilter} onChange={(v) => setStatusFilter(v as any)} options={FILTERS.map((f) => [f.key, `${f.label} (${countBy[f.key] ?? 0})`] as [string, string])} />
+        {!isField ? <Pilih label="Area" value={area} onChange={(v) => setArea(v as any)} options={[[AREA_ALL, "Semua area"], ...AREAS.map((a) => [a, a] as [string, string])]} /> : null}
+        {!isField && missingCount > 0 ? <Chip label={`Belum terhubung (${missingCount})`} on={onlyMissing} onPress={() => setOnlyMissing((v) => !v)} /> : null}
       </View>
 
       {/* ← sambungkan otomatis (supervisor/owner) — tanpa buka satu-satu */}

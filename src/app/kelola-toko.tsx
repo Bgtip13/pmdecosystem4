@@ -1,3 +1,5 @@
+import Pilih from "../components/Pilih";
+import GlobalHeader, { LencanaArea, TombolHeader } from "../components/GlobalHeader";
 import { tglJam } from "../../convex/lib/tgl";
 import IOSSpinner from "../components/IOSSpinner";
 import { useEffect, useState } from "react";
@@ -335,16 +337,11 @@ export default function KelolaToko() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.topbar}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <Text style={styles.backText}>‹ Kembali</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>Kelola Toko</Text>
-        <Text style={styles.meta}>
-          {isManager
+      <GlobalHeader title="Kelola Toko" subtitle={<>{isManager
             ? "Ketuk toko untuk edit data, koordinat & status"
-            : `Mode lihat • ${viewer?.area ?? "Semua Area"} — hanya supervisor yang bisa mengubah data`}
-        </Text>
+            : `Mode lihat • ${viewer?.area ?? "Semua Area"} — hanya supervisor yang bisa mengubah data`}</>}
+        aksi={isManager ? <TombolHeader icon="download" label="Ekspor CSV sesuai filter" disabled={exportBusy} onPress={doExport} /> : null}
+      >
 
         {isManager ? (
           <View style={styles.importRow}>
@@ -359,24 +356,6 @@ export default function KelolaToko() {
               <Text style={styles.importBtnPrimaryText}>{importBusy ? (importProg || "Memproses...") : "📥 Import Data"}</Text>
             </TouchableOpacity>
           </View>
-        ) : null}
-
-        {/* Unduh master toko — hanya supervisor, mengikuti filter aktif */}
-        {isManager ? (
-          <TouchableOpacity
-            style={[styles.exportBtn, exportBusy && { opacity: 0.6 }]}
-            onPress={doExport}
-            disabled={exportBusy}
-          >
-            <Text style={styles.exportBtnText}>
-              {exportBusy ? "Menyiapkan CSV…" : "⬇ Ekspor CSV (sesuai filter)"}
-            </Text>
-            <Text style={styles.exportBtnSub}>
-              {area === "ALL" ? "Semua area" : area}
-              {statusF === "ALL" ? " • semua status" : statusF === "active" ? " • aktif" : " • nonaktif"}
-              {debounced ? ` • cari “${debounced}”` : ""}
-            </Text>
-          </TouchableOpacity>
         ) : null}
 
         {/* ← BARU: kotak cari dengan tombol bersihkan */}
@@ -396,38 +375,12 @@ export default function KelolaToko() {
           ) : null}
         </View>
 
-        <View style={styles.chipRow}>
+        <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
           {showAreaChips
-            ? ["ALL", "SOLO", "DIY", "SEMARANG"].map((a) => {
-                const on = area === a;
-                return (
-                  <TouchableOpacity key={a} style={[styles.chip, on && styles.chipActive]} onPress={() => setArea(a)}>
-                    <Text style={[styles.chipText, on && styles.chipTextActive]}>{a === "ALL" ? "Semua" : a}</Text>
-                  </TouchableOpacity>
-                );
-              })
-            : (
-              <View style={[styles.chip, styles.chipActive]}>
-                <Text style={[styles.chipText, styles.chipTextActive]}>{viewer?.area ?? "-"}</Text>
-              </View>
-            )}
+            ? <Pilih label="Area" value={area} onChange={(v) => setArea(v as any)} options={[["ALL", "Semua"], ["SOLO", "SOLO"], ["DIY", "DIY"], ["SEMARANG", "SEMARANG"]]} />
+            : <LencanaArea area={viewer?.area ?? "-"} />}
+          <Pilih label="Status" value={statusF} onChange={(v) => setStatusF(v as any)} options={(["ALL", "active", "disabled"] as const).map((k) => [k, `${k === "ALL" ? "Semua status" : k === "active" ? "Aktif" : "Nonaktif"}${rows === undefined ? "" : ` (${countOf(k)})`}`] as [string, string])} />
         </View>
-
-        {/* ← BARU: filter status + ringkasan */}
-        <View style={styles.chipRow}>
-          {(["ALL", "active", "disabled"] as const).map((k) => {
-            const on = statusF === k;
-            return (
-              <TouchableOpacity key={k} style={[styles.chip, on && styles.chipStatusOn]} onPress={() => setStatusF(k)}>
-                <Text style={[styles.chipText, on && styles.chipTextActive]}>
-                  {k === "ALL" ? "Semua status" : k === "active" ? "Aktif" : "Nonaktif"}
-                  {rows === undefined ? "" : ` (${countOf(k)})`}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
         <Text style={styles.summary}>
           {rows === undefined
             ? "Memuat..."
@@ -442,7 +395,7 @@ export default function KelolaToko() {
             </TouchableOpacity>
           </View>
         ) : null}
-      </View>
+      </GlobalHeader>
 
       {rows === undefined ? (
         <View style={styles.center}><IOSSpinner size="large" color={RED} /></View>

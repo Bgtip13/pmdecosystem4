@@ -1,6 +1,7 @@
+import GlobalHeader from "../components/GlobalHeader";
 import IOSSpinner from "../components/IOSSpinner";
 import { useEffect, useState } from "react";
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from "react-native";
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, BackHandler } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
@@ -87,6 +88,11 @@ export default function SpvPenilaian() {
   const now = monthKeyNow();
   const [mk, setMk] = useState(now);
   const [sel, setSel] = useState<{ kind: Kind; id: string } | null>(null);
+  // Back Android: tutup detail rapor dulu.
+  useEffect(() => {
+    const h = BackHandler.addEventListener("hardwareBackPress", () => { if (!sel) return false; setSel(null); return true; });
+    return () => h.remove();
+  }, [sel]);
   const [lst, setLst] = useState<ListState>(LIST_DEFAULT);
 
   const { data, prev, err, loading, reload } = useRapor(mk, boleh);
@@ -122,15 +128,8 @@ export default function SpvPenilaian() {
     const isField = sel?.kind === "field";
     return (
       <View style={s.screen}>
-        <View style={s.topbar}>
-          <TouchableOpacity onPress={() => setSel(null)}>
-            <Text style={s.back}>‹ Daftar sales</Text>
-          </TouchableOpacity>
-          <Text style={s.title}>{person.name}</Text>
-          <Text style={s.meta}>
-            {isField ? "Sales Field" : "Sales & Marketing (Telemarketing)"} • {person.area || "-"} • {monthLabel(mk)}
-          </Text>
-        </View>
+        <GlobalHeader title={person.name} subtitle={<>{isField ? "Sales Field" : "Sales & Marketing (Telemarketing)"} • {person.area || "-"} • {monthLabel(mk)}</>}
+        />
 
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120 }}>
           <SkorHero person={person} banding={bandingSkor(person, prev, isField ? "field" : "tele")} />
@@ -233,12 +232,10 @@ export default function SpvPenilaian() {
   // ===== DAFTAR SALES =====
   return (
     <View style={s.screen}>
-      <View style={s.topbar}>
-        <TouchableOpacity onPress={() => router.back()}><Text style={s.back}>‹ Kembali</Text></TouchableOpacity>
-        <Text style={s.title}>Rapor Bulanan Sales & Marketing</Text>
-        <Text style={s.meta}>Pilih nama untuk membuka rapor lengkap</Text>
+      <GlobalHeader title="Rapor Bulanan Sales & Marketing" subtitle="Pilih nama untuk membuka rapor lengkap"
+      >
         {monthBar}
-      </View>
+      </GlobalHeader>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120 }}>
         {err ? <Text style={s.err} onPress={reload}>{err} · ketuk untuk coba lagi</Text> : null}

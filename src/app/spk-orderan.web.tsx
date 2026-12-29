@@ -1,6 +1,6 @@
 import DesktopShell from "../components/desktop/DesktopShell";
-import CrmRekap from "../components/CrmRekap";
+import CrmDaftar from "../components/CrmDaftar";
 
 export default function Screen() {
-  return <DesktopShell active="spk" title="SPK Orderan"><CrmRekap tab="cek" bisaIsi isSuper={false} /></DesktopShell>;
+  return <DesktopShell active="spk" title="SPK Orderan"><CrmDaftar mode="spk" bisaIsi isSuper={false} /></DesktopShell>;
 }

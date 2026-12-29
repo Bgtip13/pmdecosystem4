@@ -1,3 +1,4 @@
+import GlobalHeader from "../components/GlobalHeader";
 import IOSSpinner from "../components/IOSSpinner";
 import { View, ScrollView, StyleSheet } from "react-native";
 import { Text } from "../components/AppText";
@@ -26,6 +27,8 @@ export default function Laporan() {
 
   return (
     <View style={styles.screen}>
+      <GlobalHeader title="Laporan" subtitle={isPpic ? "Belum ada laporan untuk akun ini" : "Pencapaian penjualan & target"}
+        desktop={
       <View style={styles.topbar}>
         <Text style={styles.brand}>PMD Ecosystem</Text>
         <Text style={styles.title}>Laporan</Text>
@@ -33,6 +36,8 @@ export default function Laporan() {
           {isPpic ? "Belum ada laporan untuk akun ini" : "Pencapaian penjualan & target"}
         </Text>
       </View>
+        }
+      />
 
       <ScrollView contentContainerStyle={styles.body}>
         {sections.length === 0 ? (

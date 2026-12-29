@@ -1,3 +1,4 @@
+import GlobalHeader from "../GlobalHeader";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   View, Text, TextInput, Pressable, ScrollView, StyleSheet, Image,
@@ -271,6 +272,20 @@ export default function DesktopShell({
 
       <View style={s.main}>
         {/* ===== Header ===== */}
+        {isMobile ? (
+          <GlobalHeader beranda={active === "beranda"} title={title} subtitle={subtitle}>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+              <Pressable style={web([s.iconBtn, { cursor: "pointer" }])} onPress={() => setDrawerOpen(true)} accessibilityLabel="Buka menu">
+                <AppIcon name="list" size={18} color={A.inkSoft} />
+              </Pressable>
+              <Pressable style={web([s.iconBtn, { cursor: "pointer" }])} onPress={toggleBell} accessibilityLabel="Notifikasi">
+                <AppIcon name="bell" size={17} color={A.inkSoft} />
+                {bellCount > 0 ? <View style={s.bellBadge}><Text style={s.bellBadgeText}>{bellCount > 9 ? "9+" : bellCount}</Text></View> : null}
+              </Pressable>
+              {right ? <View style={s.actions}>{right}</View> : null}
+            </View>
+          </GlobalHeader>
+        ) : (
         <View style={[s.header, width < 760 && { flexWrap: "wrap" }]}>
           {isMobile ? (
             <Pressable style={web([s.iconBtn, { cursor: "pointer" }])} onPress={() => setDrawerOpen(true)} accessibilityLabel="Buka menu">
@@ -306,6 +321,7 @@ export default function DesktopShell({
           </Pressable>
           {right ? <View style={s.actions}>{right}</View> : null}
         </View>
+        )}
 
         <ScrollView style={s.scroll} contentContainerStyle={s.body} showsVerticalScrollIndicator>
           <View style={s.bodyInner}>{children}</View>

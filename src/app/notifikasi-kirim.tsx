@@ -1,3 +1,4 @@
+import GlobalHeader from "../components/GlobalHeader";
 import IOSSpinner from "../components/IOSSpinner";
 import { useState } from "react";
 import { View, Text, TextInput, ScrollView, TouchableOpacity, StyleSheet, Alert } from "react-native";
@@ -63,6 +64,8 @@ export default function KirimNotifikasi() {
 
   return (
     <View style={styles.screen}>
+      <GlobalHeader title="Kirim Notifikasi" subtitle="Pilih penerima, lalu tulis pesan"
+        desktop={
       <View style={styles.topbar}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <Text style={styles.backText}>‹ Kembali</Text>
@@ -70,6 +73,8 @@ export default function KirimNotifikasi() {
         <Text style={styles.title}>Kirim Notifikasi</Text>
         <Text style={styles.sub}>Pilih penerima, lalu tulis pesan</Text>
       </View>
+        }
+      />
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120 }}>
         <Text style={styles.label}>PENERIMA *</Text>

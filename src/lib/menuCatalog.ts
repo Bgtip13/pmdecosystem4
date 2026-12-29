@@ -134,18 +134,6 @@ export const MENUS: MenuEntry[] = [
     section: "Penilaian & Pantau",
     roles: ["supervisor", ...OWNERISH],
   },
-  {
-    key: "live",
-    label: "Pantau Live",
-    desc: "Sales yang sedang berkunjung & yang belum mulai hari ini",
-    href: "/live",
-    icon: "eye",
-    emoji: "👀",
-    bg: "#F4EBFF",
-    fg: "#5B21B6",
-    section: "Penilaian & Pantau",
-    roles: ["supervisor", ...OWNERISH],
-  },
 
   // ===== Laporan =====
   {
@@ -198,7 +186,7 @@ export const MENUS: MenuEntry[] = [
   },
   {
     key: "crm-order", label: "CRM Orderan", desc: "Input order WhatsApp dan realisasinya", href: "/crm-order",
-    icon: "box", emoji: "🧾", bg: "#CFF9FE", fg: "#0E7490", section: "Laporan", roles: [...OWNERISH, "supervisor"],
+    icon: "box", emoji: "🧾", bg: "#CFF9FE", fg: "#0E7490", section: "Laporan", roles: [...OWNERISH, "supervisor", "telemarketing"],
   },
   {
     key: "spk-orderan", label: "SPK Orderan", desc: "Cek realisasi order dan isi alasan", href: "/spk-orderan",

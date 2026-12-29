@@ -1,3 +1,4 @@
+import GlobalHeader, { LencanaArea } from "../../components/GlobalHeader";
 import { tgl, tglJam } from "../../../convex/lib/tgl";
 import IOSSpinner from "../../components/IOSSpinner";
 import { useEffect, useState } from "react";
@@ -364,20 +365,12 @@ export default function JadwalKartu() {
   return (
     <View style={styles.screen}>
       {/* ===== HEADER ===== */}
-      <View style={styles.topbar}>
+      <GlobalHeader title="Detail SPK" subtitle={<>{s.salesId ? "Sales terjadwal" : "Sales belum dipetakan"} • {fmtTanggal(s.dateKey)}</>}
+        aksi={<LencanaArea area={s.area} />}
+      >
         <View style={styles.topRow}>
-          <TouchableOpacity onPress={back} hitSlop={8}>
-            <Text style={styles.backText}>‹ Kembali</Text>
-          </TouchableOpacity>
-          <View style={styles.areaBadge}>
-            <Text style={styles.areaBadgeText}>{s.area}</Text>
-          </View>
         </View>
-        <Text style={styles.title}>Detail SPK</Text>
-        <Text style={styles.meta}>
-          {s.salesId ? "Sales terjadwal" : "Sales belum dipetakan"} • {fmtTanggal(s.dateKey)}
-        </Text>
-      </View>
+      </GlobalHeader>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
         {/* ===== Kepala SPK (Hari / Tanggal / No. SPK + Check-In/Out) ===== */}

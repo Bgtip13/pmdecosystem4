@@ -1,3 +1,4 @@
+import GlobalHeader from "../../components/GlobalHeader";
 import IOSSpinner from "../../components/IOSSpinner";
 import { View, Text, TouchableOpacity, StyleSheet, FlatList } from "react-native";
 import { useRouter } from "expo-router";
@@ -53,6 +54,8 @@ export default function ChatList() {
 
   return (
     <View style={styles.screen}>
+      <GlobalHeader title="Chat" subtitle="Balas pesan & notifikasi"
+        desktop={
       <View style={styles.topbar}>
         <Text style={styles.brand}>PMD Ecosystem</Text>
         <View style={styles.titleRow}>
@@ -64,6 +67,16 @@ export default function ChatList() {
         </View>
         <Text style={styles.meta}>Balas pesan & notifikasi</Text>
       </View>
+        }
+      >
+        <View style={styles.titleRow}>
+          <TouchableOpacity style={styles.addBtn} onPress={() => router.push("/chat/new")}>
+            <AppIcon name="plus" size={15} color={C.onPrimary} style={{ marginRight: 4 }} />
+            <Text style={styles.addBtnText}>Baru</Text>
+          </TouchableOpacity>
+        </View>
+
+      </GlobalHeader>
 
       {rooms === undefined ? (
         <View style={styles.center}><IOSSpinner size="large" color={C.primary} /></View>

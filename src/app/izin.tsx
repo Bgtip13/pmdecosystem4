@@ -1,3 +1,5 @@
+import Pilih from "../components/Pilih";
+import GlobalHeader from "../components/GlobalHeader";
 import { tgl } from "../../convex/lib/tgl";
 import IOSSpinner from "../components/IOSSpinner";
 import { useState } from "react";
@@ -173,15 +175,14 @@ export default function Izin() {
   return (
     <View style={styles.screen}>
       {/* ===== Header + filter tanggal ===== */}
-      <View style={styles.topbar}>
-        <TouchableOpacity onPress={goBack}><Text style={styles.backText}>‹ Kembali</Text></TouchableOpacity>
-        <Text style={styles.title}>Izin Sales</Text>
+      <GlobalHeader title="Izin Sales"
+      >
         <View style={styles.dateNav}>
           <TouchableOpacity onPress={() => shiftDay(-1)} style={styles.dateArrow}><Text style={styles.dateArrowText}>‹</Text></TouchableOpacity>
           <Text style={styles.dateLabel}>{label}</Text>
           <TouchableOpacity onPress={() => shiftDay(1)} style={styles.dateArrow}><Text style={styles.dateArrowText}>›</Text></TouchableOpacity>
         </View>
-      </View>
+      </GlobalHeader>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 90 }} keyboardShouldPersistTaps="handled">
         {salesList === undefined ? (
@@ -193,61 +194,16 @@ export default function Izin() {
               <Text style={styles.cardTitle}>Tambah / Ubah Izin</Text>
 
               <Text style={styles.groupLabel}>SALES</Text>
-              <View style={styles.chipWrap}>
-                {rows.map((s: any) => {
-                  const on = salesId === String(s._id);
-                  const sv = savedOf(String(s._id));
-                  return (
-                    <TouchableOpacity
-                      key={s._id}
-                      style={[styles.aChip, on && styles.aChipOn]}
-                      onPress={() => pickSales(s)}
-                      disabled={formDisabled}
-                    >
-                      <Text style={[styles.aChipText, on && styles.aChipTextOn]}>
-                        {s.name}{s.area ? ` • ${s.area}` : ""}{sv ? " ✓" : ""}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+              <Pilih label="Sales" value={String(salesId ?? "")} onChange={(v) => { const x = rows.find((r: any) => String(r._id) === v); if (x && !formDisabled) pickSales(x); }} options={rows.map((x: any) => [String(x._id), `${x.name}${x.area ? ` • ${x.area}` : ""}${savedOf(String(x._id)) ? " ✓" : ""}`] as [string, string])} />
               {selectedSaved ? (
                 <Text style={styles.hint}>Sales ini sudah punya izin untuk {label} — menyimpan akan menggantinya.</Text>
               ) : null}
 
               <Text style={styles.groupLabel}>JENIS IZIN</Text>
-              <View style={styles.chipWrap}>
-                {TYPES.map((t) => {
-                  const on = type === t.key;
-                  return (
-                    <TouchableOpacity
-                      key={t.key}
-                      style={[styles.aChip, on && styles.aChipOn]}
-                      onPress={() => setType(t.key)}
-                      disabled={formDisabled}
-                    >
-                      <Text style={[styles.aChipText, on && styles.aChipTextOn]}>{t.label}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+              <Pilih label="Jenis izin" value={type} onChange={(v) => { if (!formDisabled) setType(v as any); }} options={TYPES.map((t) => [t.key, t.label] as [string, string])} />
 
               <Text style={styles.groupLabel}>KETERANGAN</Text>
-              <View style={styles.chipWrap}>
-                {SCOPES.map((sc) => {
-                  const on = scope === sc.key;
-                  return (
-                    <TouchableOpacity
-                      key={sc.key}
-                      style={[styles.aChip, on && styles.aChipOn]}
-                      onPress={() => setScope(sc.key)}
-                      disabled={formDisabled}
-                    >
-                      <Text style={[styles.aChipText, on && styles.aChipTextOn]}>{sc.label}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+              <Pilih label="Keterangan" value={scope} onChange={(v) => { if (!formDisabled) setScope(v as any); }} options={SCOPES.map((x) => [x.key, x.label] as [string, string])} />
 
               <Text style={styles.groupLabel}>CATATAN (OPSIONAL)</Text>
               <TextInput
@@ -333,16 +289,7 @@ export default function Izin() {
                   />
 
                   <Text style={styles.groupLabel}>BERLAKU UNTUK</Text>
-                  <View style={styles.chipWrap}>
-                    {["", "SOLO", "DIY", "SEMARANG"].map((a) => {
-                      const on = evArea === a;
-                      return (
-                        <TouchableOpacity key={a || "ALL"} style={[styles.aChip, on && styles.aChipOn]} onPress={() => setEvArea(a)} disabled={busy === "EVENT"}>
-                          <Text style={[styles.aChipText, on && styles.aChipTextOn]}>{a || "Semua area"}</Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
+                  <Pilih label="Area" value={evArea} onChange={(v) => { if (busy !== "EVENT") setEvArea(v as any); }} options={[["", "Semua area"], ["SOLO", "SOLO"], ["DIY", "DIY"], ["SEMARANG", "SEMARANG"]]} />
 
                   <TouchableOpacity
                     style={[styles.saveBtn, busy === "EVENT" && { opacity: 0.6 }]}

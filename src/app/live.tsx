@@ -1,3 +1,4 @@
+import GlobalHeader from "../components/GlobalHeader";
 import IOSSpinner from "../components/IOSSpinner";
 import { useEffect, useState } from "react";
 import { View, Text, FlatList, StyleSheet, TouchableOpacity } from "react-native";
@@ -93,6 +94,8 @@ export default function Live() {
 
   return (
     <View style={styles.screen}>
+      <GlobalHeader title="Live Monitor" subtitle={<>{activeCount} sales sedang di lapangan • ketuk sales untuk riwayatnya</>}
+        desktop={
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <AppIcon name="back" size={18} color={C.ink0} />
@@ -102,6 +105,11 @@ export default function Live() {
           <Text style={styles.subtitle}>{activeCount} sales sedang di lapangan • ketuk sales untuk riwayatnya</Text>
         </View>
       </View>
+        }
+      >
+        <View style={{ flex: 1 }}>
+        </View>
+      </GlobalHeader>
       <FlatList
         data={rows}
         keyExtractor={(r: any) => r.sales._id}

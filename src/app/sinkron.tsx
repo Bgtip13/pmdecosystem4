@@ -1,3 +1,4 @@
+import GlobalHeader from "../components/GlobalHeader";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useRouter } from "expo-router";
 import SinkronData from "../components/SinkronData";
@@ -10,13 +11,10 @@ export default function Sinkron() {
   const router = useRouter();
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <View style={[s.topbar, { backgroundColor: C.surfaceTint }]}>
-        <TouchableOpacity onPress={() => (router.canGoBack() ? router.back() : router.replace("/spv" as any))}>
-          <Text style={{ color: C.primary, fontSize: 15, fontWeight: "700" }}>‹ Kembali</Text>
-        </TouchableOpacity>
-        <Text style={[s.title, { color: C.ink }]}>Sinkronisasi Data</Text>
+      <GlobalHeader title="Sinkronisasi Data"
+      >
         <Text style={{ fontSize: 13, color: C.inkMuted }}>Data hanya berubah saat Anda menekan Sinkron</Text>
-      </View>
+      </GlobalHeader>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 130 }}>
         <SinkronData />
       </ScrollView>

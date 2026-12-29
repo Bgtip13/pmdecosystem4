@@ -1,3 +1,4 @@
+import GlobalHeader from "../components/GlobalHeader";
 import IOSSpinner from "../components/IOSSpinner";
 import { useState } from "react";
 import { View, TouchableOpacity, StyleSheet, ScrollView, Image, Alert } from "react-native";
@@ -132,10 +133,14 @@ export default function Akun() {
 
   return (
     <View style={styles.screen}>
+      <GlobalHeader title="Akun" subtitle="Profil dan pengaturan"
+        desktop={
       <View style={styles.topbar}>
         <Text style={styles.brand}>PMD Ecosystem</Text>
         <Text style={styles.title}>Akun</Text>
       </View>
+        }
+      />
 
       <ScrollView contentContainerStyle={styles.body}>
         {/* Profil */}

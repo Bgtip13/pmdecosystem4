@@ -144,7 +144,7 @@ export default function SupervisorHome() {
               sub={`${t.salesNotStarted} belum mulai • ${t.ongoingVisits} sedang berkunjung`}
               value={`${t.salesStarted}/${t.eligibleSales ?? t.activeSales}`}
               tone={t.salesNotStarted > 0 ? C.status.warning.fg : C.status.success.fg}
-              onPress={() => router.push("/live" as any)}
+              onPress={() => router.push("/spk?sec=riwayat" as any)}
             />
             <SummaryRow
               icon="clipboard"
@@ -186,7 +186,7 @@ export default function SupervisorHome() {
         items={[
           { icon: "store", label: "Kelola Toko", color: C.chip.info.fg, bg: C.chip.info.bg, to: "/kelola-toko" },
           { icon: "shield", label: "Menu SPV", color: C.chip.purple.fg, bg: C.chip.purple.bg, to: "/spv" },
-          { icon: "eye", label: "Pantau Live", color: C.chip.success.fg, bg: C.chip.success.bg, to: "/live" },
+          { icon: "eye", label: "Riwayat Kunjungan", color: C.chip.success.fg, bg: C.chip.success.bg, to: "/spk?sec=riwayat" },
           { icon: "calendar", label: "SPK Jadwal", color: C.chip.danger.fg, bg: C.chip.danger.bg, to: "/jadwal" },
         ]}
       />

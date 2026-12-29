@@ -727,8 +727,10 @@ export default defineSchema({
   order_belajar: defineTable({ frasa: v.string(), barang: v.string(), n: v.number() }).index("by_frasa", ["frasa", "barang"]),
   order_crm: defineTable({
     tokoKey: v.string(), toko: v.string(), area: v.string(), tanggal: v.string(), pesan: v.string(),
-    items: v.array(v.object({ barang: v.string(), qty: v.number(), harga: v.optional(v.number()), estimasi: v.optional(v.boolean()), ada: v.optional(v.number()), raw: v.optional(v.string()), mix: v.optional(v.boolean()),
+    items: v.array(v.object({ tambahan: v.optional(v.boolean()), ket: v.optional(v.string()), barang: v.string(), qty: v.number(), harga: v.optional(v.number()), estimasi: v.optional(v.boolean()), ada: v.optional(v.number()), raw: v.optional(v.string()), mix: v.optional(v.boolean()),
       alasan: v.optional(v.string()), catatan: v.optional(v.string()), alasanOleh: v.optional(v.string()), alasanAt: v.optional(v.number()) })),
+    luar: v.optional(v.array(v.object({ barang: v.string(), qty: v.number() }))), // terjual tapi tidak ada di order
+    batal: v.optional(v.boolean()), catatan: v.optional(v.string()),
     createdBy: v.id("users"), createdAt: v.number(),
   }).index("by_toko", ["tokoKey", "tanggal"]).index("by_area", ["area", "tanggal"]).index("by_tanggal", ["tanggal"]),
   produk_meta: defineTable({

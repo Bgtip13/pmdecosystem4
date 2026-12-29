@@ -10,7 +10,7 @@ const same = (a: { customerId: string; productId: string }, b: typeof a) =>
   !!a.customerId && !!a.productId && a.customerId === b.customerId && a.productId === b.productId;
 
 /* ---------- parser WhatsApp ---------- */
-const UNIT = "(pcs|pc|can|kaleng|pouch|sachet|sak|zak|karton|ctn|dus|box)";
+const UNIT = "(pcs|pc|can|kaleng|pouch|sachet|sak|zak|karton|carton|ctn|crt|ktn|dus|box|pack|pak|pck|klg|pch)";
 const UNITS: Record<string, string> = { pc: "PCS", zak: "SAK", ctn: "KARTON", crt: "KARTON", ktn: "KARTON", carton: "KARTON", kaleng: "CAN", klg: "CAN", pch: "POUCH", pak: "PACK", pck: "PACK" };
 export const UNIT_LIST = ["PCS", "CAN", "POUCH", "SACHET", "SAK", "KARTON", "DUS", "BOX"];
 export const toUnit = (u?: string | null) => {
@@ -23,9 +23,11 @@ export function parseMessage(text: string) {
   return text.replace(/^\s*order\b[^:\n]*:?/i, "").split(/[;\n]+|,(?!\d)/)
     .map((raw) => raw.replace(/^\s*(?:[-*•]|\d+[.)](?=\s))\s*/, "").trim()).filter(Boolean)
     .map((raw) => {
-      const end = raw.match(new RegExp(`^(.*?)\\s*[:=x]?\\s+(\\d+(?:[.,]\\d+)?)\\s*${UNIT}?\\.?$`, "i"));
-      const start = raw.match(new RegExp(`^(\\d+(?:[.,]\\d+)?)\\s*${UNIT}\\s+(.+)$`, "i"));
-      const [name, qty, u] = end ? [end[1], end[2], end[3]] : start ? [start[3], start[1], start[2]] : [raw, "", ""];
+      // "Zeolit nomor 2 ( 2 sak)" -> qty di dalam kurung ikut terbaca
+      const teks = raw.replace(new RegExp(`\\(\\s*(\\d+(?:[.,]\\d+)?\\s*${UNIT})\\.?\\s*\\)\\s*\\.?$`, "i"), " $1");
+      const end = teks.match(new RegExp(`^(.*?)\\s*[:=x]?\\s+(\\d+(?:[.,]\\d+)?)\\s*${UNIT}?\\.?$`, "i"));
+      const start = teks.match(new RegExp(`^(\\d+(?:[.,]\\d+)?)\\s*${UNIT}\\s+(.+)$`, "i"));
+      const [name, qty, u] = end ? [end[1], end[2], end[3]] : start ? [start[3], start[1], start[2]] : [teks, "", ""];
       const unit = u ? UNITS[u.toLowerCase()] ?? u.toUpperCase() : null;
       // baris tanpa kuantitas tetap dikembalikan agar diperiksa manual
       return { raw, name: name.trim(), qty: qty ? Number(qty.replace(",", ".")) : null, unit };

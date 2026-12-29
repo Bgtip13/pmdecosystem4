@@ -1,4 +1,4 @@
-// Kolom tanggal CRM: kalender bertema, Minggu libur, tidak bisa memilih tanggal depan.
+// Kolom tanggal CRM: kalender bertema, Minggu libur, tanggal ke depan boleh (maks. 1 tahun).
 import { tgl } from "../../convex/lib/tgl";
 import { useState } from "react";
 import { TouchableOpacity, View } from "react-native";
@@ -27,7 +27,7 @@ export default function TombolTanggal({ label, value, onPick }: { label: string;
           <Text style={{ color: C.ink, fontWeight: "700" }}>{tgl(value)}</Text>
         </View>
       </TouchableOpacity>
-      <DatePickerModal visible={buka} value={value} minDate="2020-01-01" maxDate={hariIniWIB()} tanpaMinggu
+      <DatePickerModal visible={buka} value={value} minDate="2020-01-01" maxDate={geserHari(hariIniWIB(), 365)} tanpaMinggu
         onClose={() => setBuka(false)} onPick={(d) => { onPick(d); setBuka(false); }} />
     </View>
   );

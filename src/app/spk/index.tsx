@@ -1,3 +1,6 @@
+import Pilih from "../../components/Pilih";
+import { sectionsForTab } from "../../lib/mobileMenus";
+import GlobalHeader, { LencanaArea, TombolHeader } from "../../components/GlobalHeader";
 import DatePickerModal from "../../components/DatePickerModal";
 import { tgl, tglHari, tglJam } from "../../../convex/lib/tgl";
 import IOSSpinner from "../../components/IOSSpinner";
@@ -1319,9 +1322,15 @@ export default function Spk() {
                 {item.salesName || "-"}{item.store?.area ? ` • ${item.store.area}` : ""}
               </Text>
             </View>
+            {(item as any).photoSelfieUrl ? (
+              <TouchableOpacity accessibilityLabel="Lihat foto selfie" onPress={() => setOdView((item as any).photoSelfieUrl)}>
+                <Image source={{ uri: (item as any).photoSelfieUrl }} style={styles.thumb} />
+              </TouchableOpacity>
+            ) : (
             <View style={[styles.thumb, styles.thumbEmpty]}>
               <AppIcon name={item.hasSelfie ? "image" : "camera"} size={16} color={item.hasSelfie ? C.primary : C.inkMuted} />
             </View>
+            )}
           </View>
 
           {/* Tag: bertemu, jam, penanda khusus supervisor */}
@@ -1575,6 +1584,8 @@ export default function Spk() {
   return (
     <View style={styles.screen}>
       {/* ================= HEADER ================= */}
+      <GlobalHeader title={hubOpen ? "Menu SPK" : secLabel} subtitle={areaLabel}
+        desktop={
       <View style={styles.topbar}>
         <Text style={styles.brand}>PMD Ecosystem</Text>
         <View style={styles.topRow}>
@@ -1613,6 +1624,13 @@ export default function Spk() {
         {hubOpen ? null : <Text style={styles.title}>{secLabel}</Text>}
         <Text style={styles.meta}>{areaLabel} • {ROLE_LABEL[role] ?? role}</Text>
       </View>
+        }
+        aksi={<>
+          {showAreaFilter ? <LencanaArea area={areaChip !== "ALL" ? areaChip : "Semua Area"} /> : null}
+          {showHistIcons ? <TombolHeader icon="download" label="Unduh data" onPress={() => { setExpSec(isField ? "riwayat" : "done"); setExpFrom(day); setExpTo(day); setShowExp(true); }} /> : null}
+          {effSec === "riwayat" && !hubOpen && isSuper ? <TombolHeader icon="plus" label="Tambah kunjungan" onPress={openManual} /> : null}
+        </>}
+      />
 
 
       <View style={{ flex: 1 }}>
@@ -1622,23 +1640,11 @@ export default function Spk() {
 
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: 130 }}>
             <MenuSections
-              sections={[{
-                items: HUB.map((h: any) => ({
-                  key: h.key,
-                  label: h.label,
-                  icon: HUB_ICON[h.key]?.icon ?? "list",
-                  color: HUB_ICON[h.key]?.color ?? C.primary,
-                  bg: h.bg ?? C.status.neutral.bg,
-                  to: "",
-                  badgeKey: h.key === "admin" ? "spkAdmin" : h.key === "toko" ? "fuToko" : undefined,
-                })),
-              }]}
+              sections={sectionsForTab("spk", C, viewer?.role)}
               badges={{ spkAdmin: adminCount, fuToko: fuCounts?.open ?? 0 }}
               onPress={(it) => {
-                if (it.key === "toko") { router.push("/toko-aktif" as any); return; }
-                if (it.key === "jadwal") { router.push("/jadwal" as any); return; }
-                setSec(it.key);
-                setHubOpen(false);
+                if (it.to.startsWith("/spk?")) { setSec(it.key); setHubOpen(false); }
+                else router.push(it.to as any);
               }}
             />
             </ScrollView>
@@ -1756,21 +1762,9 @@ export default function Spk() {
             {fuSearching
               ? searchBanner(dq.trim(), done === undefined || orderDone === undefined ? undefined : histGroups.length, "toko", () => setDq(""))
               : dateNav}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 46 }} contentContainerStyle={styles.salesWrap}>
-              {([
-                ["all", "Semua"], ["janji_bayar", "Janji bayar"], ["lunas", "Lunas"], ["cicil", "Cicil"],
-                ["no_respon", "No respon"], ["order", "Order"], ["tidak_order", "Tidak order"],
-              ] as any[]).map(([k, l]) => {
-                const on = fuHasil === k;
-                return (
-                  <TouchableOpacity key={k} style={[styles.salesChip, on && styles.salesChipOn]} onPress={() => setFuHasil(k)}>
-                    <Text style={[styles.salesChipText, on && styles.salesChipTextOn]} numberOfLines={1}>
-                      {l} ({fuHasilCount(k)})
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
+            <View style={{ flexDirection: "row", paddingHorizontal: 16, paddingVertical: 6 }}>
+              <Pilih label="Hasil" value={fuHasil} onChange={(v) => setFuHasil(v as any)} options={(["all", "janji_bayar", "lunas", "cicil", "no_respon", "order", "tidak_order"] as const).map((k) => [k, `${{ all: "Semua", janji_bayar: "Janji bayar", lunas: "Lunas", cicil: "Cicil", no_respon: "No respon", order: "Order", tidak_order: "Tidak order" }[k]} (${fuHasilCount(k)})`] as [string, string])} />
+            </View>
             <FlatList
               style={{ flex: 1 }}
               data={histGroups}
@@ -1804,22 +1798,9 @@ export default function Spk() {
               ? searchBanner(rq.trim(), hist === undefined ? undefined : rvRows.length, "kunjungan", () => setRq(""))
               : dateNav}
             {canRvFilter && (rvSalesList ?? []).length > 0 ? (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 46 }} contentContainerStyle={styles.salesWrap}>
-                <TouchableOpacity
-                  style={[styles.salesChip, !rvSalesId && styles.salesChipOn]}
-                  onPress={() => setRvSalesId(undefined)}
-                >
-                  <Text style={[styles.salesChipText, !rvSalesId && styles.salesChipTextOn]} numberOfLines={1}>Semua sales</Text>
-                </TouchableOpacity>
-                {(rvSalesList ?? []).map((s: any) => {
-                  const on = rvSalesId === s._id;
-                  return (
-                    <TouchableOpacity key={s._id} style={[styles.salesChip, on && styles.salesChipOn]} onPress={() => setRvSalesId(s._id)}>
-                      <Text style={[styles.salesChipText, on && styles.salesChipTextOn]} numberOfLines={1}>{s.name}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
+              <View style={{ flexDirection: "row", paddingHorizontal: 16, paddingVertical: 6 }}>
+                <Pilih label="Sales" value={rvSalesId ?? ""} onChange={(v) => setRvSalesId(v || undefined)} options={[["", "Semua sales"], ...(rvSalesList ?? []).map((x: any) => [String(x._id), String(x.name)] as [string, string])]} />
+              </View>
             ) : null}
             {isSuper && !bulkV.pilih && rvInpg.length > 0 ? (
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingTop: 10 }}>

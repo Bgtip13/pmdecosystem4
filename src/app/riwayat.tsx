@@ -1,3 +1,4 @@
+import GlobalHeader from "../components/GlobalHeader";
 import { tgl } from "../../convex/lib/tgl";
 import IOSSpinner from "../components/IOSSpinner";
 import { useState } from "react";
@@ -191,12 +192,8 @@ export default function Riwayat() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.topbar}>
-        <TouchableOpacity onPress={goBack} style={styles.backBtn}>
-          <Text style={styles.backText}>Kembali</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>Riwayat Kunjungan</Text>
-      </View>
+      <GlobalHeader title="Riwayat Kunjungan"
+      />
 
       <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4, backgroundColor: C.card }}>
         <SearchBar value={rq} onChangeText={setRq} placeholder="Cari toko / sales (semua tanggal)" />

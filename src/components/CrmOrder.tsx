@@ -1,5 +1,12 @@
+import { useEffect } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import PilihBanyak from "./PilihBanyak";
+import { useRef } from "react";
+import { hariIniWIB } from "../../convex/lib/orderSupply";
+import { parseMessage } from "../../convex/lib/orderEngine";
+import { sarankan } from "../../convex/lib/saranBarang";
 import { useState } from "react";
-import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { ScrollView, StyleSheet, TouchableOpacity, View, Platform, useWindowDimensions } from "react-native";
 import { useConvex, useMutation, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { Text, TextInput } from "./AppText";
@@ -13,7 +20,7 @@ import PilihVarian from "./PilihVarian";
 import TombolTanggal, { hariKerja } from "./TombolTanggal";
 import { useColors } from "../lib/themeContext";
 
-type Baris = { raw: string; barang: string; qty: string; mix?: boolean };
+type Baris = { raw: string; barang: string; qty: string; mix?: boolean; ket?: string };
 export const rp = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 // Nominal: terpenuhi & belum pakai harga toko; barang tanpa riwayat masuk estimasi terpisah.
 export function nominal(items: any[]) {
@@ -58,22 +65,32 @@ export function Angka({ isi }: { isi: string[][] }) {
   ))}</View>;
 }
 
-export default function CrmOrder() {
+// Tanggal pilihan terakhir dipakai lagi untuk input berikutnya (sampai ganti hari / aplikasi ditutup).
+let terakhir: { dipilih: string; pada: string } | null = null;
+const tanggalAwal = () => (terakhir?.pada === hariIniWIB() ? terakhir.dipilih : hariKerja());
+
+export default function CrmOrder({ gulirKe }: { gulirKe?: (node: any) => void }) {
   const C: any = useColors();
   const convex = useConvex();
   const simpan = useMutation(api.orderCrm.simpan);
   const viewer = useQuery(api.users.viewer) as any;
   const isSuper = viewer?.role === "supervisor";
-  const bisaIsi = isSuper || viewer?.role === "telemarketing";
+  const bisaIsi = isSuper; // telemarketing hanya melihat di CRM Orderan
   const [pilihTab, setTab] = useState<"ringkas" | "cek" | "pending" | "reminder" | "revisi" | "laporan" | "input">("cek");
   const tab = pilihTab === "input" && !isSuper ? "cek" : pilihTab;
   const [pesan, setPesan] = useState("");
-  const [tanggal, setTanggal] = useState(hariKerja);
+  const [tanggal, setTanggal] = useState(tanggalAwal);
   const [saranToko, setSaranToko] = useState("");
   const [varian, setVarian] = useState<number | null>(null);
   const [toko, setToko] = useState<{ tokoKey: string; toko: string } | null>(null);
   const [baris, setBaris] = useState<Baris[]>([]);
   const [info, setInfo] = useState("");
+  const { width } = useWindowDimensions();
+  const lebar = Platform.OS === "web" && width >= 1000;
+  const kolom = lebar ? { flex: 1, minWidth: 0, gap: 8 } : { gap: 8 };
+  const [kurang, setKurang] = useState<number | "toko" | null>(null);
+  const titik = useRef<Record<string, any>>({});
+  const arahkan = (k: number | "toko", pesanKurang: string) => { setKurang(k); setInfo(pesanKurang); gulirKe?.(titik.current[k]); };
   const [dobel, setDobel] = useState(false);
   const [sibuk, setSibuk] = useState(false);
 
@@ -95,15 +112,22 @@ export default function CrmOrder() {
     setSibuk(false);
   };
   const rapikan = () => jalan(async () => {
-    const r = await convex.query(api.orderCrm.rapikan, { pesan });
+    // Pencocokan dikerjakan di HP: server membatasi satu query maksimal 1 detik.
+    const k = await convex.query(api.orderCrm.kamus, {});
+    const r = parseMessage(pesan).filter((l) => !l.raw.trim().startsWith("#"))
+      .map((l) => ({ raw: l.raw, qty: l.qty, barang: sarankan(l.name, k.katalog, k.belajar).barang }));
     setBaris(r.map((l: any) => ({ raw: l.raw, barang: l.barang ?? "", qty: l.qty ? String(l.qty) : "" })));
     setDobel(false);
     const nama = pesan.match(/^\s*order\s+([^:\n]+)/i)?.[1]?.trim();
     if (nama && !toko) setSaranToko(nama);
   });
   const kirim = (paksa: boolean) => jalan(async () => {
-    const items = baris.map((b) => ({ barang: b.mix ? b.barang || b.raw || "Barang mix" : b.barang, qty: Number(b.qty.replace(",", ".")), raw: b.raw, mix: !!b.mix }));
-    if (!toko || !items.length || items.some((i) => !i.barang || !(i.qty > 0))) return setInfo("Lengkapi toko, barang, dan qty.");
+    const items = baris.map((b) => ({ barang: b.mix ? b.barang || b.raw || "Barang mix" : b.barang, qty: Number(b.qty.replace(",", ".")), raw: b.raw, mix: !!b.mix, ket: b.mix ? b.ket?.trim() : undefined }));
+    const n = items.findIndex((i) => !i.barang || !(i.qty > 0));
+    if (!toko) return arahkan("toko", "Pilih toko dulu.");
+    if (!items.length) return setInfo("Belum ada barang.");
+    if (n >= 0) return arahkan(n, `Baris ${n + 1}: ${!items[n].barang ? "pilih nama barang" : "isi qty"}.`);
+    setKurang(null);
     const r = await simpan({ ...toko, tanggal, pesan, paksa, items });
     setDobel(r.duplikat);
     if (r.duplikat) return setInfo("Barang yang sama sudah diorder toko ini pada tanggal itu.");
@@ -118,21 +142,27 @@ export default function CrmOrder() {
     setBaris((a) => [...a.slice(0, a[n].barang ? n + 1 : n), ...barang.map((x) => ({ raw: a[n].raw, barang: x, qty })), ...a.slice(n + 1)]);
     setVarian(null);
   };
+  // Draf input tersimpan otomatis di perangkat.
+  const [dimuat, setDimuat] = useState(false);
+  useEffect(() => {
+    AsyncStorage.getItem("crm-draf").then((t) => { const d = t ? JSON.parse(t) : null; if (d) { setPesan(d.pesan ?? ""); setBaris(d.baris ?? []); setToko(d.toko ?? null); } }).catch(() => {}).finally(() => setDimuat(true));
+  }, []);
+  useEffect(() => { if (dimuat) AsyncStorage.setItem("crm-draf", JSON.stringify({ pesan, baris, toko })).catch(() => {}); }, [dimuat, pesan, baris, toko]);
   const hapusBaris = (n: number) => { setBaris((a) => a.filter((_, i) => i !== n)); setVarian(null); };
   return (
     <View style={s.wrap}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         {tombol("Ringkasan", () => setTab("ringkas"), tab === "ringkas")}
         {tombol("Cek order", () => setTab("cek"), tab === "cek")}
-        {tombol("Pending", () => setTab("pending"), tab === "pending")}
-        {tombol("Reminder", () => setTab("reminder"), tab === "reminder")}
+        {tombol("Pending & Reminder", () => setTab("reminder"), tab === "reminder")}
         {isSuper && tombol("Revisi", () => setTab("revisi"), tab === "revisi")}
-        {tombol("Laporan", () => setTab("laporan"), tab === "laporan")}
+        {isSuper && tombol("Laporan", () => setTab("laporan"), tab === "laporan")}
         {isSuper && tombol("Input", () => setTab("input"), tab === "input")}
       </ScrollView>
       {!!info && <Text style={teks}>{info}</Text>}
 
-      {tab === "input" && <View style={kotak}>
+      {tab === "input" && <View style={[kotak, lebar && { flexDirection: "row", alignItems: "flex-start", gap: 20 }]}>
+        <View style={kolom}>
         <View style={[s.wa, { borderColor: C.border }]}>
           <View style={[s.waKepala, { backgroundColor: C.surfaceTint }]}>
             <AppIcon name="whatsapp" size={20} color="#25D366" />
@@ -147,15 +177,20 @@ export default function CrmOrder() {
           <TextInput multiline value={pesan} onChangeText={setPesan} placeholder={"Tempel chat di sini, contoh:\nOrder Nama Toko:\nBolt ikan 10 pcs\nPasir Top 10L lemon 1 zak"} placeholderTextColor={C.inkFaint} style={[s.pesan, teks, { backgroundColor: C.surface }]} />
         </View>
         {tombol(sibuk ? "Memproses…" : "Rapikan otomatis", () => { if (!sibuk && pesan.trim()) rapikan(); }, !!pesan.trim())}
+        <View collapsable={false} ref={(v) => { titik.current.toko = v; }} style={kurang === "toko" && !toko ? { borderWidth: 2, borderRadius: 14, borderColor: C.status.danger.fg } : undefined} />
         <PilihToko value={toko} onPick={(t) => { setDobel(false); setToko(t); }} saran={saranToko} />
-        <View style={s.row}><TombolTanggal label="Tanggal order" value={tanggal} onPick={(d) => { setDobel(false); setTanggal(d); }} /></View>
-        {baris.map((b, n) => <View key={n} style={[s.baris, { borderColor: C.border }]}>
+        <View style={s.row}><TombolTanggal label="Tanggal order" value={tanggal} onPick={(d) => { setDobel(false); setTanggal(d); terakhir = { dipilih: d, pada: hariIniWIB() }; }} /></View>
+        </View>
+        <View style={kolom}>
+        {lebar && !baris.length && <Text style={redup}>Tempel pesan di kiri lalu klik Rapikan otomatis. Barisnya muncul di sini.</Text>}
+        {baris.map((b, n) => <View key={n} collapsable={false} ref={(v) => { titik.current[n] = v; }} style={[s.baris, { borderColor: C.border }, kurang === n && (!b.barang && !b.mix || !b.qty) && { borderWidth: 2, borderColor: C.status.danger.fg, borderRadius: 12, padding: 8 }]}>
           <View style={[s.row, { flexWrap: "nowrap", justifyContent: "space-between" }]}>
             <Text style={[teks, { flex: 1, fontWeight: "700" }]}>{n + 1}. {b.raw || "Baris tambahan"}</Text>
             <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Hapus baris ${n + 1}`} onPress={() => hapusBaris(n)} style={s.ikon}>
               <AppIcon name="trash" size={20} color={C.status.danger.fg} />
             </TouchableOpacity>
           </View>
+          {b.mix && <TextInput value={b.ket ?? ""} onChangeText={(ket) => ubah(n, { ket })} placeholder="Keterangan mix, contoh: Pasir Junior 25L" style={isian} />}
           <View style={[s.row, { flexWrap: "nowrap" }]}>
             <LogoBrand nama={b.barang || b.raw} />
             <PilihBarang value={b.barang} raw={b.raw} kamus={kamus} onPick={(barang) => ubah(n, { barang })} />
@@ -171,11 +206,15 @@ export default function CrmOrder() {
           {varian === n && <PilihVarian katalog={kamus?.katalog ?? []} onTambah={(x, q) => tambahVarian(n, x, q)} onTutup={() => setVarian(null)} />}
         </View>)}
         {tombol("+ Tambah baris", tambahBaris, false)}
+        <PilihBanyak katalog={kamus?.katalog} onPilih={(x) => { setDobel(false); setBaris((a) => [...a, ...x.map((barang) => ({ raw: "", barang, qty: "" }))]); }} />
+        {baris.length > 1 && tombol("Urutkan A–Z", () => { setVarian(null); setKurang(null); setBaris((a) => [...a].sort((x, y) => (x.barang || x.raw).localeCompare(y.barang || y.raw))); }, false)}
+        {(!!pesan || baris.length > 0) && tombol("Hapus draf", () => { setPesan(""); setBaris([]); setToko(null); setSaranToko(""); setInfo(""); }, false)}
         {baris.length > 0 && <>
           {!toko && <Text style={redup}>Pilih toko untuk melihat harga.</Text>}
           {!!daftarHarga && <Text style={[teks, s.judul]}>Total order {rp(baris.reduce((t, _, n) => t + subtotal(n), 0))}</Text>}
           {tombol(dobel ? "Tetap simpan" : "Simpan order", () => { if (!sibuk) kirim(dobel); })}
         </>}
+        </View>
       </View>}
 
       {(tab === "cek" || tab === "reminder" || tab === "revisi") ? <CrmDaftar key={tab} mode={tab} bisaIsi={bisaIsi} isSuper={isSuper} />

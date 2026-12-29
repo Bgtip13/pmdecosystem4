@@ -1,3 +1,4 @@
+import GlobalHeader from "../components/GlobalHeader";
 import { tglJam, tglTeks } from "../../convex/lib/tgl";
 import IOSSpinner from "../components/IOSSpinner";
 import { useState } from "react";
@@ -56,11 +57,8 @@ export default function Audit() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.topbar}>
-        <TouchableOpacity onPress={goBack}><Text style={styles.back}>‹ Kembali</Text></TouchableOpacity>
-        <Text style={styles.title}>Audit Aktivitas</Text>
-        <Text style={styles.sub}>Siapa mengubah apa, kapan</Text>
-      </View>
+      <GlobalHeader title="Audit Aktivitas" subtitle="Siapa mengubah apa, kapan"
+      />
 
       {/* ← BARU: filter jenis aktivitas */}
       <View style={styles.chipRow}>

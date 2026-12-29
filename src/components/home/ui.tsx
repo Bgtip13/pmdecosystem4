@@ -1,3 +1,4 @@
+import GlobalHeader from "../GlobalHeader";
 import type { ReactNode } from "react";
 import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 import { Text } from "../AppText";
@@ -89,6 +90,7 @@ export function HomeScreen({ viewer, children }: { viewer: any; children: ReactN
   const accent = roleColor(C)[role] ?? C.primary;
   return (
     <View style={s.screen}>
+      <GlobalHeader beranda desktop={
       <View style={s.header}>
         <View style={s.headerTop}>
           <View style={{ flex: 1 }}>
@@ -105,6 +107,7 @@ export function HomeScreen({ viewer, children }: { viewer: any; children: ReactN
           <ChatHeaderButton />
         </View>
       </View>
+        } />
       <ScrollView
         contentContainerStyle={s.body}
         showsVerticalScrollIndicator={false}

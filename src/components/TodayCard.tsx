@@ -97,9 +97,9 @@ export default function TodayCard() {
         />
 
         <View style={styles.btnRow}>
-          <TouchableOpacity style={styles.btn} onPress={() => router.push("/live")}>
+          <TouchableOpacity style={styles.btn} onPress={() => router.push("/spk?sec=riwayat")}>
             <AppIcon name="eye" size={14} color={C.primary} style={{ marginRight: 6 }} />
-            <Text style={styles.btnText}>Live Monitor</Text>
+            <Text style={styles.btnText}>Riwayat Kunjungan</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.btn} onPress={() => router.push("/spv")}>
             <AppIcon name="users" size={14} color={C.primary} style={{ marginRight: 6 }} />

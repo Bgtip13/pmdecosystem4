@@ -1,3 +1,4 @@
+import GlobalHeader from "../../components/GlobalHeader";
 import { tgl } from "../../../convex/lib/tgl";
 import IOSSpinner from "../../components/IOSSpinner";
 import { useState } from "react";
@@ -96,12 +97,18 @@ export default function VisitDetail() {
 
   return (
     <View style={styles.screen} {...nav.panHandlers}>
+      <GlobalHeader title="Detail Kunjungan"
+        desktop={
       <View style={styles.topbar}>
         <SeqBar nav={nav} style={{ position: "absolute", right: 16, top: TOP_PAD - 4, zIndex: 5 }} />
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <Text style={styles.backText}>‹ Kembali</Text>
         </TouchableOpacity>
       </View>
+        }
+      >
+        <SeqBar nav={nav} style={{ alignSelf: "flex-end" }} />
+      </GlobalHeader>
 
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
         <Text style={styles.name}>{store?.name ?? "Toko terhapus"}</Text>

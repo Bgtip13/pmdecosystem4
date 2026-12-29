@@ -486,7 +486,7 @@ function SupervisorHome() {
           ]} />
           <View style={[s.actions, { marginTop: 18 }]}>
             <WebButton label="Menu Supervisor" icon="shield" onPress={() => router.push("/spv" as any)} />
-            <WebButton label="Live monitor" icon="eye" variant="ghost" onPress={() => router.push("/live" as any)} />
+            <WebButton label="Riwayat kunjungan" icon="eye" variant="ghost" onPress={() => router.push("/spk?sec=riwayat" as any)} />
           </View>
         </Panel>
 

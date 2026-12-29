@@ -1,3 +1,4 @@
+import GlobalHeader from "../../components/GlobalHeader";
 import { tgl } from "../../../convex/lib/tgl";
 import IOSSpinner from "../../components/IOSSpinner";
 import { useEffect, useState } from "react";
@@ -226,6 +227,8 @@ export default function TambahLuarJadwal() {
 
   return (
     <View style={styles.screen}>
+      <GlobalHeader title="Tambah Toko di Luar Jadwal" subtitle="Toko ditambahkan sebagai rencana kunjungan. Check-in tidak wajib sekarang — lakukan nanti dari kartu SPK."
+        desktop={
       <View style={styles.topbar}>
         <TouchableOpacity onPress={back}><Text style={styles.backText}>‹ Kembali</Text></TouchableOpacity>
         <Text style={styles.title}>Tambah Toko di Luar Jadwal</Text>
@@ -233,6 +236,8 @@ export default function TambahLuarJadwal() {
           Toko ditambahkan sebagai rencana kunjungan. Check-in tidak wajib sekarang — lakukan nanti dari kartu SPK.
         </Text>
       </View>
+        }
+      />
 
       <View style={styles.controls}>
         <TouchableOpacity style={styles.dateBtn} onPress={() => setCalOpen(true)} activeOpacity={0.85}>

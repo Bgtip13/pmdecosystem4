@@ -1,3 +1,4 @@
+import GlobalHeader from "../../components/GlobalHeader";
 import IOSSpinner from "../../components/IOSSpinner";
 import { useEffect, useState } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Alert } from "react-native";
@@ -128,13 +129,8 @@ export default function EditAkun() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.topbar}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <AppIcon name="back" size={16} color={C.primary} style={{ marginRight: 4 }} />
-          <Text style={styles.backText}>Kembali</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>Edit Akun</Text>
-      </View>
+      <GlobalHeader title="Edit Akun"
+      />
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120 }}>
         <View style={styles.profileCard}>

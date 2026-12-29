@@ -1,3 +1,4 @@
+import GlobalHeader from "../components/GlobalHeader";
 import IOSSpinner from "../components/IOSSpinner";
 import { useEffect, useState } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from "react-native";
@@ -111,16 +112,10 @@ export default function PenilaianSaya() {
 
   return (
     <View style={s.screen}>
-      <View style={s.topbar}>
-        <TouchableOpacity onPress={() => { if (router.canGoBack()) router.back(); else router.replace("/beranda" as any); }}>
-          <Text style={s.back}>‹ Kembali</Text>
-        </TouchableOpacity>
-        <Text style={s.title}>Rapor Saya</Text>
-        <Text style={s.meta}>
-          {isField ? "Sales Lapangan" : "Sales & Marketing (Telemarketing)"} · {viewer.name}
-        </Text>
+      <GlobalHeader title="Rapor Saya" subtitle={<>{isField ? "Sales Lapangan" : "Sales & Marketing (Telemarketing)"} · {viewer.name}</>}
+      >
         {monthBar}
-      </View>
+      </GlobalHeader>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120 }}>
         {!bolehSendiri ? (

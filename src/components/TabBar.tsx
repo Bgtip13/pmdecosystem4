@@ -164,7 +164,7 @@ export default function TabBar({ active }: { active: string }) {
       }
     }
     setMenuTab(null);
-    router.replace(`/${key}` as any);
+    if (key !== active) router.push(`/${key}` as any);
   };
 
   const onSelect = (it: MobileMenuItem) => {

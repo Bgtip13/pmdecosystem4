@@ -1,3 +1,4 @@
+import GlobalHeader from "../../components/GlobalHeader";
 import { tgl } from "../../../convex/lib/tgl";
 import IOSSpinner from "../../components/IOSSpinner";
 import { useEffect, useState } from "react";
@@ -323,6 +324,8 @@ export default function VisitScreen() {
 
   return (
     <View style={styles.screen}>
+      <GlobalHeader title={store?.name ?? "Memuat..."} subtitle={<>⏱ {mm}:{ss}</>}
+        desktop={
       <View style={styles.header}>
         <TouchableOpacity onPress={() => { if (router.canGoBack()) router.back(); else router.replace("/beranda"); }}>
           <Text style={styles.backText}>‹</Text>
@@ -335,6 +338,14 @@ export default function VisitScreen() {
           ) : null}
         </View>
       </View>
+        }
+      >
+        <View style={{ flex: 1, marginLeft: 12 }}>
+          {overdue ? (
+            <Text style={styles.overdueNote}>⏰ Sudah lebih dari 30 menit — segera selesaikan & check-out!</Text>
+          ) : null}
+        </View>
+      </GlobalHeader>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 140 }} keyboardShouldPersistTaps="handled">
         <Section title="Bertemu dengan" required>

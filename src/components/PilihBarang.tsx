@@ -7,9 +7,9 @@ import AppIcon from "./AppIcon";
 import { Text } from "./AppText";
 import SearchBar from "./SearchBar";
 
-type Props = { value: string; raw: string; kamus: any; onPick: (barang: string) => void };
+type Props = { value: string; raw: string; kamus: any; saranAwal?: string[]; onPick: (barang: string) => void };
 
-export default function PilihBarang({ value, raw, kamus, onPick }: Props) {
+export default function PilihBarang({ value, raw, kamus, saranAwal = [], onPick }: Props) {
   const C: any = useColors();
   const [buka, setBuka] = useState(false);
   const [cari, setCari] = useState("");
@@ -17,7 +17,7 @@ export default function PilihBarang({ value, raw, kamus, onPick }: Props) {
   const kata = q.toLowerCase().split(/\s+/);
   const daftar: string[] | undefined = !buka || !kamus ? undefined
     : q ? kamus.katalog.filter((k: string) => kata.every((w) => k.toLowerCase().includes(w))).slice(0, 40)
-      : sarankan(value || raw, kamus.katalog, kamus.belajar).saran;
+      : [...new Set([...saranAwal, ...sarankan(value || raw, kamus.katalog, kamus.belajar).saran])];
   const tutup = () => setBuka(false);
   const pilih = (barang: string) => { onPick(barang); tutup(); };
   const baris = (barang: string, label = barang) => (
@@ -39,6 +39,7 @@ export default function PilihBarang({ value, raw, kamus, onPick }: Props) {
             <Text style={{ color: C.ink, fontWeight: "800", fontSize: 16 }}>{raw || "Pilih barang"}</Text>
             <SearchBar value={cari} onChangeText={setCari} placeholder="Ketik nama atau merek" autoFocus />
             <ScrollView keyboardShouldPersistTaps="handled">
+              {!q && saranAwal.length > 0 && <Text style={{ color: C.primary, fontSize: 12, padding: 6 }}>Teratas: terjual di faktur toko ini tapi tidak ada di order</Text>}
               {!daftar ? <Text style={{ color: C.inkMuted, padding: 10 }}>Memuat…</Text> : daftar.map((x) => baris(x))}
               {!!daftar && !daftar.length && <Text style={{ color: C.inkMuted, padding: 10 }}>{q ? "Barang tidak ada di katalog." : "Belum ada saran. Ketik untuk mencari."}</Text>}
               {!!q && !kamus?.katalog.includes(q) && baris(q, `Pakai ketikan "${q}"`)}

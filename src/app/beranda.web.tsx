@@ -18,7 +18,6 @@ import { ActivityRow } from "../components/desktop/feedItems";
 import { KIND_META, kindOf, labelOf } from "../lib/activityMeta";
 import { pcpAreas, pcpTotals, pcpWeekly, usePcpBulanan, usePcpMingguan } from "../components/home/usePcp";
 import { isOwnerLike, ROLE_LABEL } from "../lib/roles";
-import { EXTERNAL_LINKS, openExternal } from "../lib/externalLinks";
 import PiutangCard from "../components/home/PiutangCard.web";
 
 const TARGET = 7;
@@ -103,14 +102,6 @@ export default function BerandaWeb() {
         {/* Piutang semua area (kartu menyembunyikan diri untuk peran yang tidak berhak) */}
         {role === "supervisor" ? <PiutangCard /> : null}
 
-        {/* Shortcut aplikasi lain: Cek Ekspedisi & Portal Aplikasi PMD (semua akun) */}
-        <Panel title="Shortcut aplikasi" sub="Buka aplikasi PMD lain di tab baru">
-          <View style={s.quickGrid}>
-            {EXTERNAL_LINKS.map((it) => (
-              <QuickLink key={it.key} icon={it.icon} tone="blue" label={it.label} desc={it.desc} onPress={() => openExternal(it.url)} />
-            ))}
-          </View>
-        </Panel>
       </View>
     </DesktopShell>
   );
@@ -188,7 +179,7 @@ function FieldHome() {
                 ) : (
                   <>
                     <Pill text={reached ? "Target tercapai" : pos === 0 ? "Belum mulai" : "Dalam proses"} tone={reached ? "green" : "amber"} dot />
-                    <Text style={s.heroTitle}>{reached ? "Kerja bagus!" : pos === 0 ? "Mulai dari SPK Jadwal" : `${TARGET - pos} toko lagi`}</Text>
+                    <Text style={s.heroTitle}>{reached ? "Kerja bagus!" : pos === 0 ? "Mulai dari Visit Plan" : `${TARGET - pos} toko lagi`}</Text>
                     <Text style={s.muted}>
                       {pos === 0 ? "Belum ada kunjungan hari ini." : reached ? "Lanjutkan bila masih ada toko." : "untuk mencapai target harian."}
                     </Text>
@@ -204,7 +195,7 @@ function FieldHome() {
         </Panel>
 
         <Panel title="Aksi cepat" sub="Pintasan yang paling sering dipakai" basis={300}>
-          <QuickLink icon="calendar" tone="blue" label="SPK Jadwal" desc="Jadwal kunjungan & isi hasilnya" onPress={() => router.push("/jadwal" as any)} />
+          <QuickLink icon="calendar" tone="blue" label="Visit Plan" desc="Jadwal kunjungan & isi hasilnya" onPress={() => router.push("/jadwal" as any)} />
           <QuickLink icon="plus" tone="green" label="Toko baru" desc="Daftarkan toko yang belum ada" onPress={() => router.push("/toko-baru" as any)} />
           <QuickLink icon="clock" tone="violet" label="Riwayat" desc="Kunjungan & follow-up terdahulu" onPress={() => router.push("/riwayat" as any)} />
         </Panel>
@@ -275,7 +266,7 @@ function TeleHome({ viewer }: { viewer: any }) {
                   { label: "SPK Sales H+1", value: ordDone, max: Math.max(1, ordDone + ordPending), color: A.amber, right: `${ordDone}/${ordDone + ordPending}` },
                 ]} />
                 <View style={s.actions}>
-                  <WebButton label={allDone ? "Buka SPK Admin" : "Kerjakan tugas"} icon="clipboard" variant={allDone ? "ghost" : "primary"} onPress={() => router.push("/spk?sec=admin" as any)} />
+                  <WebButton label={allDone ? "Buka AR Follow-Up" : "Kerjakan tugas"} icon="clipboard" variant={allDone ? "ghost" : "primary"} onPress={() => router.push("/spk?sec=admin" as any)} />
                   <WebButton label="Riwayat" icon="clock" variant="ghost" onPress={() => router.push("/riwayat" as any)} />
                 </View>
               </View>
@@ -479,7 +470,7 @@ function SupervisorHome() {
       <View style={s.grid}>
         <Panel title="Pantau berikutnya" sub="Pekerjaan yang paling dekat jatuh tempo" basis={440}>
           <HBarList items={[
-            { label: "SPK Admin & piutang", value: t ? t.spkAdminPending + t.piutangPending : 0, max: Math.max(10, t ? t.spkAdminPending + t.piutangPending : 0), color: A.rose, right: t ? `${t.spkAdminPending} SPK • ${t.piutangPending} piutang` : "…" },
+            { label: "AR Follow-Up & piutang", value: t ? t.spkAdminPending + t.piutangPending : 0, max: Math.max(10, t ? t.spkAdminPending + t.piutangPending : 0), color: A.rose, right: t ? `${t.spkAdminPending} SPK • ${t.piutangPending} piutang` : "…" },
             { label: "FU Toko belum order", value: fuToko?.pending ?? 0, max: Math.max(1, fuToko?.total ?? 1), color: A.amber, right: fuToko ? `${fuToko.pending} toko` : "…" },
             { label: "Izin sales hari ini", value: t?.excusedSales ?? 0, max: Math.max(1, t?.eligibleSales ?? 1), color: A.violet, right: t ? `${t.excusedSales} sales` : "…" },
             { label: "Sales kurang target", value: t?.salesBelowTarget ?? 0, max: Math.max(1, t?.eligibleSales ?? 1), color: A.red, right: t ? `${t.salesBelowTarget} sales` : "…" },
@@ -606,7 +597,7 @@ function FallbackHome() {
         <View style={s.quickGrid}>
           <QuickLink icon="chart" tone="green" label="Laporan" desc="PCP, DAP, target toko" onPress={() => router.push("/laporan" as any)} />
           <QuickLink icon="store" tone="blue" label="Kelola Toko" desc="Cari & lihat data toko" onPress={() => router.push("/kelola-toko" as any)} />
-          <QuickLink icon="clipboard" tone="gray" label="SPK" desc="SPK Sales & SPK Admin" onPress={() => router.push("/spk" as any)} />
+          <QuickLink icon="clipboard" tone="gray" label="SPK" desc="SPK Sales & AR Follow-Up" onPress={() => router.push("/spk" as any)} />
           <QuickLink icon="chat" tone="violet" label="Chat internal" desc="Pesan dengan tim" onPress={() => router.push("/chat" as any)} />
         </View>
       </Panel>

@@ -156,7 +156,7 @@ export default function SpvPenilaianWeb() {
           </Panel>
 
           {sel?.kind === "tele" ? (
-            <Panel icon="clipboard" title="Riwayat SPK Admin" right={<Text style={s.panelHint}>bulan {monthLabel(mk)}</Text>}>
+            <Panel icon="clipboard" title="Riwayat AR Follow-Up" right={<Text style={s.panelHint}>bulan {monthLabel(mk)}</Text>}>
               <SpkDonuts person={person} />
               <Text style={s.note}>
                 Tugas dihitung unik per tagihan/toko, bukan per hari. Pekerjaan yang sudah disetujui (CLSD) dinilai
@@ -227,7 +227,7 @@ export default function SpvPenilaianWeb() {
             ))}
           </Panel>
 
-          <Panel icon="clipboard" title={`Sales & Marketing / Telemarketing (${tele.length})`} right={<Text style={s.panelHint}>nilai dari riwayat SPK Admin</Text>}>
+          <Panel icon="clipboard" title={`Sales & Marketing / Telemarketing (${tele.length})`} right={<Text style={s.panelHint}>nilai dari riwayat AR Follow-Up</Text>}>
             {tele.length === 0 ? <Text style={s.muted}>Belum ada telemarketing.</Text> : null}
             {teleShown.map((p: any) => (
               <TouchableOpacity key={p.id} style={s.person} onPress={() => setSel({ kind: "tele", id: String(p.id) })} activeOpacity={0.8}>
@@ -252,7 +252,7 @@ export default function SpvPenilaianWeb() {
           <Text style={s.note}>
             Skor = rata-rata berbobot komponen (0–100). Komponen tanpa data dilewati dan bobotnya dinormalisasi ulang,
             bukan dihitung nol. Ambang on track {ON_TRACK_MIN}. Bulan berjalan dihitung sampai hari ini; bulan yang sudah lewat dikunci sesuai data tanggal akhir bulan. Sumber data:
-            kunjungan sales, riwayat SPK Admin (piutang & orderan), sheet Toko Aktif, dan omset PCP.
+            kunjungan sales, riwayat AR Follow-Up (piutang & orderan), sheet Toko Aktif, dan omset PCP.
           </Text>
         </>
       )}

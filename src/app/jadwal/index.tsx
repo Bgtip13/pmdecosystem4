@@ -280,7 +280,7 @@ export default function JadwalList() {
     return (
       <View style={styles.center}>
         <Text style={styles.emptyTitle}>Bukan halaman kamu</Text>
-        <Text style={styles.emptySub}>SPK Jadwal dipakai sales lapangan, supervisor, dan owner.</Text>
+        <Text style={styles.emptySub}>Visit Plan dipakai sales lapangan, supervisor, dan owner.</Text>
         <TouchableOpacity style={styles.linkBtn} onPress={() => router.replace("/beranda" as any)}>
           <Text style={styles.linkBtnText}>Kembali ke Beranda</Text>
         </TouchableOpacity>
@@ -404,13 +404,13 @@ export default function JadwalList() {
 
   return (
     <View style={styles.screen}>
-      <GlobalHeader title="SPK Jadwal" subtitle={`${done + ongoing} dari ${total} toko sudah dikunjungi · ${persen}%`}
+      <GlobalHeader title="Visit Plan" subtitle={`${done + ongoing} dari ${total} toko sudah dikunjungi · ${persen}%`}
         desktop={
       <View style={styles.topbar}>
         <View style={styles.titleRow}>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.brand}>PMD Ecosystem</Text>
-            <Text style={styles.title}>SPK Jadwal</Text>
+            <Text style={styles.title}>Visit Plan</Text>
             <Text style={styles.meta}>
               {done + ongoing} dari {total} toko sudah dikunjungi · {persen}%
             </Text>

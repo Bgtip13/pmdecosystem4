@@ -211,10 +211,10 @@ export default function PenilaianSaya() {
               Target mingguan {rupiah(person.omsetMingguTarget)} diambil dari sheet PCP Mingguan kolom E (TGT/MGG) sesuai nama sales.
             </Text>
 
-            {/* ===== Riwayat SPK Admin (telemarketing) ===== */}
+            {/* ===== Riwayat AR Follow-Up (telemarketing) ===== */}
             {!isField ? (
               <>
-                <Text style={s.section}>Riwayat SPK Admin</Text>
+                <Text style={s.section}>Riwayat AR Follow-Up</Text>
                 <View style={s.card}>
                   <Text style={s.spkTitle}>SPK penagihan</Text>
                   <Line label="Total tugas" value={String(person.tagihTotal ?? 0)} />

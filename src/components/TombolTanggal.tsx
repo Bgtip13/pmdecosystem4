@@ -22,7 +22,7 @@ export default function TombolTanggal({ label, value, onPick }: { label: string;
       <TouchableOpacity accessibilityRole="button" onPress={() => setBuka(true)}
         style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingHorizontal: 14, borderWidth: 1, borderRadius: 14, borderColor: C.border, backgroundColor: C.surface }}>
         <AppIcon name="calendar" size={18} color={C.primary} />
-        <View>
+        <View style={{ flex: 1 }}>
           <Text style={{ color: C.inkMuted, fontSize: 11 }}>{label}</Text>
           <Text style={{ color: C.ink, fontWeight: "700" }}>{tgl(value)}</Text>
         </View>

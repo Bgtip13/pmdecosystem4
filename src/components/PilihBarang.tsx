@@ -31,7 +31,7 @@ export default function PilihBarang({ value, raw, kamus, saranAwal = [], onPick 
       <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cari nama barang" onPress={() => { setCari(""); setBuka(true); }}
         style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderRadius: 14, borderColor: value ? C.primary : C.border, backgroundColor: C.surface }}>
         <AppIcon name="search" size={16} color={C.inkMuted} />
-        <Text numberOfLines={2} style={{ flex: 1, fontSize: 13, color: value ? C.ink : C.inkMuted, fontWeight: value ? "700" : "400" }}>{value || "Cari nama barang"}</Text>
+        <Text style={{ flex: 1, fontSize: 13, color: value ? C.ink : C.inkMuted, fontWeight: value ? "700" : "400" }}>{value || "Cari nama barang"}</Text>
       </TouchableOpacity>
       <Modal visible={buka} transparent animationType="fade" onRequestClose={tutup}>
         <Pressable onPress={tutup} style={{ flex: 1, backgroundColor: "rgba(16,24,40,0.45)", alignItems: "center", padding: 18, paddingTop: 56 }}>

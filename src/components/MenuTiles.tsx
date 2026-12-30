@@ -23,9 +23,11 @@ export function MenuTile({
       activeOpacity={0.8}
       onPress={onPress}
       accessibilityLabel={item.label}
-      style={[s.tile, { width, backgroundColor: item.bg, borderColor: item.color + "33" }]}
+      style={[s.tile, { width }]}
     >
-      <AppIcon name={item.icon} size={26} color={item.color} />
+      <View style={[s.tileIkon, { backgroundColor: item.bg }]}>
+        <AppIcon name={item.icon} size={22} color={item.color} />
+      </View>
       <Text style={s.tileLabel} numberOfLines={2}>{item.label}</Text>
       {badge > 0 ? (
         <View style={s.badge}><Text style={s.badgeText}>{badge > 99 ? "99+" : badge}</Text></View>
@@ -132,9 +134,11 @@ export function MenuPopup({
 const createStyles = (C: Colors) => StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", gap: TILE_GAP },
   tile: {
-    height: 92, borderRadius: 14, borderWidth: 1, paddingHorizontal: 6,
-    alignItems: "center", justifyContent: "center", gap: 7,
+    alignItems: "center", gap: 8, paddingVertical: 12, paddingHorizontal: 4, borderRadius: 18,
+    backgroundColor: C.surface,
+    shadowColor: "#101828", shadowOpacity: 0.07, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 2,
   },
+  tileIkon: { width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center" },
   tileLabel: { fontSize: 11.5, fontWeight: "700", color: C.ink, textAlign: "center", lineHeight: 15 },
   badge: {
     position: "absolute", top: 6, right: 6, minWidth: 20, height: 20, borderRadius: 10,

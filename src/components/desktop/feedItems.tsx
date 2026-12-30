@@ -13,7 +13,7 @@ const web = (o: any) => o as any;
 // ===== Jenis notifikasi biasa (tabel notifications) → ikon & warna =====
 const NOTIF_KIND: Record<string, { icon: string; tone: Tone; label: string }> = {
   manual: { icon: "send", tone: "violet", label: "Pesan supervisor" },
-  spk_admin: { icon: "clipboard", tone: "amber", label: "SPK Admin" },
+  spk_admin: { icon: "clipboard", tone: "amber", label: "AR Follow-Up" },
   field_visits: { icon: "pin", tone: "blue", label: "Kunjungan" },
   riwayat_cek: { icon: "clock", tone: "violet", label: "Riwayat" },
   active_store_reopen: { icon: "store", tone: "red", label: "FU Toko dibuka ulang" },

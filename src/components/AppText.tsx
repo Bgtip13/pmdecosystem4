@@ -6,7 +6,7 @@ import { useColors } from "../lib/themeContext";
 // Warna dari `style` pemanggil tetap menang (ditaruh setelah warna dasar).
 export function Text({ style, ...rest }: TextProps) {
   const C = useColors();
-  return <RNText {...rest} style={[{ color: C.ink0 }, style]} />;
+  return <RNText textBreakStrategy="simple" {...rest} style={[{ color: C.ink0 }, style]} />;
 }
 
 export function TextInput({ style, placeholderTextColor, ...rest }: TextInputProps) {

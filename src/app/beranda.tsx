@@ -9,7 +9,6 @@ import {
   CardLabel,
   Empty,
   HomeScreen,
-  ExternalShortcuts,
   QuickActions,
   SummaryRow,
 } from "../components/home/ui";
@@ -55,8 +54,6 @@ export default function Beranda() {
       )}
       {/* Piutang semua area (supervisor dan owner/HR/akunting; kartu menyembunyikan diri untuk peran lain) */}
       {viewer.role === "supervisor" ? <PiutangCard /> : null}
-      {/* Shortcut aplikasi lain: Cek Ekspedisi & Portal Aplikasi PMD */}
-      <ExternalShortcuts />
     </HomeScreen>
   );
 }
@@ -84,7 +81,7 @@ function FallbackHome() {
 
       <Card>
         <SummaryRow icon="trend" label="Pencapaian PCP" sub="Bulanan & mingguan per area" value="Buka" onPress={() => router.push("/laporan-pcp" as any)} />
-        <SummaryRow icon="clipboard" label="SPK" sub="SPK Sales & SPK Admin" value="Buka" onPress={() => router.push("/spk" as any)} />
+        <SummaryRow icon="clipboard" label="SPK" sub="SPK Sales & AR Follow-Up" value="Buka" onPress={() => router.push("/spk" as any)} />
         <SummaryRow icon="chat" label="Chat internal" sub="Pesan dengan tim" value="Buka" onPress={() => router.push("/chat" as any)} />
       </Card>
     </>

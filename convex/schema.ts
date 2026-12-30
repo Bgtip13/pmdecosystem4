@@ -8,7 +8,7 @@ const AREA = v.union(v.literal("SOLO"), v.literal("DIY"), v.literal("SEMARANG"))
 // OPEN = belum dikerjakan · INPG = sudah diisi, menunggu review · CLSD = sudah disetujui
 const WORKFLOW = v.union(v.literal("OPEN"), v.literal("INPG"), v.literal("CLSD"));
 
-// SPK Admin (piutang + follow-up orderan) punya satu status tambahan:
+// AR Follow-Up (piutang + follow-up orderan) punya satu status tambahan:
 // VOID = tugas dibatalkan supervisor (mis. dobel / salah tarik / tidak relevan).
 // VOID tidak dihitung sebagai tugas, tidak ikut penilaian, dan bisa dikembalikan ke OPEN.
 const TASK_WORKFLOW = v.union(v.literal("OPEN"), v.literal("INPG"), v.literal("CLSD"), v.literal("VOID"));
@@ -109,6 +109,9 @@ export default defineSchema({
     notes: v.optional(v.string()),
     photoStock: v.optional(v.array(v.string())),
     photoSelfie: v.optional(v.string()),
+    noPayReason: v.optional(v.string()),
+    photoProof: v.optional(v.string()),
+    photoBrands: v.optional(v.array(v.object({ brand: v.string(), produk: v.string() }))),
     // ← FASE 1: jejak review supervisor
     reviewedBy: v.optional(v.id("users")),
     reviewedAt: v.optional(v.number()),
@@ -653,6 +656,12 @@ export default defineSchema({
   // di bawah, lalu layar membaca bertahap: toko → bulan → brand → barang.
   // "gen" = nomor sinkron; hanya dokumen dengan gen sama seperti produk_meta yang tampil,
   // jadi data lama tidak pernah bercampur dengan data baru saat sinkron berjalan.
+  // Tab MASTER_BARANG & MASTER_TOKO: sumber saran saat input orderan.
+  master_data: defineTable({
+    jenis: v.string(),
+    rows: v.array(v.object({ nama: v.string(), area: v.string() })),
+  }).index("by_jenis", ["jenis"]),
+
   produk_toko: defineTable({
     tokoKey: v.string(),        // "SOLO||nama toko ternormalisasi"
     toko: v.string(),           // nama asli dari sheet (kolom Pelanggan)
@@ -727,7 +736,7 @@ export default defineSchema({
   order_belajar: defineTable({ frasa: v.string(), barang: v.string(), n: v.number() }).index("by_frasa", ["frasa", "barang"]),
   order_crm: defineTable({
     tokoKey: v.string(), toko: v.string(), area: v.string(), tanggal: v.string(), pesan: v.string(),
-    items: v.array(v.object({ tambahan: v.optional(v.boolean()), ket: v.optional(v.string()), barang: v.string(), qty: v.number(), harga: v.optional(v.number()), estimasi: v.optional(v.boolean()), ada: v.optional(v.number()), raw: v.optional(v.string()), mix: v.optional(v.boolean()),
+    items: v.array(v.object({ tambahan: v.optional(v.boolean()), ket: v.optional(v.string()), barang: v.string(), qty: v.number(), qtyAwal: v.optional(v.number()), harga: v.optional(v.number()), estimasi: v.optional(v.boolean()), ada: v.optional(v.number()), raw: v.optional(v.string()), mix: v.optional(v.boolean()),
       alasan: v.optional(v.string()), catatan: v.optional(v.string()), alasanOleh: v.optional(v.string()), alasanAt: v.optional(v.number()) })),
     luar: v.optional(v.array(v.object({ barang: v.string(), qty: v.number() }))), // terjual tapi tidak ada di order
     batal: v.optional(v.boolean()), catatan: v.optional(v.string()),

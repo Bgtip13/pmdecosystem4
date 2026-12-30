@@ -43,7 +43,7 @@ export function Ringkas({ items }: { items: any[] }) {
     <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 8 }}>
       <View style={{ flex: 1 }}>
         <Text style={{ color: C.inkMuted, fontSize: 12 }}>Total order</Text>
-        <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.ink, fontSize: 22, fontWeight: "800" }}>{rp(t.ada + t.belum)}</Text>
+        <Text numberOfLines={Platform.OS === "web" ? undefined : 1} adjustsFontSizeToFit style={{ color: C.ink, fontSize: 22, fontWeight: "800" }}>{rp(t.ada + t.belum)}</Text>
       </View>
       <Text style={{ color: C.status.success.fg, fontSize: 18, fontWeight: "800" }}>{persen.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%</Text>
     </View>
@@ -60,7 +60,7 @@ export function Angka({ isi }: { isi: string[][] }) {
   return <View style={{ flexDirection: "row", gap: 8 }}>{isi.map(([label, nilai, warna]) => (
     <View key={label} style={{ flex: 1, padding: 10, borderRadius: 12, backgroundColor: C.surfaceTint }}>
       <Text style={{ color: C.inkMuted, fontSize: 11 }}>{label}</Text>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: warna ?? C.ink, fontWeight: "800", fontSize: 14 }}>{nilai}</Text>
+      <Text numberOfLines={Platform.OS === "web" ? undefined : 1} adjustsFontSizeToFit style={{ color: warna ?? C.ink, fontWeight: "800", fontSize: 14 }}>{nilai}</Text>
     </View>
   ))}</View>;
 }
@@ -86,7 +86,7 @@ export default function CrmOrder({ gulirKe }: { gulirKe?: (node: any) => void })
   const [baris, setBaris] = useState<Baris[]>([]);
   const [info, setInfo] = useState("");
   const { width } = useWindowDimensions();
-  const lebar = Platform.OS === "web" && width >= 1000;
+  const lebar = Platform.OS === "web" && width >= 1100;
   const kolom = lebar ? { flex: 1, minWidth: 0, gap: 8 } : { gap: 8 };
   const [kurang, setKurang] = useState<number | "toko" | null>(null);
   const titik = useRef<Record<string, any>>({});
@@ -150,15 +150,15 @@ export default function CrmOrder({ gulirKe }: { gulirKe?: (node: any) => void })
   useEffect(() => { if (dimuat) AsyncStorage.setItem("crm-draf", JSON.stringify({ pesan, baris, toko })).catch(() => {}); }, [dimuat, pesan, baris, toko]);
   const hapusBaris = (n: number) => { setBaris((a) => a.filter((_, i) => i !== n)); setVarian(null); };
   return (
-    <View style={s.wrap}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+    <View style={[s.wrap, lebar && { maxWidth: 1200 }]}>
+      <View style={s.row}>
         {tombol("Ringkasan", () => setTab("ringkas"), tab === "ringkas")}
         {tombol("Cek order", () => setTab("cek"), tab === "cek")}
         {tombol("Pending & Reminder", () => setTab("reminder"), tab === "reminder")}
         {isSuper && tombol("Revisi", () => setTab("revisi"), tab === "revisi")}
         {isSuper && tombol("Laporan", () => setTab("laporan"), tab === "laporan")}
         {isSuper && tombol("Input", () => setTab("input"), tab === "input")}
-      </ScrollView>
+      </View>
       {!!info && <Text style={teks}>{info}</Text>}
 
       {tab === "input" && <View style={[kotak, lebar && { flexDirection: "row", alignItems: "flex-start", gap: 20 }]}>

@@ -31,3 +31,24 @@ export function alokasi(orders: Order[], sales: Sale[]) {
   }
   return hasil;
 }
+
+/** Penjualan melebihi order: qty order dinaikkan (di order terakhir tanggal itu) dan langsung terealisasi. */
+export function naikkan<T extends { tanggal: string; createdAt: number; items: { barang: string; qty: number; qtyAwal?: number; ada?: number }[] }>(orders: T[], sales: Sale[]) {
+  const bulat = (n: number) => Math.round(n * 1000) / 1000;
+  const urut = [...orders].sort((a, b) => a.createdAt - b.createdAt);
+  const terakhir = new Map<string, T["items"][number]>();
+  const terpakai = new Map<string, number>();
+  for (const o of urut) for (const i of o.items) {
+    const k = `${o.tanggal}|${i.barang}`;
+    terakhir.set(k, i);
+    terpakai.set(k, (terpakai.get(k) ?? 0) + (i.ada ?? 0));
+  }
+  for (const [k, item] of terakhir) {
+    const jual = sales.reduce((n, s) => (`${s.date}|${s.productId}` === k ? n + s.qty : n), 0);
+    const lebih = bulat(jual - terpakai.get(k)!);
+    if (lebih <= 0) continue;
+    item.qtyAwal = item.qty;
+    item.qty = bulat(item.qty + lebih);
+    item.ada = bulat((item.ada ?? 0) + lebih);
+  }
+}

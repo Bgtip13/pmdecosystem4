@@ -510,7 +510,7 @@ export const raw = internalQuery({
         // bulan lalu: hasil FU yang baru diisi sesudah akhir bulan tidak ikut
         .map((r: any) => (cutoff != null && r.doneAt != null && r.doneAt > cutoff ? { ...r, result: undefined } : r));
       const fuHasil = fuRows.filter((r) => r.result != null);
-      // Toko yang ACT-nya sudah ada di SPK Jadwal (atau punya penjualan di data Produk)
+      // Toko yang ACT-nya sudah ada di Visit Plan (atau punya penjualan di data Produk)
       // dihitung BERHASIL ORDER setelah di-FU, apa pun hasil manual yang tertulis.
       const isAuto = (r: any) => orderInfoOf(jadwalAct, r.area, r.storeName).sudahOrder;
       const fuAutoRows = fuRows.filter(isAuto);
@@ -742,13 +742,13 @@ async function computeMonthly(ctx: any, monthKey: string, opts: { omsetSource?: 
           pct: t.fuPct,
           nilai: t.fuDap ? `${t.fuOrder} / ${t.fuTotal} toko sudah order` : `${t.fuOrder} order + ${t.fuPlan} rencana / ${t.fuTotal} FU`,
           target: t.fuDap ? "Persentase toko area yang sudah order" : "Order & rencana order dihargai",
-          sumber: t.fuDap ? "Spreadsheet DAP (sinkron terakhir)" : "Sheet Toko Aktif + tarikan SPK Jadwal (ACT)",
+          sumber: t.fuDap ? "Spreadsheet DAP (sinkron terakhir)" : "Sheet Toko Aktif + tarikan Visit Plan (ACT)",
           penjelasan: t.fuDap
             ? `${t.fuOrder} dari ${t.fuTotal} toko di DAP sudah order bulan ini.`
             :
             `Hasil FU bulan ini: ${t.fuOrder} berhasil order (${t.fuAutoOrder} otomatis dari ACT/Produk), ` +
             `${t.fuPlan} rencana order, ${t.fuNoRespon} no respon, ${t.fuTidakOrder} tidak order. ` +
-            `Toko yang nama+areanya terhubung dengan SPK Jadwal (ACT > 0) atau punya penjualan di data Produk ` +
+            `Toko yang nama+areanya terhubung dengan Visit Plan (ACT > 0) atau punya penjualan di data Produk ` +
             `otomatis dihitung berhasil order setelah di-FU, apa pun hasil manualnya. Rencana order dihargai separuh.`,
         },
         {
@@ -758,7 +758,7 @@ async function computeMonthly(ctx: any, monthKey: string, opts: { omsetSource?: 
           pct: t.tagihPct,
           nilai: `${t.tagihClosed} CLSD + ${t.tagihInpg} review / ${t.tagihTotal} tugas`,
           target: "CLSD penuh, INPG separuh",
-          sumber: "Riwayat SPK Admin — piutang_tasks",
+          sumber: "Riwayat AR Follow-Up — piutang_tasks",
           penjelasan:
             `Dari ${t.tagihTotal} tugas penagihan bulan ini: ${t.tagihClosed} disetujui (CLSD), ` +
             `${t.tagihInpg} menunggu review, ${t.tagihOpen} belum dikerjakan. ` +
@@ -772,7 +772,7 @@ async function computeMonthly(ctx: any, monthKey: string, opts: { omsetSource?: 
           pct: t.spkPct,
           nilai: `${t.spkOrder}/${t.spkTotal} order`,
           target: "Order masuk/tambah dari SPK H+1",
-          sumber: "Riwayat SPK Admin — order_followups",
+          sumber: "Riwayat AR Follow-Up — order_followups",
           penjelasan:
             `Dari ${t.spkTotal} tugas orderan bulan ini: ${t.spkClosed} CLSD, ` +
             `${t.spkInpg} menunggu review, ${t.spkOpen} belum dikerjakan. ` +

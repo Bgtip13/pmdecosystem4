@@ -224,14 +224,14 @@ export default function TokoAktifDetail() {
           {t.sourceStatus ? <View style={styles.srcChip}><Text style={styles.srcText} numberOfLines={1}>{t.sourceStatus}</Text></View> : null}
         </View>
 
-        {/* ===== Sudah order otomatis dari ACT SPK Jadwal ===== */}
+        {/* ===== Sudah order otomatis dari ACT Visit Plan ===== */}
         {data.sudahOrder ? (
           <View style={styles.orderBox}>
             <Text style={styles.orderTitle}>✅ Sudah order bulan ini</Text>
             <Text style={styles.orderText}>
               {data.sumberOrder === "produk"
                 ? `Penjualan ${rupiah(data.produkRp)} (${data.produkQty ?? 0} pcs) dari data Produk bulan ini. Toko ini tidak perlu di-FU untuk order lagi.`
-                : `ACT ${rupiah(data.act)} dari tarikan SPK Jadwal${data.actTanggal ? ` (${tgl(data.actTanggal)})` : ""}${data.actNoSpk ? ` • ${data.actNoSpk}` : ""}. Toko ini tidak perlu di-FU untuk order lagi.`}
+                : `ACT ${rupiah(data.act)} dari tarikan Visit Plan${data.actTanggal ? ` (${tgl(data.actTanggal)})` : ""}${data.actNoSpk ? ` • ${data.actNoSpk}` : ""}. Toko ini tidak perlu di-FU untuk order lagi.`}
             </Text>
           </View>
         ) : null}
@@ -253,7 +253,7 @@ export default function TokoAktifDetail() {
           <Row label="Terakhir call" value={t.calledAt ? `${fmtDateTime(t.calledAt)} • ${data.calledByName || "-"}` : "Belum pernah"} />
           <Row label="Hasil" value={t.result ? (RESULT_LABEL[t.result] ?? t.result) : "-"} />
           <Row
-            label="ACT (SPK Jadwal)"
+            label="ACT (Visit Plan)"
             value={data.act != null ? `${rupiah(data.act)}${data.actTanggal ? ` • ${tgl(data.actTanggal)}` : ""}` : "-"}
           />
           {t.result === "plan_order" ? <Row label="Rencana order" value={t.plannedOrderDate ?? "-"} /> : null}

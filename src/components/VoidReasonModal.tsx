@@ -10,7 +10,7 @@ const { radius: R } = theme;
 export const VOID_PRESETS = ["Dobel / duplikat", "Salah tarik data", "Tidak relevan", "Toko sudah tutup"];
 
 // ===== Modal alasan VOID (HP & web) =====
-// VOID = membatalkan tugas SPK Admin. Alasan WAJIB (min. 3 huruf) supaya jejaknya jelas di Riwayat & log.
+// VOID = membatalkan tugas AR Follow-Up. Alasan WAJIB (min. 3 huruf) supaya jejaknya jelas di Riwayat & log.
 export default function VoidReasonModal({
   visible, title, subtitle, busy, onClose, onConfirm,
 }: {

@@ -1,3 +1,4 @@
+import { EXTERNAL_LINKS } from "./externalLinks";
 // ===== MENU TAB HP (APK) =====
 // Satu sumber untuk isi menu tiap tab di HP. Dipakai oleh:
 //  - popup menu yang muncul di atas tab bar (components/TabBar.tsx)
@@ -27,7 +28,11 @@ export const POPUP_TITLE: Record<string, string> = {
 };
 
 export function laporanSections(C: Colors, role?: string | null): MobileMenuSection[] {
-  if (role === "ppic") return [];
+  const lain: MobileMenuSection = {
+    title: "Aplikasi lain",
+    items: EXTERNAL_LINKS.map((e) => ({ key: e.key, label: e.label, icon: e.icon, color: C.chip.info.fg, bg: C.chip.info.bg, to: e.url })),
+  };
+  if (role === "ppic") return [lain];
   return [
     {
       items: [
@@ -36,6 +41,7 @@ export function laporanSections(C: Colors, role?: string | null): MobileMenuSect
         { key: "dap", label: "Target vs Act", icon: "trend", color: C.chip.success.fg, bg: C.chip.success.bg, to: "/laporan-dap" },
       ],
     },
+    lain,
   ];
 }
 
@@ -70,14 +76,14 @@ export function spkSections(C: Colors, role?: string | null): MobileMenuSection[
   if (!owner && !field && !tele && !sup) return [];
 
   const kerja: MobileMenuItem[] = [];
-  if (tele || role === "supervisor") kerja.push({ key: "spk-orderan", label: "SPK Orderan", icon: "clipboard", color: C.cyan, bg: C.cyanSoft, to: "/spk-orderan" });
-  if (sup || owner || tele) kerja.push({ key: "crm-order", label: "CRM Orderan", icon: "clipboard", color: C.cyan, bg: C.cyanSoft, to: "/crm-order" });
+  if (tele || role === "supervisor") kerja.push({ key: "spk-orderan", label: "Lost Order", icon: "lost", color: C.cyan, bg: C.cyanSoft, to: "/spk-orderan" });
+  if (sup || owner || tele) kerja.push({ key: "crm-order", label: "CRM Orderan", icon: "cart", color: C.cyan, bg: C.cyanSoft, to: "/crm-order" });
   if (!owner && !field) {
-    kerja.unshift({ key: "admin", label: "SPK Admin", icon: "clipboard", color: C.chip.warning.fg, bg: C.chip.warning.bg, to: "/spk?sec=admin", badgeKey: "spkAdmin" });
+    kerja.unshift({ key: "admin", label: "AR Follow-Up", icon: "wallet", color: C.chip.warning.fg, bg: C.chip.warning.bg, to: "/spk?sec=admin", badgeKey: "spkAdmin" });
     kerja.push({ key: "toko", label: "FU Toko", icon: "phone", color: C.chip.danger.fg, bg: C.chip.danger.bg, to: "/toko-aktif", badgeKey: "fuToko" });
   }
   if (sup || field) {
-    kerja.push({ key: "jadwal", label: "SPK Jadwal", icon: "calendar", color: C.chip.info.fg, bg: C.chip.info.bg, to: "/jadwal" });
+    kerja.push({ key: "jadwal", label: "Visit Plan", icon: "calendar", color: C.chip.info.fg, bg: C.chip.info.bg, to: "/jadwal" });
   }
 
   // Penjualan toko (dipindah dari menu Laporan).

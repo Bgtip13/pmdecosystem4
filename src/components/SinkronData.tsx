@@ -42,7 +42,7 @@ export default function SinkronData() {
   };
 
   const daftar: Data[] = [
-    { key: "piutang", icon: "clipboard", label: "Piutang SPK Admin", desc: "Tugas penagihan hari ini",
+    { key: "piutang", icon: "clipboard", label: "Piutang AR Follow-Up", desc: "Tugas penagihan hari ini",
       buttons: [{ label: "Sinkron", run: async () => {
         const r: any = await piutang();
         return `${r?.inserted ?? 0} tugas masuk, ${r?.deleted ?? 0} tugas lama diganti.`;
@@ -54,7 +54,7 @@ export default function SinkronData() {
       } }] },
     { key: "piutangAll", icon: "wallet", label: "Piutang Semua Area", desc: "Ringkasan piutang di Beranda dan umur piutang",
       buttons: [{ label: "Sinkron", run: async () => `${(await piutangAll({})).rows} tagihan tersinkron.` }] },
-    { key: "jadwal", icon: "calendar", label: "Jadwal Kunjungan", desc: "SPK Jadwal dari sheet JADWAL",
+    { key: "jadwal", icon: "calendar", label: "Jadwal Kunjungan", desc: "Visit Plan dari sheet JADWAL",
       buttons: [{ label: "Sinkron", run: async () => {
         const r: any = await jadwal();
         let t = `${r?.inserted ?? 0} baru, ${r?.updated ?? 0} diperbarui, ${(r?.cancelled ?? 0) + (r?.purged ?? 0)} dibatalkan/dihapus.`;

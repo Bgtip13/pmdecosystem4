@@ -148,7 +148,7 @@ export default function SupervisorHome() {
             />
             <SummaryRow
               icon="clipboard"
-              label="SPK Admin & piutang"
+              label="AR Follow-Up & piutang"
               sub={`${t.spkAdminPending} SPK • ${t.piutangPending} piutang • ${t.spkAdminInpg + t.piutangInpg} menunggu review`}
               value={`${t.spkAdminPending + t.piutangPending}`}
               tone={t.spkAdminPending + t.piutangPending > 0 ? C.primary : C.status.success.fg}
@@ -187,12 +187,12 @@ export default function SupervisorHome() {
           { icon: "store", label: "Kelola Toko", color: C.chip.info.fg, bg: C.chip.info.bg, to: "/kelola-toko" },
           { icon: "shield", label: "Menu SPV", color: C.chip.purple.fg, bg: C.chip.purple.bg, to: "/spv" },
           { icon: "eye", label: "Riwayat Kunjungan", color: C.chip.success.fg, bg: C.chip.success.bg, to: "/spk?sec=riwayat" },
-          { icon: "calendar", label: "SPK Jadwal", color: C.chip.danger.fg, bg: C.chip.danger.bg, to: "/jadwal" },
+          { icon: "calendar", label: "Visit Plan", color: C.chip.danger.fg, bg: C.chip.danger.bg, to: "/jadwal" },
         ]}
       />
 
       <Text style={st.footnote}>
-        Angka diambil dari kunjungan, SPK Admin, FU Toko, dan PCP bulan berjalan. Data PCP diperbarui
+        Angka diambil dari kunjungan, AR Follow-Up, FU Toko, dan PCP bulan berjalan. Data PCP diperbarui
         otomatis tiap 5 menit.
       </Text>
     </>

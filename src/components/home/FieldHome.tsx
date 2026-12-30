@@ -142,7 +142,7 @@ export default function FieldHome() {
 
       <QuickActions
         items={[
-          { icon: "calendar", label: "SPK Jadwal", color: C.role.field, bg: C.chip.info.bg, to: "/jadwal" },
+          { icon: "calendar", label: "Visit Plan", color: C.role.field, bg: C.chip.info.bg, to: "/jadwal" },
           { icon: "store", label: "Kelola Toko", color: C.chip.info.fg, bg: C.chip.info.bg, to: "/kelola-toko" },
           { icon: "plus", label: "Toko baru", color: C.primary, bg: C.chip.danger.bg, to: "/toko-baru" },
           { icon: "calendar", label: "Riwayat", color: C.chip.purple.fg, bg: C.chip.purple.bg, to: "/riwayat" },

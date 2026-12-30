@@ -107,7 +107,7 @@ export default function JadwalWeb() {
 
   if (!boleh) {
     return (
-      <DesktopShell active="jadwal" title="SPK Jadwal" subtitle="Jadwal kunjungan sales">
+      <DesktopShell active="jadwal" title="Visit Plan" subtitle="Jadwal kunjungan sales">
         <Panel icon="calendar" title="Khusus sales lapangan, supervisor & owner">
           <Text style={s.muted}>Akun Anda ({role ?? "-"}) tidak memakai jadwal kunjungan lapangan.</Text>
         </Panel>
@@ -172,7 +172,7 @@ export default function JadwalWeb() {
   return (
     <DesktopShell
       active="jadwal"
-      title="SPK Jadwal"
+      title="Visit Plan"
       subtitle={`${fmtTanggal(dk)} • ${isField ? `area ${viewer.area ?? "-"}` : area === AREA_ALL ? "semua area" : `area ${area}`}`}
       right={
         <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>

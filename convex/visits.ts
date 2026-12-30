@@ -1,3 +1,4 @@
+import { internal } from "./_generated/api";
 import { query, mutation, internalMutation } from "./_generated/server";
 import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
@@ -54,7 +55,7 @@ function dayKeyWib(now = Date.now()): string {
   return new Date(now + 7 * 3600 * 1000).toISOString().slice(0, 10);
 }
 // ===== SPK JADWAL: sinkronkan badge saat toko dikerjakan lewat SPK SALES =====
-// Satu toko bisa punya baris di visit_schedules (SPK Jadwal). Kalau tokonya
+// Satu toko bisa punya baris di visit_schedules (Visit Plan). Kalau tokonya
 // dikunjungi lewat alur SPK Sales, baris jadwal itu HARUS ikut berubah —
 // kalau tidak, badge-nya tetap "Belum" walau sudah dikerjakan.
 function jadwalNameKey(s: string) {
@@ -195,6 +196,10 @@ export const finishVisit = mutation({
     notes: v.optional(v.string()),
     photoStock: v.optional(v.array(v.string())),
     photoSelfie: v.optional(v.string()),
+    noPayReason: v.optional(v.string()),
+    photoProof: v.optional(v.string()),
+    photoBrands: v.optional(v.array(v.object({ brand: v.string(), produk: v.string() }))),
+    brandPending: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
@@ -223,9 +228,10 @@ export const finishVisit = mutation({
       ordered: args.ordered, orderItems: args.orderItems, noOrderReason: args.noOrderReason,
       productTrend: args.productTrend, productSearched: args.productSearched, notes: args.notes,
       photoStock: args.photoStock, photoSelfie: args.photoSelfie, updatedAt: now,
+      noPayReason: args.noPayReason, photoProof: args.photoProof, photoBrands: args.photoBrands,
     } as any);
 
-    // ← BARU: toko yang sama dikerjakan lewat SPK Sales → badge SPK Jadwal jadi Selesai
+    // ← BARU: toko yang sama dikerjakan lewat SPK Sales → badge Visit Plan jadi Selesai
     await syncJadwalRow(
       ctx,
       { _id: visit._id, storeId: visit.storeId, checkinAt: visit.checkinAt },
@@ -237,6 +243,7 @@ export const finishVisit = mutation({
       summary: `Check-out kunjungan (${args.ordered ? "order" : "tanpa order"})`,
       metadata: { ordered: args.ordered === true, metWith: args.metWith },
     });
+    if (args.brandPending) await ctx.scheduler.runAfter(60000, internal.brandAi.susulan, { visitId: visit._id, coba: 1 });
 
     return { ok: true };
 

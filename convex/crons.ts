@@ -33,7 +33,7 @@ crons.daily("kunci rapor bulan lalu", { hourUTC: 17, minuteUTC: 10 }, internal.p
 // (3) 12.00 WIB (05.00 UTC) — supervisor & owner: cek riwayat kunjungan & follow-up
 crons.daily("notif riwayat 12.00", { hourUTC: 5, minuteUTC: 0 }, internal.reminders.checkRiwayat);
 
-// (2) 15.00 WIB (08.00 UTC) — telemarketing: SPK Admin yang masih OPEN
+// (2) 15.00 WIB (08.00 UTC) — telemarketing: AR Follow-Up yang masih OPEN
 crons.daily("notif spk admin 15.00", { hourUTC: 8, minuteUTC: 0 }, internal.reminders.checkSpkAdmin);
 
 // (3) 15.00 WIB (08.00 UTC) — supervisor & owner: cek riwayat kunjungan & follow-up

@@ -1,3 +1,4 @@
+import InfoTambahan from "../../components/InfoTambahan";
 import GlobalHeader from "../../components/GlobalHeader";
 import { tgl } from "../../../convex/lib/tgl";
 import IOSSpinner from "../../components/IOSSpinner";
@@ -111,6 +112,7 @@ export default function VisitDetail() {
       </GlobalHeader>
 
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
+        <InfoTambahan visitId={id as any} />
         <Text style={styles.name}>{store?.name ?? "Toko terhapus"}</Text>
         <View style={styles.chipRow}>
           <SpkStatusBadge status={wf} size={12} style={{ marginRight: 8, marginBottom: 4 }} />

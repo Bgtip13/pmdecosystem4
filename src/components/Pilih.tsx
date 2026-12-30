@@ -15,7 +15,7 @@ export default function Pilih({ label, value, options, onChange }: { label: stri
       <TouchableOpacity accessibilityRole="button" onPress={() => { setQ(""); setBuka(true); }}
         style={{ minHeight: 44, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderColor: C.border, borderRadius: 12, backgroundColor: C.surface }}>
         <Text style={{ fontSize: 10, color: C.inkMuted }}>{label}</Text>
-        <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: "700", color: C.ink }}>{aktif}  ▾</Text>
+        <Text numberOfLines={2} style={{ fontSize: 13, fontWeight: "700", color: C.ink }}>{aktif}  ▾</Text>
       </TouchableOpacity>
       <Modal visible={buka} transparent animationType="fade" onRequestClose={() => setBuka(false)}>
         <Pressable onPress={() => setBuka(false)} style={{ flex: 1, backgroundColor: "rgba(16,24,40,0.45)", justifyContent: "center", padding: 24 }}>

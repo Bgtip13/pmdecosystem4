@@ -1,6 +1,6 @@
 import PilihToko from "./PilihToko";
 import Pilih from "./Pilih";
-// Satu tampilan untuk Cek order, SPK Orderan, Revisi (barang Mix), dan Reminder (barang pending).
+// Satu tampilan untuk Cek order, Lost Order, Revisi (barang Mix), dan Reminder (barang pending).
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import { ScrollView, TouchableOpacity, View, Platform, useWindowDimensions } from "react-native";
@@ -26,7 +26,7 @@ export default function CrmDaftar({ mode, bisaIsi, isSuper }: { mode: Mode; bisa
   const hitungUlang = useMutation(api.orderCrm.hitungUlang);
   const aturOrder = useMutation(api.orderCrm.aturOrder);
   const { width } = useWindowDimensions();
-  const lebar = Platform.OS === "web" && width >= 900;
+  const lebar = Platform.OS === "web" && width >= 1100;
   const [az, setAz] = useState(false);
   const [tandai, setTandai] = useState<string[]>([]);
   const [atur, setAtur] = useState("");
@@ -50,7 +50,7 @@ export default function CrmDaftar({ mode, bisaIsi, isSuper }: { mode: Mode; bisa
   if (!data) return <Text style={{ color: C.inkMuted }}>Memuat…</Text>;
 
   const q = cari.trim().toLowerCase();
-  const cocok = (i: any) => (!brand || i.brand === brand) && (!kategori || i.kategori === kategori) && (!status || (status === "Belum") === belum(i) > 0)
+  const cocok = (i: any) => (!brand || i.brand === brand) && (!kategori || i.kategori === kategori) && (!status || (status === "Terealisasi" ? belum(i) === 0 : belum(i) > 0 && (status !== "Belum tanpa alasan" || !i.alasan)))
     && (mode !== "spk" || (belum(i) > 0 && !i.mix && !!i.alasan === sudah)) && (mode !== "revisi" || i.mix) && (mode !== "reminder" || (belum(i) > 0 && !i.mix));
   // Saat mencari nama toko, semua tanggal ikut dicari.
   const orders = data.filter((o) => (!area || o.area === area)
@@ -78,7 +78,7 @@ export default function CrmDaftar({ mode, bisaIsi, isSuper }: { mode: Mode; bisa
     Area: { nilai: area, set: setArea, opsi: ["SOLO", "DIY", "SEMARANG"] },
     Brand: { nilai: brand, set: setBrand, opsi: [...new Set<string>(data.flatMap((o) => o.items.map((i: any) => i.brand)))].sort() },
     Kategori: { nilai: kategori, set: setKategori, opsi: [...new Set<string>(data.flatMap((o) => o.items.map((i: any) => i.kategori)))].sort() },
-    Status: { nilai: status, set: setStatus, opsi: ["Terealisasi", "Belum"] },
+    Status: { nilai: status, set: setStatus, opsi: ["Terealisasi", "Belum", "Belum tanpa alasan"] },
   };
   const jumlahIsi = Object.keys(isi).length;
   const simpan = async () => {
@@ -110,7 +110,7 @@ export default function CrmDaftar({ mode, bisaIsi, isSuper }: { mode: Mode; bisa
       {lebar ? ([["Order", i.qty, C.ink], ["Supply", i.ada ?? 0, C.ink], ["Belum", belum(i), belum(i) ? C.status.danger.fg : C.status.success.fg]] as const).map(([l, n, warna]) => (
         <View key={l} style={{ width: 64 }}><Text style={redup}>{l}</Text><Text style={{ color: warna, fontWeight: "800" }}>{n}</Text></View>
       )) : <Text style={teks}>Order {i.qty}   •   Supply {i.ada ?? 0}   •   <Text style={{ color: belum(i) ? C.status.danger.fg : C.status.success.fg, fontWeight: "800" }}>Belum {belum(i)}</Text></Text>}
-      <View style={[{ flexDirection: "row", alignItems: "center", gap: 6 }, lebar && { width: 320 }]}>
+      <View style={[{ flexDirection: "row", alignItems: "center", gap: 6 }, lebar && { flexGrow: 1, flexBasis: 260 }]}>
         {bisaIsi && belum(i) > 0 && o.bisa
           ? <TouchableOpacity onPress={() => setMenu(menu === k ? "" : k)} style={{ flex: 1, minHeight: 44, borderWidth: 1, borderColor: C.border, borderRadius: 12, paddingHorizontal: 12, justifyContent: "center" }}>
               <Text style={x.alasan ? teks : redup}>{x.alasan || "Pilih alasan"}  ▾</Text>
@@ -129,7 +129,7 @@ export default function CrmDaftar({ mode, bisaIsi, isSuper }: { mode: Mode; bisa
 
   return <View style={{ gap: 10 }}>
     <SearchBar value={cari} onChangeText={setCari} placeholder={mode === "reminder" ? "Cari produk atau toko" : "Cari petshop (semua tanggal)"} />
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
       <TombolTanggal label="Tanggal order" value={tanggal || hariIniWIB()} onPick={setTanggal} />
       {chip("Semua tanggal", !tanggal, () => setTanggal(""))}
     </View>
@@ -138,17 +138,17 @@ export default function CrmDaftar({ mode, bisaIsi, isSuper }: { mode: Mode; bisa
         <Pilih key={nama} label={nama} value={p.nilai} onChange={p.set} options={[["", "Semua"], ...p.opsi.map((o) => [o, o] as [string, string])]} />
       ))}
     </View>
-    {mode === "reminder" && <View style={{ flexDirection: "row", gap: 8 }}>
+    {mode === "reminder" && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
       {chip("Per produk", !perToko, () => { setPerToko(false); setBuka(""); })}
       {chip("Per toko", perToko, () => { setPerToko(true); setBuka(""); })}
     </View>}
-    {mode === "spk" && <View style={{ flexDirection: "row", gap: 8 }}>
+    {mode === "spk" && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
       {chip("Perlu alasan", !sudah, () => { setSudah(false); setIsi({}); })}
       {chip("Sudah diberi alasan", sudah, () => { setSudah(true); setIsi({}); })}
     </View>}
     {mode !== "reminder" && <Text style={redup}>{grup.size} toko • {orders.reduce((s, o) => s + o.tampil.length, 0)} barang</Text>}
     {isSuper && mode === "cek" && <View style={{ flexDirection: "row" }}>{chip("Hitung ulang realisasi", false, () => hitungUlang().then(() => setPesan("Realisasi sedang dihitung ulang.")).catch((e) => setPesan(e.message)))}</View>}
-    {jumlahIsi > 0 && <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+    {jumlahIsi > 0 && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
       {chip(sibuk ? "Menyimpan…" : `Simpan semua alasan (${jumlahIsi})`, true, simpan)}
       {chip("Batal", false, () => { setIsi({}); setPesan(""); })}
     </View>}
@@ -207,7 +207,7 @@ export default function CrmDaftar({ mode, bisaIsi, isSuper }: { mode: Mode; bisa
       if (!lebar) return semua.map(([nama, list]) => <View key={nama} style={kartu}>{kepala(nama, list)}{aktif?.[0] === nama && rincian(nama, list)}</View>);
       if (!aktif) return null;
       return <View style={{ flexDirection: "row", gap: 16, alignItems: "flex-start" }}>
-        <ScrollView style={{ width: 300, maxHeight: 640 }} contentContainerStyle={{ gap: 8 }}>
+        <ScrollView style={{ width: 300, flexGrow: 0, flexShrink: 0, maxHeight: 640 }} contentContainerStyle={{ gap: 8 }}>
           {semua.map(([nama, list]) => <View key={nama} style={[kartu, aktif[0] === nama && { borderColor: C.primary, borderWidth: 2 }]}>{kepala(nama, list)}</View>)}
         </ScrollView>
         <View style={[kartu, { flex: 1, minWidth: 0 }]}>

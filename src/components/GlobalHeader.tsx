@@ -6,6 +6,7 @@ import { Platform, StyleSheet, TouchableOpacity, useWindowDimensions, View } fro
 import Svg, { Defs, LinearGradient, Path, Stop } from "react-native-svg";
 import { api } from "../../convex/_generated/api";
 import { TOP_PAD } from "../lib/layout";
+import { useTheme } from "../lib/themeContext";
 import AppIcon from "./AppIcon";
 import { Text } from "./AppText";
 import BrandMark from "./BrandMark";
@@ -15,9 +16,17 @@ import { ChatHeaderButton } from "./TabBar";
 type Props = { beranda?: boolean; aksi?: ReactNode; title?: string; subtitle?: ReactNode; children?: ReactNode; desktop?: ReactNode };
 const MERAH = "#D92D20";
 
+// Bentuk header sama di kedua tema; hanya paket warnanya yang berbeda.
+const TERANG = { bg: "#FFFFFF", teks: "#101828", redup: "#667085", tombol: "#F9F1F1", garis: "#F2D5D3", ikon: "#344054", aksen: MERAH,
+  ombak: "#FDE4E2", grad1: "#F04438", grad2: "#B42318", kilap: 0.7 };
+const GELAP: typeof TERANG = { bg: "#1A1215", teks: "#F9FAFB", redup: "#B9A9AC", tombol: "#33222A", garis: "#4A2C31", ikon: "#F2E7E9", aksen: "#F97066",
+  ombak: "#5A1F24", grad1: "#B42318", grad2: "#55160C", kilap: 0.15 };
+const usePalet = () => (useTheme().scheme === "dark" ? GELAP : TERANG);
+
 export default function GlobalHeader({ title, subtitle, children, desktop, aksi, beranda }: Props) {
   const { width } = useWindowDimensions();
   const router = useRouter();
+  const W = usePalet();
   const viewer = useQuery(api.users.viewer) as any;
   if (Platform.OS === "web" && width >= 900 && desktop !== undefined) return <>{desktop}</>;
   const sekarang = new Date();
@@ -26,41 +35,41 @@ export default function GlobalHeader({ title, subtitle, children, desktop, aksi,
   const tanggal = sekarang.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" });
   const super_ = viewer?.role === "supervisor";
   return (
-    <View style={s.wadah}>
+    <View style={[s.wadah, { backgroundColor: W.bg }]}>
       <Svg style={{ position: "absolute", right: 0, bottom: 0, width: "55%", height: "75%", opacity: 0.35 }} viewBox="320 0 320 230" preserveAspectRatio="xMaxYMax slice" pointerEvents="none">
-        <Defs><LinearGradient id="m" x1="0" y1="1" x2="1" y2="0"><Stop offset="0" stopColor="#F04438" /><Stop offset="1" stopColor="#B42318" /></LinearGradient></Defs>
-        <Path d="M330 230 C470 215 520 110 640 80 L640 230 Z" fill="#FDE4E2" />
+        <Defs><LinearGradient id="m" x1="0" y1="1" x2="1" y2="0"><Stop offset="0" stopColor={W.grad1} /><Stop offset="1" stopColor={W.grad2} /></LinearGradient></Defs>
+        <Path d="M330 230 C470 215 520 110 640 80 L640 230 Z" fill={W.ombak} />
         <Path d="M400 230 C500 210 545 125 640 110 L640 230 Z" fill="url(#m)" />
-        <Path d="M460 230 C540 225 570 175 640 165 L640 185 C580 195 550 225 500 230 Z" fill="#FFFFFF" opacity="0.7" />
+        <Path d="M460 230 C540 225 570 175 640 165 L640 185 C580 195 550 225 500 230 Z" fill="#FFFFFF" opacity={W.kilap} />
       </Svg>
       <View style={s.baris}>
         <BrandMark size={34} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={s.nama} numberOfLines={1}>PMD Ecosystem</Text>
-          <Text style={s.cv} numberOfLines={1}>CV Prima Mandiri Distribusi</Text>
+          <Text style={[s.nama, { color: W.teks }]} numberOfLines={1}>PMD Ecosystem</Text>
+          <Text style={[s.cv, { color: W.redup }]} numberOfLines={1}>CV Prima Mandiri Distribusi</Text>
         </View>
         {aksi}
         {/* Chat & Pengaturan hanya di beranda */}
         {beranda && (<>
         {Platform.OS === "web" ? (
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Chat" style={s.tombol} onPress={() => router.push("/chat" as any)}>
-            <AppIcon name="chat" size={18} color="#344054" />
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Chat" style={[s.tombol, { backgroundColor: W.tombol }]} onPress={() => router.push("/chat" as any)}>
+            <AppIcon name="chat" size={18} color={W.ikon} />
           </TouchableOpacity>
-        ) : <ChatHeaderButton color={MERAH} size={18} />}
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Pengaturan akun" style={s.tombol} onPress={() => router.push("/akun" as any)}>
-          <AppIcon name="settings" size={18} color="#344054" />
+        ) : <ChatHeaderButton color={W.aksen} size={18} />}
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Pengaturan akun" style={[s.tombol, { backgroundColor: W.tombol }]} onPress={() => router.push("/akun" as any)}>
+          <AppIcon name="settings" size={18} color={W.ikon} />
         </TouchableOpacity>
         </>)}
       </View>
-      {beranda && <Text style={s.sub}>Selamat {sapa}, {tanggal}</Text>}
-      <Text style={s.judul} numberOfLines={1}>{beranda ? `Halo, ${viewer?.name ?? ""} 👋` : title}</Text>
+      {beranda && <Text style={[s.sub, { color: W.redup }]}>Selamat {sapa}, {tanggal}</Text>}
+      <Text style={[s.judul, { color: W.teks }]} numberOfLines={1}>{beranda ? `Halo, ${viewer?.name ?? ""} 👋` : title}</Text>
       <View style={s.info}>
-        {!beranda && <Text style={s.sub} numberOfLines={1}>{subtitle}</Text>}
+        {!beranda && <Text style={[s.sub, { color: W.redup }]} numberOfLines={1}>{subtitle}</Text>}
         {!!viewer?.role && (
-          <View style={s.lencana}>
-            <View style={s.titik} />
-            <Text style={s.peran}>{ROLE_LABEL[viewer.role] ?? viewer.role}</Text>
-            <Text style={s.akses}>{super_ ? "Full Access" : viewer.area ?? "Akses Terbatas"}</Text>
+          <View style={[s.lencana, { backgroundColor: W.bg, borderColor: W.garis }]}>
+            <View style={[s.titik, { backgroundColor: W.aksen }]} />
+            <Text style={[s.peran, { color: W.teks }]}>{ROLE_LABEL[viewer.role] ?? viewer.role}</Text>
+            <Text style={[s.akses, { color: W.aksen, borderColor: W.aksen }]}>{super_ ? "Full Access" : viewer.area ?? "Akses Terbatas"}</Text>
           </View>
         )}
       </View>
@@ -86,13 +95,15 @@ const s = StyleSheet.create({
 
 // Tombol ringkas untuk slot `aksi` di header.
 export function TombolHeader({ icon, label, onPress, disabled }: { icon: any; label: string; onPress: () => void; disabled?: boolean }) {
+  const W = usePalet();
   return (
-    <TouchableOpacity accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={[s.tombol, disabled && { opacity: 0.5 }]}>
-      <AppIcon name={icon} size={18} color={MERAH} />
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={[s.tombol, { backgroundColor: W.tombol }, disabled && { opacity: 0.5 }]}>
+      <AppIcon name={icon} size={18} color={W.aksen} />
     </TouchableOpacity>
   );
 }
 
 export function LencanaArea({ area }: { area: string }) {
-  return <Text numberOfLines={1} style={[s.akses, { maxWidth: 96, paddingVertical: 4 }]}>{area}</Text>;
+  const W = usePalet();
+  return <Text numberOfLines={1} style={[s.akses, { maxWidth: 96, paddingVertical: 4, color: W.aksen, borderColor: W.aksen }]}>{area}</Text>;
 }

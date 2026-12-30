@@ -204,7 +204,7 @@ async function notifySyncDone(ctx: any, runId: any, imported: number, now: numbe
   const title = "Piutang sudah disinkron SPV";
   const body =
     `Data piutang hari ini sudah diperbarui${imported > 0 ? ` (${imported} tugas baru)` : ""}. ` +
-    "Buka SPK Admin untuk mengerjakan hasilnya.";
+    "Buka AR Follow-Up untuk mengerjakan hasilnya.";
 
   const notified: any[] = [];
   for (const t of tele) {

@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
-import { View, TouchableOpacity, StyleSheet, Platform, BackHandler } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import Svg, { Circle, Defs, LinearGradient, Stop } from "react-native-svg";
+import { openExternal } from "../lib/externalLinks";
+import { View, TouchableOpacity, StyleSheet, Platform, BackHandler, Animated } from "react-native";
 import { Text } from "./AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -12,10 +14,11 @@ import {
   cancelLegacyReminders,
 } from "../lib/notif";
 import AppIcon from "./AppIcon";
+import { Moon, Sun } from "lucide-react-native";
 import { MenuPopup } from "./MenuTiles";
 import { POPUP_TABS, POPUP_TITLE, sectionsForTab } from "../lib/mobileMenus";
 import type { MobileMenuItem } from "../lib/mobileMenus";
-import { useColors, useStyles } from "../lib/themeContext";
+import { useColors, useStyles, useTheme } from "../lib/themeContext";
 import type { Colors } from "../lib/colors";
 
 export default function TabBar({ active }: { active: string }) {
@@ -24,6 +27,7 @@ export default function TabBar({ active }: { active: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const viewer = useQuery(api.users.viewer) as any;
+  const aktif = useQuery(api.visits.getMyOngoing) as any;
   const registerPush = useMutation(api.chat.registerPushToken);
   const [pushDone, setPushDone] = useState(false);
   const [notifSetupFor, setNotifSetupFor] = useState<string | null>(null);
@@ -72,7 +76,7 @@ export default function TabBar({ active }: { active: string }) {
   }, [viewer, pushDone, registerPush]);
 
   // ===== NOTIFIKASI SISTEM — hanya 5 aturan, lokal Senin–Sabtu (Minggu libur) =====
-  //  (2) 15.00 SPK Admin masih OPEN      → telemarketing
+  //  (2) 15.00 AR Follow-Up masih OPEN      → telemarketing
   //  (3) 12.00 / 15.00 / 17.00 cek riwayat → supervisor & owner
   //  (5) 15.00 kunjungan < 7 toko        → sales lapangan
   //  (1) piutang selesai disinkron SPV   → telemarketing (dikirim server, bukan di sini)
@@ -111,13 +115,13 @@ export default function TabBar({ active }: { active: string }) {
         }
       }
 
-      // (2) telemarketing: SPK Admin yang masih OPEN
+      // (2) telemarketing: AR Follow-Up yang masih OPEN
       if (isTeleRole) {
         await scheduleWeekdayReminder({
           id: "pmd-spk-admin-1500",
           hour: 15,
           minute: 0,
-          title: "Cek SPK Admin 📋",
+          title: "Cek AR Follow-Up 📋",
           body: "Masih ada tugas OPEN hari ini. Kerjakan lalu kirim hasilnya ke SPV.",
         });
       } else {
@@ -139,13 +143,13 @@ export default function TabBar({ active }: { active: string }) {
     })();
   }, [viewer, notifSetupFor]);
 
-  // Susunan tab — Chat TIDAK lagi di sini (pindah ke ikon header via ChatHeaderButton)
+  // Susunan tab: Dashboard selalu di tengah. Selain supervisor, slot SPV diisi tombol Tampilan.
   const TABS: any[] = [
-    { key: "beranda", label: "Dashboard", icon: "home" },
-    { key: "spk", label: "SPK", icon: "clipboard" },
-    ...(isSuper ? [{ key: "spv", label: "SPV", icon: "shield" }] : []),
-    { key: "laporan", label: "Laporan", icon: "chart" },
-    { key: "akun", label: "Akun", icon: "user" },
+    { key: "spk", label: "SPK", icon: "clipboard", color: "#3985F7" },
+    isSuper ? { key: "spv", label: "SPV", icon: "shield", color: "#9164E8" } : { key: "tema" },
+    { key: "beranda", label: "Dashboard", icon: "home", color: "#F04452" },
+    { key: "laporan", label: "Laporan", icon: "chart", color: "#12A995" },
+    { key: "akun", label: "Akun", icon: "user", color: "#E9A23B" },
   ];
 
   const popupSections = menuTab ? sectionsForTab(menuTab, C, role) : [];
@@ -169,7 +173,8 @@ export default function TabBar({ active }: { active: string }) {
 
   const onSelect = (it: MobileMenuItem) => {
     setMenuTab(null);
-    router.push(it.to as any);
+    if (it.to.startsWith("http")) openExternal(it.to);
+    else router.push(it.to as any);
   };
 
   return (
@@ -180,42 +185,92 @@ export default function TabBar({ active }: { active: string }) {
           sections={popupSections}
           badges={badges}
           anchorX={xs[menuTab] ?? 0}
-          bottom={barH}
+          bottom={barH + Math.max(insets.bottom, 8)}
           onSelect={onSelect}
           onClose={() => setMenuTab(null)}
         />
       ) : null}
+      {aktif && !menuTab ? (
+        <TouchableOpacity accessibilityRole="button" style={[styles.aktif, { bottom: Math.max(insets.bottom, 8) + 72 }]} onPress={() => router.push(`/visit/${aktif.visit._id}` as any)}>
+          <AppIcon name="timer" size={16} color="#FFFFFF" />
+          <Text numberOfLines={1} style={styles.aktifTeks}>Kunjungan aktif: {aktif.store?.name ?? "toko"} • ketuk untuk kembali</Text>
+        </TouchableOpacity>
+      ) : null}
       <View
-        style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}
+        style={[styles.bar, { bottom: Math.max(insets.bottom, 8) }]}
         onLayout={(e) => setBarH(e.nativeEvent.layout.height)}
       >
         {TABS.map((t) => {
+          if (t.key === "tema") return role ? <TombolTema key="tema" /> : <View key="tema" style={styles.item} />;
           const on = menuTab ? menuTab === t.key : active === t.key;
-          const showBadge = t.key === "spk" ? badge : 0;
           return (
-            <TouchableOpacity
+            <ItemNav
               key={t.key}
-              style={styles.item}
+              {...t}
+              tengah={t.key === "beranda"}
+              on={on}
+              badge={t.key === "spk" ? badge : 0}
               onPress={() => onTabPress(t.key)}
-              onLayout={(e) => {
+              onLayout={(e: any) => {
                 const { x, width } = e.nativeEvent.layout;
-                setXs((p) => (p[t.key] === x + width / 2 ? p : { ...p, [t.key]: x + width / 2 }));
+                setXs((p) => (p[t.key] === x + width / 2 + 14 ? p : { ...p, [t.key]: x + width / 2 + 14 }));
               }}
-            >
-              <View style={[styles.iconWrap, on && styles.iconWrapOn]}>
-                <AppIcon name={t.icon} size={19} color={on ? C.primary : C.inkMuted} />
-                {showBadge > 0 ? (
-                  <View style={styles.badge}>
-                    <Text style={styles.badgeText}>{showBadge > 9 ? "9+" : showBadge}</Text>
-                  </View>
-                ) : null}
-              </View>
-              <Text style={[styles.label, on && styles.labelOn]}>{t.label}</Text>
-            </TouchableOpacity>
+            />
           );
         })}
       </View>
     </>
+  );
+}
+
+function ItemNav({ label, icon, on, badge, onPress, onLayout, tengah }: any) {
+  const C = useColors();
+  const styles = useStyles(createStyles);
+  const v = useRef(new Animated.Value(on ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.spring(v, { toValue: on ? 1 : 0, friction: 6, useNativeDriver: Platform.OS !== "web" }).start();
+  }, [on, v]);
+  const skala = { transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) }] };
+  return (
+    <TouchableOpacity accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: on }} style={styles.item} onPress={onPress} onLayout={onLayout}>
+      {tengah ? (
+        <Animated.View style={[styles.bulat, skala]}>
+          <Svg width={46} height={46} style={StyleSheet.absoluteFill}>
+            <Defs>
+              <LinearGradient id="navTengah" x1="0" y1="1" x2="1" y2="0">
+                <Stop offset="0" stopColor="#FF6B7A" /><Stop offset="1" stopColor="#8B5CF6" />
+              </LinearGradient>
+            </Defs>
+            <Circle cx={23} cy={23} r={23} fill="url(#navTengah)" />
+          </Svg>
+          <AppIcon name={icon} size={22} color="#FFFFFF" />
+        </Animated.View>
+      ) : (
+        <>
+          <Animated.View style={skala}><AppIcon name={icon} size={22} color={on ? C.ink : C.inkMuted} /></Animated.View>
+          <Text numberOfLines={1} style={[styles.label, on && { color: C.ink, fontWeight: "800" }]}>{label}</Text>
+        </>
+      )}
+      {badge > 0 ? (
+        <View style={styles.badge}><Text style={styles.badgeText}>{badge > 9 ? "9+" : badge}</Text></View>
+      ) : null}
+    </TouchableOpacity>
+  );
+}
+
+// Ketuk untuk berganti: Terang → Otomatis → Gelap.
+function TombolTema() {
+  const C = useColors();
+  const styles = useStyles(createStyles);
+  const { pref, setPref } = useTheme();
+  const [label, berikut] = pref === "terang" ? ["Terang", "otomatis"] as const : pref === "otomatis" ? ["Otomatis", "gelap"] as const : ["Gelap", "terang"] as const;
+  return (
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Tampilan ${label}, ketuk untuk ganti`} style={styles.item} onPress={() => setPref(berikut)}>
+      {pref === "otomatis"
+        ? <View style={styles.auto}><Text style={styles.autoHuruf}>A</Text></View>
+        : pref === "terang" ? <Sun size={22} color={C.inkMuted} /> : <Moon size={22} color={C.inkMuted} />}
+      <Text numberOfLines={1} style={styles.label}>{label}</Text>
+    </TouchableOpacity>
   );
 }
 
@@ -247,26 +302,24 @@ export function ChatHeaderButton({ color: colorProp, size = 21 }: { color?: stri
 
 const createStyles = (C: Colors) => StyleSheet.create({
   bar: {
-    position: "absolute", bottom: 0, left: 0, right: 0, zIndex: 60, elevation: 60,
-    flexDirection: "row", backgroundColor: C.bg,
-    borderTopWidth: 1, borderTopColor: C.borderTint,
-    paddingTop: 8,
-    ...(Platform.OS === "web" ? { justifyContent: "center" as const } : {}),
+    position: "absolute", left: 14, right: 14, zIndex: 60,
+    flexDirection: "row", alignItems: "center", backgroundColor: C.surface,
+    height: 64, borderRadius: 20,
+    shadowColor: "#101828", shadowOpacity: 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 12,
   },
+  aktif: { position: "absolute", left: 14, right: 14, zIndex: 60, elevation: 12, flexDirection: "row", gap: 8, alignItems: "center", paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14, backgroundColor: "#B42318" },
+  aktifTeks: { flex: 1, color: "#FFFFFF", fontSize: 12, fontWeight: "700" },
   item: {
     flex: 1,
     alignItems: "center",
     ...(Platform.OS === "web" ? { maxWidth: 180 } : {}),
   },
-  iconWrap: {
-    paddingHorizontal: 10, paddingVertical: 4, borderRadius: 16,
-    flexDirection: "row", alignItems: "center",
-  },
-  iconWrapOn: { backgroundColor: C.primaryTint },
   label: { fontSize: 10, color: C.inkMuted, marginTop: 3, fontWeight: "600" },
-  labelOn: { color: C.primary, fontWeight: "800" },
+  bulat: { width: 46, height: 46, alignItems: "center", justifyContent: "center" },
+  auto: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.8, borderColor: C.inkMuted, alignItems: "center", justifyContent: "center", marginVertical: 0.5 },
+  autoHuruf: { fontSize: 11, lineHeight: 14, fontWeight: "800", color: C.inkMuted },
   badge: {
-    position: "absolute", top: -4, right: -4, backgroundColor: C.primary,
+    position: "absolute", top: -4, right: "22%", backgroundColor: C.primary,
     borderRadius: 10, minWidth: 17, height: 17, paddingHorizontal: 3,
     justifyContent: "center", alignItems: "center",
   },

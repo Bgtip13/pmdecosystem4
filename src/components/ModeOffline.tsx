@@ -188,7 +188,7 @@ function Isi() {
             {j.status === "DONE" || dipakai.has(j.scheduleId) ? <Text style={redup}>{j.status === "DONE" ? "Selesai" : "Tersimpan di HP"}</Text>
               : j.status === "ONGOING" ? <Text style={redup}>Sedang berjalan</Text>
               : !j.storeId ? <Text style={redup}>Toko belum terhubung. Kerjakan saat online.</Text>
-              : !offline ? <Text style={redup}>Sudah online: kerjakan lewat menu SPK Jadwal.</Text>
+              : !offline ? <Text style={redup}>Sudah online: kerjakan lewat menu Visit Plan.</Text>
               : draf || serverBerjalan ? <Text style={redup}>Selesaikan kunjungan berjalan dulu.</Text>
               : tombol(sibuk === j.scheduleId ? "Mencari lokasi…" : "Check-in", () => checkIn(j))}
           </View>)}

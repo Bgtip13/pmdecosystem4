@@ -9,7 +9,7 @@ import { internalQuery } from "./_generated/server";
 //  2. anomaliSumber : tanggal tampil yang memuat kunjungan dari LEBIH dari satu tanggal.
 //  3. dibuatPerHari : berapa dokumen dibuat tiap hari. Lonjakan = ada yang membuat massal.
 //  4. kembar        : toko yang sama (area + nama) pada tanggal kunjungan yang sama muncul lebih dari satu.
-//  5. antreanReview : jumlah INPG (menunggu disetujui) per tanggal tampil — ini ikut tampil di layar SPK Admin.
+//  5. antreanReview : jumlah INPG (menunggu disetujui) per tanggal tampil — ini ikut tampil di layar AR Follow-Up.
 export const ringkas = internalQuery({
   handler: async (ctx) => {
     const WIB = 7 * 3600 * 1000;

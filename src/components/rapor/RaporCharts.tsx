@@ -506,7 +506,7 @@ export function AktivitasField({ person }: { person: any }) {
 }
 
 // ==========================================================================
-// 8) Riwayat SPK Admin (telemarketing): donut status & hasil
+// 8) Riwayat AR Follow-Up (telemarketing): donut status & hasil
 // ==========================================================================
 export function SpkDonuts({ person }: { person: any }) {
   const n = (x: any) => Number(x) || 0;

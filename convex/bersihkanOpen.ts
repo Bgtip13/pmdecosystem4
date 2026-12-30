@@ -10,7 +10,7 @@ import { v } from "convex/values";
 //   A. Tugas yang pernah disetujui (punya reviewedAt) lalu dibuka kembali jadi OPEN.
 //   B. Khusus orderan: tugas OPEN yang kembar dengan tugas lain (toko + tanggal kunjungan sama)
 //      yang sudah dikerjakan / INPG / CLSD.
-// Tugas yang dibersihkan tidak muncul di Riwayat (doneAt kosong) dan tidak muncul lagi di SPK Admin.
+// Tugas yang dibersihkan tidak muncul di Riwayat (doneAt kosong) dan tidak muncul lagi di AR Follow-Up.
 //
 // Argumen (semua opsional):
 //   dryRun   : false → benar-benar mengubah. Bawaan true.

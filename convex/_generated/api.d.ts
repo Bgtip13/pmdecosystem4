@@ -16,6 +16,7 @@ import type * as auth from "../auth.js";
 import type * as backfillInpg from "../backfillInpg.js";
 import type * as backfillWorkflow from "../backfillWorkflow.js";
 import type * as bersihkanOpen from "../bersihkanOpen.js";
+import type * as brandAi from "../brandAi.js";
 import type * as chat from "../chat.js";
 import type * as crons from "../crons.js";
 import type * as dashboard from "../dashboard.js";
@@ -78,6 +79,7 @@ declare const fullApi: ApiFromModules<{
   backfillInpg: typeof backfillInpg;
   backfillWorkflow: typeof backfillWorkflow;
   bersihkanOpen: typeof bersihkanOpen;
+  brandAi: typeof brandAi;
   chat: typeof chat;
   crons: typeof crons;
   dashboard: typeof dashboard;

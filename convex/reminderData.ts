@@ -48,7 +48,7 @@ export const collectPending = internalQuery({
     const openOf = (rows: any[]) => rows.filter((r) => wfOf(r) === "OPEN");
     const inpgOf = (rows: any[]) => rows.filter((r) => wfOf(r) === "INPG");
 
-    // ---- Telemarketing: SPK Admin per orang. Yang dipakai notifikasi hanya OPEN. ----
+    // ---- Telemarketing: AR Follow-Up per orang. Yang dipakai notifikasi hanya OPEN. ----
     const teleRows: any[] = [];
     for (const t of users.filter((u: any) => u.role === "telemarketing" && u.area)) {
       const p = piuRows.filter((x: any) => x.area === (t as any).area);

@@ -94,7 +94,7 @@ export default function TeleHome({ viewer }: { viewer: any }) {
             </View>
 
             <PrimaryButton
-              label={allDone ? "Buka SPK Admin" : "Kerjakan tugas"}
+              label={allDone ? "Buka AR Follow-Up" : "Kerjakan tugas"}
               icon="clipboard"
               tone={allDone ? C.inkSoft : C.primary}
               onPress={() => router.push("/spk?sec=admin" as any)}
@@ -105,7 +105,7 @@ export default function TeleHome({ viewer }: { viewer: any }) {
 
       <QuickActions
         items={[
-          { icon: "clipboard", label: "SPK Admin", color: C.role.telemarketing, bg: C.chip.warning.bg, to: "/spk?sec=admin" },
+          { icon: "clipboard", label: "AR Follow-Up", color: C.role.telemarketing, bg: C.chip.warning.bg, to: "/spk?sec=admin" },
           { icon: "store", label: "Kelola Toko", color: C.chip.info.fg, bg: C.chip.info.bg, to: "/kelola-toko" },
           { icon: "calendar", label: "Riwayat", color: C.chip.purple.fg, bg: C.chip.purple.bg, to: "/riwayat" },
           { icon: "store", label: "FU Toko", color: C.chip.success.fg, bg: C.chip.success.bg, to: "/toko-aktif" },

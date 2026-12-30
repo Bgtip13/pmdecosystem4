@@ -59,9 +59,9 @@ function wibNow() {
   return new Date(Date.now() + 7 * 3600 * 1000);
 }
 
-async function getCsv(tab: string): Promise<string | null> {
+async function getCsv(tab: string, opsi = ""): Promise<string | null> {
   const url =
-    `https://docs.google.com/spreadsheets/d/${PRODUK_SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tab)}`;
+    `https://docs.google.com/spreadsheets/d/${PRODUK_SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tab)}${opsi}`;
   for (let coba = 0; coba < 2; coba++) {
     try {
       const res = await fetch(url);
@@ -436,6 +436,52 @@ async function syncBulan(ctx: any, idx: number, tahun: number, force: boolean, f
   return { bulan: nama, status: "diperbarui", baris: rincian.length, toko: tokos.length };
 }
 
+// ---------- master barang & toko (saran input orderan) ----------
+export const gantiMaster = internalMutation({
+  args: { jenis: v.string(), rows: v.array(v.object({ nama: v.string(), area: v.string() })) },
+  handler: async (ctx, { jenis, rows }) => {
+    for (const d of await ctx.db.query("master_data").withIndex("by_jenis", (q) => q.eq("jenis", jenis)).collect()) await ctx.db.delete(d._id);
+    // Toko tanpa kolom area: ambil area dari data penjualan dengan nama yang sama.
+    const area = new Map<string, string>();
+    const ada = new Set<string>();
+    if (jenis === "toko")
+      for (const t of await ctx.db.query("produk_toko").collect()) { area.set(nameKey(t.toko), t.area); ada.add(t.tokoKey); }
+    const isi = rows.map((r) => ({ nama: r.nama, area: jenis !== "toko" ? "" : ada.has(`${r.area}||${nameKey(r.nama)}`) ? r.area : area.get(nameKey(r.nama)) || r.area || "LAIN" }));
+    for (let i = 0; i < isi.length; i += 2000) await ctx.db.insert("master_data", { jenis, rows: isi.slice(i, i + 2000) });
+  },
+});
+
+const MASTER = [
+  { tab: "MASTER_BARANG", jenis: "barang", kolom: ["namabarang", "barang", "namaproduk", "produk", "nama"] },
+  { tab: "MASTER_TOKO", jenis: "toko", kolom: ["namatoko", "toko", "namapelanggan", "pelanggan", "customer", "nama"] },
+];
+
+async function syncMaster(ctx: any, m: (typeof MASTER)[number]) {
+  const csv = await getCsv(m.tab, "&headers=1");
+  if (!csv) return { bulan: m.tab, status: "gagal dibaca" };
+  const grid = parseCsv(csv);
+  // Judul kolom dicari di 5 baris pertama. Kolom "penjualan" berarti Google mengembalikan tab lain.
+  let baris = -1, kolom = -1, cArea = -1;
+  for (let i = 0; i < Math.min(5, grid.length) && kolom < 0; i++) {
+    const h = grid[i].map(norm);
+    if (h.includes("penjualan")) break;
+    const nama = m.kolom.find((k) => h.includes(k));
+    if (nama) { baris = i; kolom = h.indexOf(nama); cArea = h.findIndex((x) => ["area", "wilayah", "cabang"].includes(x)); }
+  }
+  if (kolom < 0) return { bulan: m.tab, status: "tab / judul kolom tidak ditemukan" };
+  const unik = new Map<string, { nama: string; area: string }>();
+  const cStatus = grid[baris].map(norm).indexOf("status");
+  for (const r of grid.slice(baris + 1)) {
+    if (cStatus >= 0 && teks(r[cStatus]).toUpperCase() !== "AKTIF") continue;
+    const nama = teks(r[kolom]);
+    const area = cArea < 0 ? "" : teks(r[cArea]).toUpperCase();
+    if (nama) unik.set(`${area}|${nama}`, { nama, area });
+  }
+  if (!unik.size) return { bulan: m.tab, status: "tab kosong" };
+  await ctx.runMutation(internal.produkSync.gantiMaster, { jenis: m.jenis, rows: [...unik.values()] });
+  return { bulan: m.tab, status: "diperbarui", baris: unik.size };
+}
+
 async function jalankan(ctx: any, semua: boolean, force: boolean) {
   const now = wibNow();
   const tahun = now.getUTCFullYear();
@@ -445,6 +491,8 @@ async function jalankan(ctx: any, semua: boolean, force: boolean) {
   const palsu = await getCsv("__tab_tidak_ada__");
   const hasil: any[] = [];
   for (let i = dari; i <= bulanIni; i++) hasil.push(await syncBulan(ctx, i, tahun, force, palsu));
+  // Sesudah penjualan, supaya area toko bisa dicocokkan.
+  for (const m of MASTER) hasil.push(await syncMaster(ctx, m));
   return { ok: true, hasil };
 }
 

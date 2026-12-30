@@ -1,5 +1,5 @@
 // ==========================================================================
-// PENGHUBUNG FU TOKO ↔ TARIKAN JADWAL (SPK Jadwal)
+// PENGHUBUNG FU TOKO ↔ TARIKAN JADWAL (Visit Plan)
 //
 // Sheet Toko_aktif hanya berisi nama toko. Sheet JADWAL (visit_schedules)
 // membawa TARGET dan ACT (omset aktual bulan berjalan). Kalau nama + area

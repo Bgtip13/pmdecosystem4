@@ -64,13 +64,13 @@ export const WEB_MODULES: WebModule[] = [
     icon: "clipboard",
     paths: ["/spk", "/spk-detail", "/spk-detail-order", "/jadwal", "/visit-detail", "/toko-aktif", "/toko-baru", "/kelola-toko", "/izin", "/riwayat", "/store", "/laporan-produk", "/crm-order", "/spk-orderan"],
     items: [
-      { key: "spk", label: "SPK Admin", desc: "Antrean follow-up piutang & orderan", icon: "clipboard", kind: "transaksi", section: "Transaksi", roles: SPK_ADMIN, href: "/spk", badge: "spk" },
-      { key: "jadwal", label: "SPK Jadwal", desc: "Kunjungan sesuai jadwal bulanan", icon: "calendar", kind: "transaksi", section: "Transaksi", roles: ["field", "supervisor", ...OWNERISH], href: "/jadwal" },
+      { key: "spk", label: "AR Follow-Up", desc: "Antrean follow-up piutang & orderan", icon: "clipboard", kind: "transaksi", section: "Transaksi", roles: SPK_ADMIN, href: "/spk", badge: "spk" },
+      { key: "jadwal", label: "Visit Plan", desc: "Kunjungan sesuai jadwal bulanan", icon: "calendar", kind: "transaksi", section: "Transaksi", roles: ["field", "supervisor", ...OWNERISH], href: "/jadwal" },
       { key: "jadwal-susun", label: "Susun Jadwal", desc: "Atur dan geser jadwal kunjungan", icon: "list", kind: "transaksi", section: "Transaksi", roles: ["field", "supervisor"], href: "/jadwal/susun" },
       { key: "toko-aktif", label: "FU Toko", desc: "Toko belum ambil bulan ini", icon: "phone", kind: "transaksi", section: "Transaksi", roles: NON_FIELD, href: "/toko-aktif" },
       { key: "produk", label: "Produk per Toko", desc: "Produk yang diambil toko per bulan, per brand", icon: "box", kind: "transaksi", section: "Transaksi", roles: NON_FIELD, href: "/laporan-produk" },
       { key: "crm-order", label: "CRM Orderan", desc: "Input order WhatsApp dan realisasinya", icon: "box", kind: "transaksi", section: "Transaksi", roles: [...SPV_OWNER, "telemarketing"], href: "/crm-order" },
-      { key: "spk-orderan", label: "SPK Orderan", desc: "Cek realisasi order dan isi alasan", icon: "clipboard", kind: "transaksi", section: "Transaksi", roles: ["telemarketing", "supervisor"], href: "/spk-orderan" },
+      { key: "spk-orderan", label: "Lost Order", desc: "Cek realisasi order dan isi alasan", icon: "clipboard", kind: "transaksi", section: "Transaksi", roles: ["telemarketing", "supervisor"], href: "/spk-orderan" },
       { key: "toko-baru", label: "Toko Baru", desc: "Daftarkan toko beserta lokasi", icon: "plus", kind: "transaksi", section: "Transaksi", roles: ["field", "supervisor"], href: "/toko-baru" },
       { key: "izin", label: "Izin Sales", desc: "Tandai sales tidak masuk / tidak keliling", icon: "calendar", kind: "transaksi", section: "Transaksi", roles: ["supervisor", "hr"], href: "/izin" },
 
@@ -92,6 +92,8 @@ export const WEB_MODULES: WebModule[] = [
       { key: "pcp-mingguan", label: "PCP Mingguan", desc: "Pencapaian per minggu (M1–M5)", icon: "calendar", kind: "laporan", section: "Penjualan", roles: NON_FIELD, href: "/laporan-pcp-mingguan" },
       { key: "dap", label: "Target vs Aktual", desc: "Pencapaian per toko (DAP)", icon: "trend", kind: "laporan", section: "Penjualan", roles: NON_FIELD, href: "/laporan-dap" },
       { key: "piutang-semua", label: "Piutang Semua Area", desc: "Piutang per pelanggan, umur & area", icon: "wallet", kind: "laporan", section: "Keuangan", roles: SUPERVISOR, href: "/piutang-semua" },
+      { key: "portal-pmd", label: ext("portal-pmd").label, desc: ext("portal-pmd").desc, icon: "grid", kind: "link", section: "Aplikasi lain", roles: "all", url: ext("portal-pmd").url },
+      { key: "cek-ekspedisi", label: ext("cek-ekspedisi").label, desc: ext("cek-ekspedisi").desc, icon: "box", kind: "link", section: "Aplikasi lain", roles: "all", url: ext("cek-ekspedisi").url },
     ],
   },
   {
@@ -124,8 +126,6 @@ export const WEB_MODULES: WebModule[] = [
       { key: "ganti-password", label: "Ganti Password", desc: "Ganti kata sandi akun kamu", icon: "lock", kind: "sistem", section: "Akun", roles: "all", href: "/ganti-password" },
       { key: "notifikasi", label: "Notifikasi", desc: "Pemberitahuan tugas; supervisor bisa kirim pengumuman", icon: "bell", kind: "sistem", section: "Komunikasi", roles: "all", href: "/notifikasi" },
       { key: "chat", label: "Chat Internal", desc: "Pesan dengan tim", icon: "chat", kind: "sistem", section: "Komunikasi", roles: "all", href: "/chat" },
-      { key: "portal-pmd", label: ext("portal-pmd").label, desc: ext("portal-pmd").desc, icon: "grid", kind: "link", section: "Aplikasi PMD", roles: "all", url: ext("portal-pmd").url },
-      { key: "cek-ekspedisi", label: ext("cek-ekspedisi").label, desc: ext("cek-ekspedisi").desc, icon: "box", kind: "link", section: "Aplikasi PMD", roles: "all", url: ext("cek-ekspedisi").url },
     ],
   },
 ];

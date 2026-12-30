@@ -86,7 +86,7 @@ export const MENUS: MenuEntry[] = [
   },
   {
     key: "jadwal",
-    label: "SPK Jadwal",
+    label: "Visit Plan",
     desc: "Kunjungan hari ini sesuai jadwal bulanan",
     href: "/jadwal",
     icon: "calendar",
@@ -189,7 +189,7 @@ export const MENUS: MenuEntry[] = [
     icon: "box", emoji: "🧾", bg: "#CFF9FE", fg: "#0E7490", section: "Laporan", roles: [...OWNERISH, "supervisor", "telemarketing"],
   },
   {
-    key: "spk-orderan", label: "SPK Orderan", desc: "Cek realisasi order dan isi alasan", href: "/spk-orderan",
+    key: "spk-orderan", label: "Lost Order", desc: "Cek realisasi order dan isi alasan", href: "/spk-orderan",
     icon: "clipboard", emoji: "🧾", bg: "#CFF9FE", fg: "#0E7490", section: "Laporan", roles: ["telemarketing", "supervisor"],
   },
   {

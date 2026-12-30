@@ -35,7 +35,7 @@ export default function DatePickerModal({
   onPick: (dk: string) => void;
   minDate?: string;
   maxDate?: string;
-  /** Minggu libur, sama seperti aturan SPK Admin. */
+  /** Minggu libur, sama seperti aturan AR Follow-Up. */
   tanpaMinggu?: boolean;
 }) {
   const C = useColors();

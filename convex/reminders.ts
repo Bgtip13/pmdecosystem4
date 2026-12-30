@@ -5,7 +5,7 @@ import { internal } from "./_generated/api";
 // ============================================================================
 // NOTIFIKASI SISTEM — HANYA 5 ATURAN
 //   1. Piutang selesai disinkron SPV      → sales telemarketing   (piutangSync.ts)
-//   2. 15.00 SPK Admin masih OPEN         → sales telemarketing
+//   2. 15.00 AR Follow-Up masih OPEN         → sales telemarketing
 //   3. 12.00 / 15.00 / 17.00 cek riwayat  → supervisor & owner
 //   4. Minggu: SEMUA notifikasi sistem dimatikan
 //   5. 15.00 kunjungan < 7 toko           → sales lapangan
@@ -40,7 +40,7 @@ function pickNames(names: string[], max = 2) {
 function buildAdminOpenMessage({ piu, ord, names }: { piu: number; ord: number; names: string[] }) {
   const total = piu + ord;
   if (total === 0) return null; // semua sudah dikerjakan → jangan diganggu
-  const title = total === 1 ? "SPK Admin: 1 tugas belum selesai" : `SPK Admin: ${total} tugas belum selesai`;
+  const title = total === 1 ? "AR Follow-Up: 1 tugas belum selesai" : `AR Follow-Up: ${total} tugas belum selesai`;
   const parts: string[] = [];
   if (piu > 0) parts.push(`${piu} follow-up piutang`);
   if (ord > 0) parts.push(`${ord} orderan`);
@@ -113,7 +113,7 @@ export const pushToUsers = internalAction({
 });
 
 // ============================================================================
-// (2) 15.00 WIB — SPK Admin belum selesai → HANYA ke sales telemarketing,
+// (2) 15.00 WIB — AR Follow-Up belum selesai → HANYA ke sales telemarketing,
 //     dan hanya menyebut tugas yang statusnya MASIH OPEN.
 // ============================================================================
 export const checkSpkAdmin = internalAction({

@@ -164,7 +164,7 @@ export default function PenilaianSayaWeb() {
           </Panel>
 
           {!isField ? (
-            <Panel icon="clipboard" title="Riwayat SPK Admin" right={<Text style={s.panelHint}>bulan {monthLabel(mk)}</Text>}>
+            <Panel icon="clipboard" title="Riwayat AR Follow-Up" right={<Text style={s.panelHint}>bulan {monthLabel(mk)}</Text>}>
               <SpkDonuts person={person} />
             </Panel>
           ) : null}

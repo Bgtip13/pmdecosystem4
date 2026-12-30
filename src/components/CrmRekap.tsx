@@ -133,7 +133,7 @@ export default function CrmRekap({ tab, bisaIsi, isSuper }: { tab: "ringkas" | "
         {teratas.map((x, n) => <View key={x.t} style={{ gap: 4, paddingVertical: 4 }}>
           <View style={{ flexDirection: "row", gap: 8 }}>
             <Text style={[redup, { width: 20 }]}>{n + 1}</Text>
-            <Text numberOfLines={1} style={{ color: C.ink, flex: 1 }}>{x.t}</Text>
+            <Text style={{ color: C.ink, flex: 1 }}>{x.t}</Text>
             <Text style={[tebal, { fontVariant: ["tabular-nums"] }]}>{rp(x.v)}</Text>
           </View>
           {batang(x.v, teratas[0].v)}

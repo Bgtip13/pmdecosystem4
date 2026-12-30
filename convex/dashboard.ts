@@ -225,7 +225,7 @@ export const todaySpkExceptions = query({
       items.push({
         kind: "admin_spk_pending", severity: "danger",
         userName: "", area: "",
-        title: `SPK Admin belum beres (${spkFiltered.length})`,
+        title: `AR Follow-Up belum beres (${spkFiltered.length})`,
         description: "Follow-up orderan sales belum diselesaikan.",
         link: "/spk?sec=admin",
       });

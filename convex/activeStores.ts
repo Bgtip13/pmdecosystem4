@@ -287,7 +287,7 @@ export const saveResult = mutation({
 
 // ===== SUPERVISOR: SETUJUI (INPG → CLSD) =====
 // ===== BYPASS: toko yang SUDAH ORDER boleh langsung OPEN → CLSD =====
-// Toko yang ACT-nya sudah ada di SPK Jadwal atau punya penjualan di data Produk tidak perlu
+// Toko yang ACT-nya sudah ada di Visit Plan atau punya penjualan di data Produk tidak perlu
 // di-follow-up lagi. Tugas OPEN yang belum diisi petugas dan belum order TIDAK boleh ditutup langsung.
 const NOTE_SUDAH_ORDER = "Otomatis: toko sudah order (ACT/Produk).";
 async function noteUntukTutup(ctx: any, task: any, reviewNote?: string): Promise<string | undefined> {

@@ -193,12 +193,12 @@ export default function Spk() {
   const [rvSalesId, setRvSalesId] = useState<string | undefined>(undefined); // filter per sales di Riwayat Kunjungan
   // Filter hasil di Riwayat Follow-up: semua / janji bayar / lunas / cicil / no respon / order / tidak order
   const [fuHasil, setFuHasil] = useState<"all" | "janji_bayar" | "lunas" | "cicil" | "no_respon" | "order" | "tidak_order">("all");
-  // Filter tipe di SPK Admin: semua / piutang / orderan
+  // Filter tipe di AR Follow-Up: semua / piutang / orderan
   const [adminFilter, setAdminFilter] = useState<"all" | "piutang" | "order">("all");
 
   const [adminQ, setAdminQ] = useState("");
 
-  // ← Bulk select SPK Admin: hanya sah saat SATU jenis dipilih,
+  // ← Bulk select AR Follow-Up: hanya sah saat SATU jenis dipilih,
   // supaya ID piutang & orderan tidak pernah tercampur dalam satu batch.
   const bulk = useBulkSelect();
   const bulkJenis: "p" | "o" | null =
@@ -212,7 +212,7 @@ export default function Spk() {
   // ← Bulk select Riwayat Kunjungan (setujui banyak kunjungan INPG sekaligus)
   const bulkV = useBulkSelect();
   const bulkVKey = `${bulkV.pilih}|${[...bulkV.terpilih].join(",")}`;
-    // ← Status buka/tutup kartu SPK Admin (ringkas → rinci)
+    // ← Status buka/tutup kartu AR Follow-Up (ringkas → rinci)
   const [admOpen, setAdmOpen] = useState<string | null>(null);
 
 
@@ -289,13 +289,13 @@ export default function Spk() {
     // Akunting hanya melihat Riwayat Follow-up Admin (tanpa Kunjungan).
     if (role !== "akunting") SEGS.push({ key: "riwayat", label: "Riwayat Kunjungan" });
   } else {
-    // SPK Sales (pilih toko) dihapus — kunjungan sales lewat SPK Jadwal
-    if (role !== "field") SEGS.push({ key: "admin", label: "SPK Admin" });
+    // SPK Sales (pilih toko) dihapus — kunjungan sales lewat Visit Plan
+    if (role !== "field") SEGS.push({ key: "admin", label: "AR Follow-Up" });
     SEGS.push({ key: "done", label: "Riwayat Follow-up" });
     SEGS.push({ key: "riwayat", label: "Riwayat Kunjungan" });
   }
   const effSec = SEGS.some((s) => s.key === sec) ? sec : SEGS[0]?.key ?? "sales";
-  // Judul header mengikuti seksi yang sedang dibuka (mis. "SPK Admin", "Riwayat Kunjungan")
+  // Judul header mengikuti seksi yang sedang dibuka (mis. "AR Follow-Up", "Riwayat Kunjungan")
   const secLabel = SEGS.find((s: any) => s.key === effSec)?.label ?? "SPK";
 
   // ← FASE 2: kartu hub menu (label dari SEGS, ditambah emoji + warna + deskripsi)
@@ -325,11 +325,11 @@ export default function Spk() {
   if (!isOwner && !isField) {
     HUB.push({ key: "toko", label: "FU Toko", emoji: "🏪", bg: C.chip.warning.bg, desc: "Toko belum ambil bulan ini — hubungi & catat hasilnya" });
   }
-  // ← Kartu menu SPK Jadwal (supervisor & sales lapangan)
+  // ← Kartu menu Visit Plan (supervisor & sales lapangan)
   if (isSuper || isField) {
     HUB.push({
       key: "jadwal",
-      label: "SPK Jadwal",
+      label: "Visit Plan",
       emoji: "📅",
       bg: C.chip.info.bg,
       desc: "Kunjungan hari ini sesuai jadwal bulanan — ketuk untuk check-in",
@@ -722,7 +722,7 @@ export default function Spk() {
     );
   };
 
-  // ===== Kartu SPK Admin: 1 toko = 1 kartu (piutang + orderan) — ringkas → rinci =====
+  // ===== Kartu AR Follow-Up: 1 toko = 1 kartu (piutang + orderan) — ringkas → rinci =====
   const renderAdminGroup = ({ item: g }: any) => {
     const ps: any[] = Array.isArray(g.piutang) ? g.piutang : [];   // SEMUA piutang pelanggan ini
     const p = ps[0];                                               // paling lama — untuk badge usia
@@ -2234,7 +2234,7 @@ const createStyles = (C: Colors) => StyleSheet.create({
   areaChip: { borderRadius: R.xs, paddingHorizontal: 7, paddingVertical: 2, marginRight: 6 },
   areaChipText: { fontSize: 10, fontWeight: "800" },
 
-  // ===== Kartu SPK Admin =====
+  // ===== Kartu AR Follow-Up =====
   admCard: { backgroundColor: C.surface, borderRadius: R.lg, padding: 14, marginBottom: 10, borderWidth: 1, borderColor: C.border, ...SHADOW },
   admHead: { flexDirection: "row", alignItems: "flex-start" },
   admBadgeRow: { flexDirection: "row", flexWrap: "wrap", marginTop: 7 },

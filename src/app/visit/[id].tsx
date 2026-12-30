@@ -12,6 +12,10 @@ import * as ImagePicker from "expo-image-picker";
 import { File } from "expo-file-system";
 import { fetch as expoFetch } from "expo/fetch";
 import { api } from "../../../convex/_generated/api";
+import { awetkanFoto, bacaDraft, hapusDraft, simpanDraft } from "../../lib/draftKunjungan";
+import BrandFoto from "../../components/BrandFoto";
+import VoiceNoteInput from "../../components/VoiceNoteInput";
+import { kompres } from "../../lib/draftKunjungan";
 import CleanAlert from "../../components/CleanAlert";
 import { toFriendlyError } from "../../lib/msg";
 import { TOP_PAD } from "../../lib/layout";
@@ -38,9 +42,10 @@ const REASON_LIST = [
 ];
 const PAY_LIST = [
   { key: "Y", label: "Ya, bayar" },
-  { key: "T", label: "Tidak / janji bayar" },
+  { key: "T", label: "Tidak bayar" },
   { key: "N", label: "Tidak ada piutang" },
 ];
+const ALASAN_BAYAR = ["Janji bayar", "Belum jatuh tempo", "Owner tidak di tempat", "Uang belum tersedia", "Nota belum cocok"];
 const MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 const DOW = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 
@@ -101,7 +106,7 @@ export default function VisitScreen() {
   const viewer = useQuery(api.users.viewer) as any;
   const visit = useQuery(api.visits.getVisit, { visitId: id as any }) as any;
   const store = useQuery(api.stores.getStore, visit ? { storeId: visit.storeId as any } : "skip");
-  // ===== PREVIEW PIUTANG TOKO (data sama dengan tab SPK Admin) =====
+  // ===== PREVIEW PIUTANG TOKO (data sama dengan tab AR Follow-Up) =====
   const piutangPrev = useQuery(
     api.piutang.getPiutangPreview,
     store ? { storeName: store.name, area: store.area } : "skip"
@@ -132,6 +137,33 @@ export default function VisitScreen() {
   const [selfie, setSelfie] = useState<{ uri: string; mime: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const [noPayReason, setNoPayReason] = useState("");
+  const [bukti, setBukti] = useState<{ uri: string; mime: string } | null>(null);
+
+  // ===== Draft: dimuat saat masuk, disimpan otomatis setiap ada perubahan =====
+  const [step, setStep] = useState(1);
+  const [siap, setSiap] = useState(false);
+  useEffect(() => {
+    let batal = false;
+    setSiap(false);
+    bacaDraft(String(id)).then((d) => {
+      if (batal) return;
+      if (d) {
+        setStep(d.step ?? 1); setMetWith(d.metWith ?? ""); setPaid(d.paid ?? ""); setPaidAmount(d.paidAmount ?? "");
+        setPayMethod(d.payMethod ?? ""); setPromiseDate(d.promiseDate ? new Date(d.promiseDate) : null);
+        setOrdered(d.ordered ?? ""); setProducts(d.products ?? []); setNoOrderReason(d.noOrderReason ?? "");
+        setTrend(d.trend ?? ""); setProductSearched(d.productSearched ?? ""); setNotes(d.notes ?? "");
+        setStockPhotos(d.stockPhotos ?? []); setSelfie(d.selfie ?? null); setNoPayReason(d.noPayReason ?? ""); setBukti(d.bukti ?? null);
+      }
+      setSiap(true);
+    });
+    return () => { batal = true; };
+  }, [id]);
+  useEffect(() => {
+    if (!siap) return;
+    simpanDraft(String(id), { step, metWith, paid, paidAmount, payMethod, promiseDate, ordered, products, noOrderReason, trend, productSearched, notes, stockPhotos, selfie, noPayReason, bukti });
+  }, [siap, id, step, metWith, paid, paidAmount, payMethod, promiseDate, ordered, products, noOrderReason, trend, productSearched, notes, stockPhotos, selfie, noPayReason, bukti]);
+
   // ===== Popup bersih (CleanAlert) =====
   const [popup, setPopup] = useState<{
     title: string;
@@ -147,7 +179,7 @@ export default function VisitScreen() {
     d?.();
   };
 
-  if (!isAuthenticated || !viewer || visit === undefined) {
+  if (!isAuthenticated || !viewer || visit === undefined || !siap) {
     return <View style={styles.center}><IOSSpinner size="large" color={C.primary} /></View>;
   }
   if (!visit || visit.status !== "ongoing") {
@@ -184,7 +216,7 @@ export default function VisitScreen() {
     }
   };
 
-  const pickImage = async (source: "camera" | "gallery", kind: "stock" | "selfie") => {
+  const pickImage = async (source: "camera" | "gallery", kind: "stock" | "selfie" | "bukti") => {
     try {
       let res;
       if (source === "camera") {
@@ -198,19 +230,20 @@ export default function VisitScreen() {
       }
       if (res.canceled || !res.assets?.length) return;
       const a = res.assets[0];
-      const item = { uri: a.uri, mime: a.mimeType ?? "image/jpeg" };
+      const item = { uri: await awetkanFoto(await kompres(a.uri, a.width, kind === "bukti" ? 1200 : 800)), mime: "image/jpeg" };
       if (kind === "selfie") setSelfie(item);
+      else if (kind === "bukti") setBukti(item);
       else {
         if (stockPhotos.length >= 2) { show("Maksimal", "Foto stok maksimal 2.", "info"); return; }
-        setStockPhotos([...stockPhotos, item]);
+        setStockPhotos((p) => [...p, item]);
       }
     } catch (e) {
       show("Gagal", "Tidak dapat mengambil foto.", "error");
     }
   };
 
-  const askSource = (kind: "stock" | "selfie") => {
-    Alert.alert(kind === "stock" ? "Foto Stok" : "Foto Selfie", "Pilih sumber foto", [
+  const askSource = (kind: "stock" | "selfie" | "bukti") => {
+    Alert.alert(kind === "stock" ? "Foto Produk" : kind === "bukti" ? "Bukti Bayar" : "Foto Selfie", "Pilih sumber foto", [
       { text: "Batal", style: "cancel" },
       { text: "📁 Galeri", onPress: () => pickImage("gallery", kind) },
       { text: "📷 Kamera", onPress: () => pickImage("camera", kind) },
@@ -248,8 +281,9 @@ export default function VisitScreen() {
         if (!amt || amt <= 0) { show("Lengkapi SPK", "Isi nominal bayar.", "info"); return; }
         if (!payMethod) { show("Lengkapi SPK", "Pilih metode bayar.", "info"); return; }
       } else if (paid === "T") {
-        if (!promiseDate) { show("Lengkapi SPK", "Pilih tanggal janji bayar.", "info"); return; }
+        if (!noPayReason || (noPayReason === "Janji bayar" && !promiseDate)) { setStep(2); show("Lengkapi data", "Lengkapi alasan tidak bayar.", "info"); return; }
       }
+      if (paid === "Y" && !bukti) { setStep(2); show("Lengkapi data", "Unggah foto bukti bayar.", "info"); return; }
       if (!ordered) { show("Lengkapi SPK", "Pilih Order Ya / Tidak.", "info"); return; }
       if (ordered === "Y") {
         const clean = products.map((p) => p.trim()).filter(Boolean);
@@ -278,7 +312,14 @@ export default function VisitScreen() {
 
       const cleanProducts = products.map((p) => p.trim()).filter(Boolean);
 
+      const buktiId = !isTutup && paid === "Y" && bukti ? await uploadOne(bukti.uri, bukti.mime) : undefined;
+      const brands = isTutup ? [] : stockPhotos.flatMap((p: any) => p.brands ?? []);
+
       await finishVisit({
+        noPayReason: !isTutup && paid === "T" ? noPayReason : undefined,
+        photoProof: buktiId,
+        photoBrands: brands.length ? brands : undefined,
+        brandPending: !isTutup && stockPhotos.some((p: any) => !p.brands) ? true : undefined,
         visitId: id as any,
         lat: pos.coords.latitude,
         lng: pos.coords.longitude,
@@ -288,7 +329,7 @@ export default function VisitScreen() {
         noDebt: !isTutup && paid === "N" ? true : undefined,
         paidAmount: !isTutup && paid === "Y" ? parseInt(paidAmount.replace(/\./g, ""), 10) : undefined,
         payMethod: !isTutup && paid === "Y" ? (payMethod as any) : undefined,
-        promiseDate: !isTutup && paid === "T" && promiseDate ? toISODate(promiseDate) : undefined,
+        promiseDate: !isTutup && paid === "T" && noPayReason === "Janji bayar" && promiseDate ? toISODate(promiseDate) : undefined,
         ordered: !isTutup && ordered === "Y" ? true : !isTutup && ordered === "T" ? false : undefined,
         orderItems: !isTutup && ordered === "Y" ? cleanProducts.map((p) => ({ product: p })) : undefined,
         noOrderReason: !isTutup && ordered === "T" ? (noOrderReason as any) : undefined,
@@ -299,12 +340,34 @@ export default function VisitScreen() {
         photoSelfie: selfieId,
       });
 
+      await hapusDraft(String(id));
       show("Check-out Berhasil ✅", "Data kunjungan tersimpan.", "success", () => router.replace("/beranda"));
     } catch (e: any) {
       show("Check-out Gagal", toFriendlyError(e), "error");
     } finally {
       setBusy(false);
     }
+  };
+
+  const langkah = isTutup ? 1 : step;
+  // Validasi hanya saat maju; kembali ke langkah sebelumnya selalu boleh.
+  const lanjut = () => {
+    const kurang = (p: string) => show("Lengkapi data", p, "info");
+    if (langkah === 1) {
+      if (!metWith) return kurang("Pilih 'Bertemu dengan'.");
+      if (!stockPhotos.length) return kurang("Foto produk minimal 1.");
+      if (!selfie) return kurang("Foto selfie wajib diambil.");
+    } else {
+      if (!paid) return kurang("Pilih status bayar.");
+      if (paid === "Y" && (!parseInt(paidAmount, 10) || !payMethod)) return kurang("Isi nominal dan metode bayar.");
+      if (paid === "Y" && !bukti) return kurang("Unggah foto bukti bayar.");
+      if (paid === "T" && !noPayReason) return kurang("Pilih alasan tidak bayar.");
+      if (paid === "T" && noPayReason === "Janji bayar" && !promiseDate) return kurang("Pilih tanggal janji bayar.");
+      if (!ordered) return kurang("Pilih status order.");
+      if (ordered === "Y" && !products.some((p) => p.trim())) return kurang("Tambah minimal 1 produk order.");
+      if (ordered === "T" && !noOrderReason) return kurang("Pilih alasan tidak order.");
+    }
+    setStep(langkah + 1);
   };
 
   const Chip = ({ active, onPress, label }: any) => (
@@ -348,11 +411,20 @@ export default function VisitScreen() {
       </GlobalHeader>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 140 }} keyboardShouldPersistTaps="handled">
+        <View style={{ flexDirection: "row", gap: 8, marginBottom: 14 }}>
+          {["Check-in & Foto", "Tagihan & Order", "Info & Selesai"].map((nama, i) => (
+            <TouchableOpacity key={nama} style={{ flex: 1 }} disabled={i + 1 > langkah} onPress={() => setStep(i + 1)} accessibilityLabel={`Langkah ${i + 1}: ${nama}`}>
+              <View style={{ height: 5, borderRadius: 3, backgroundColor: i < langkah ? C.primary : C.border2 }} />
+              <Text numberOfLines={1} style={{ fontSize: 11, marginTop: 5, fontWeight: i + 1 === langkah ? "800" : "600", color: i + 1 === langkah ? C.ink : C.inkMuted }}>{i + 1}. {nama}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+        {langkah === 1 ? (
+          <>
         <Section title="Bertemu dengan" required>
           <Dropdown label="Bertemu dengan siapa?" value={metWith} options={MET_LIST} onChange={setMetWith} />
         </Section>
 
-        {/* ===== MODE TOKO TUTUP: semua disembunyikan, cukup selfie ===== */}
         {isTutup ? (
           <View style={styles.tutupCard}>
             <Text style={styles.tutupTitle}>🏪 Toko Tutup</Text>
@@ -361,6 +433,47 @@ export default function VisitScreen() {
             </Text>
           </View>
         ) : (
+          <>
+            {/* ===== 5. FOTO STOK ===== */}
+            <Section title="Foto produk" required tag="1 wajib, maks 2">
+              <View style={styles.photoRow}>
+                {stockPhotos.map((p, i) => (
+                  <View key={i} style={styles.thumbBox}>
+                    <ZoomImage source={{ uri: p.uri }} style={styles.thumb} />
+                    <TouchableOpacity style={styles.thumbDel} onPress={() => setStockPhotos(stockPhotos.filter((_, x) => x !== i))}>
+                      <Text style={styles.thumbDelText}>✕</Text>
+                    </TouchableOpacity>
+                  </View>
+                ))}
+                {stockPhotos.length < 2 ? (
+                  <TouchableOpacity style={styles.photoAdd} onPress={() => askSource("stock")}>
+                    <Text style={styles.photoAddText}>+ Foto</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            </Section>
+            <BrandFoto fotos={stockPhotos} setFotos={setStockPhotos as any} />
+          </>
+        )}
+        {/* ===== FOTO SELFIE: satu-satunya wajib kalau Toko Tutup ===== */}
+        <Section title="Foto selfie" required>
+          <View style={styles.photoRow}>
+            {selfie ? (
+              <View style={styles.thumbBox}>
+                <ZoomImage source={{ uri: selfie.uri }} style={styles.thumb} />
+                <TouchableOpacity style={styles.thumbDel} onPress={() => setSelfie(null)}>
+                  <Text style={styles.thumbDelText}>✕</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <TouchableOpacity style={styles.photoAdd} onPress={() => askSource("selfie")}>
+                <Text style={styles.photoAddText}>+ Selfie</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </Section>
+          </>
+        ) : langkah === 2 ? (
           <>
             {/* ===== 1. PIUTANG TOKO ===== */}
             <Section title="Piutang toko">
@@ -372,7 +485,7 @@ export default function VisitScreen() {
                   <Text style={styles.piutangSub}>
                     Sisa tagihan • Usia {piutangPrev.usia != null ? piutangPrev.usia + " hari" : "-"} • {piutangPrev.area}
                   </Text>
-                  <Text style={styles.piutangHint}>Data dari SPK Admin (Google Sheets).</Text>
+                  <Text style={styles.piutangHint}>Data dari AR Follow-Up (Google Sheets).</Text>
                 </View>
               ) : (
                 <TouchableOpacity style={[styles.piutangCard, styles.piutangNone]} onPress={() => setPaidOpt("N")}>
@@ -416,13 +529,25 @@ export default function VisitScreen() {
                     <Chip active={payMethod === "tunai"} onPress={() => setPayMethod("tunai")} label="Tunai" />
                     <Chip active={payMethod === "transfer"} onPress={() => setPayMethod("transfer")} label="Transfer" />
                   </View>
+                  <Text style={styles.label}>Foto bukti bayar (kwitansi / transfer) *</Text>
+                  <View style={styles.photoRow}>
+                    {bukti ? <View style={styles.thumbBox}><ZoomImage source={{ uri: bukti.uri }} style={styles.thumb} /></View> : null}
+                    <TouchableOpacity style={styles.photoAdd} onPress={() => askSource("bukti")}>
+                      <Text style={styles.photoAddText}>{bukti ? "Ganti" : "+ Foto"}</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
               ) : null}
 
               {paid === "T" ? (
                 <View style={styles.sub}>
-                  <Text style={styles.subTitle}>Janji bayar</Text>
-                  <TouchableOpacity style={styles.dateBtn} onPress={() => { setShowCal(!showCal); setCalCursor(promiseDate ?? new Date()); }}>
+                  <Text style={styles.subTitle}>Alasan tidak bayar *</Text>
+                  <View style={styles.chipRow}>
+                    {ALASAN_BAYAR.map((r) => <Chip key={r} label={r} active={noPayReason === r} onPress={() => setNoPayReason(r)} />)}
+                  </View>
+                  {noPayReason === "Janji bayar" ? (
+                  <>
+<TouchableOpacity style={styles.dateBtn} onPress={() => { setShowCal(!showCal); setCalCursor(promiseDate ?? new Date()); }}>
                     <Text style={styles.dateText}>📅 {fmtDate(promiseDate)}</Text>
                   </TouchableOpacity>
                   {showCal ? (
@@ -451,6 +576,8 @@ export default function VisitScreen() {
                         )}
                       </View>
                     </View>
+                  ) : null}
+                  </>
                   ) : null}
                 </View>
               ) : null}
@@ -493,64 +620,41 @@ export default function VisitScreen() {
               ) : null}
             </Section>
 
+          </>
+        ) : (
+          <>
             {/* ===== 4. TREND, STOK SUSAH, KETERANGAN ===== */}
             <Section title="Trend produk" required>
-              <TextInput style={[styles.input, styles.multiline, { marginBottom: 0 }]} placeholder="Catatan trend produk di toko ini"
+              <VoiceNoteInput style={[styles.input, styles.multiline, { marginBottom: 0 }]} placeholder="Catatan trend produk di toko ini"
                 placeholderTextColor={C.inkFaint} multiline value={trend} onChangeText={setTrend} />
             </Section>
             <Section title="Produk stok susah di lapangan">
-              <TextInput style={[styles.input, styles.multiline, { marginBottom: 0 }]} placeholder="Produk yang sulit didapat / stok kosong di lapangan (jika ada)"
+              <VoiceNoteInput style={[styles.input, styles.multiline, { marginBottom: 0 }]} placeholder="Produk yang sulit didapat / stok kosong di lapangan (jika ada)"
                 placeholderTextColor={C.inkFaint} multiline value={productSearched} onChangeText={setProductSearched} />
             </Section>
             <Section title="Keterangan">
-              <TextInput style={[styles.input, styles.multiline, { marginBottom: 0 }]} placeholder="Keterangan kunjungan..."
+              <VoiceNoteInput style={[styles.input, styles.multiline, { marginBottom: 0 }]} placeholder="Keterangan kunjungan..."
                 placeholderTextColor={C.inkFaint} multiline value={notes} onChangeText={setNotes} />
             </Section>
 
-            {/* ===== 5. FOTO STOK ===== */}
-            <Section title="Foto stok" required tag="1 wajib, maks 2">
-              <View style={styles.photoRow}>
-                {stockPhotos.map((p, i) => (
-                  <View key={i} style={styles.thumbBox}>
-                    <ZoomImage source={{ uri: p.uri }} style={styles.thumb} />
-                    <TouchableOpacity style={styles.thumbDel} onPress={() => setStockPhotos(stockPhotos.filter((_, x) => x !== i))}>
-                      <Text style={styles.thumbDelText}>✕</Text>
-                    </TouchableOpacity>
-                  </View>
-                ))}
-                {stockPhotos.length < 2 ? (
-                  <TouchableOpacity style={styles.photoAdd} onPress={() => askSource("stock")}>
-                    <Text style={styles.photoAddText}>+ Foto</Text>
-                  </TouchableOpacity>
-                ) : null}
-              </View>
+            <Section title="Ringkasan">
+              <Text style={styles.piutangSub2}>Bertemu: {MET_LIST.find((x: any) => x.key === metWith)?.label ?? "-"}</Text>
+              <Text style={styles.piutangSub2}>Bayar: {PAY_LIST.find((x: any) => x.key === paid)?.label ?? "-"} • Order: {ordered === "Y" ? "Ya" : ordered === "T" ? "Tidak" : "-"}</Text>
+              <Text style={styles.piutangSub2}>Foto produk: {stockPhotos.length} • Selfie: {selfie ? "ada" : "belum"}</Text>
             </Section>
           </>
         )}
-
-        {/* ===== FOTO SELFIE: satu-satunya wajib kalau Toko Tutup ===== */}
-        <Section title="Foto selfie" required>
-          <View style={styles.photoRow}>
-            {selfie ? (
-              <View style={styles.thumbBox}>
-                <ZoomImage source={{ uri: selfie.uri }} style={styles.thumb} />
-                <TouchableOpacity style={styles.thumbDel} onPress={() => setSelfie(null)}>
-                  <Text style={styles.thumbDelText}>✕</Text>
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <TouchableOpacity style={styles.photoAdd} onPress={() => askSource("selfie")}>
-                <Text style={styles.photoAddText}>+ Selfie</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        </Section>
       </ScrollView>
 
-      <View style={styles.footer}>
-        <TouchableOpacity style={[styles.btnPrimary, busy && { opacity: 0.6 }]} onPress={doCheckout} disabled={busy}>
+      <View style={[styles.footer, { flexDirection: "row", gap: 10 }]}>
+        {langkah > 1 ? (
+          <TouchableOpacity style={[styles.btnPrimary, { backgroundColor: C.inkMuted, paddingHorizontal: 18 }]} onPress={() => setStep(langkah - 1)} disabled={busy}>
+            <Text style={styles.btnText}>Kembali</Text>
+          </TouchableOpacity>
+        ) : null}
+        <TouchableOpacity style={[styles.btnPrimary, { flex: 1 }, busy && { opacity: 0.6 }]} onPress={isTutup || langkah === 3 ? doCheckout : lanjut} disabled={busy}>
           <Text style={styles.btnText}>
-            {busy ? "Mengunggah & Menyimpan..." : isTutup ? "Selesai (Toko Tutup)" : "✅ Check-out & Simpan"}
+            {busy ? "Mengunggah & Menyimpan..." : isTutup ? "Selesai (Toko Tutup)" : langkah < 3 ? "Lanjut" : "✅ Check-out & Simpan"}
           </Text>
         </TouchableOpacity>
       </View>

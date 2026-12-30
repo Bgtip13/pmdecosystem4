@@ -5,6 +5,7 @@ import { Text } from "../components/AppText";
 import { useRouter } from "expo-router";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
+import { openExternal } from "../lib/externalLinks";
 import TabBar from "../components/TabBar";
 import { MenuSections } from "../components/MenuTiles";
 import { laporanSections } from "../lib/mobileMenus";
@@ -43,7 +44,7 @@ export default function Laporan() {
         {sections.length === 0 ? (
           <Text style={styles.note}>Belum ada laporan yang tersedia.</Text>
         ) : (
-          <MenuSections sections={sections} onPress={(it) => router.push(it.to as any)} />
+          <MenuSections sections={sections} onPress={(it) => (it.to.startsWith("http") ? openExternal(it.to) : router.push(it.to as any))} />
         )}
 
         <Text style={styles.note}>

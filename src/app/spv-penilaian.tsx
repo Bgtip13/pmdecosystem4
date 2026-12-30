@@ -191,7 +191,7 @@ export default function SpvPenilaian() {
 
           {!isField ? (
             <>
-              <Text style={s.section}>Riwayat SPK Admin</Text>
+              <Text style={s.section}>Riwayat AR Follow-Up</Text>
               <View style={s.card}>
                 <Text style={s.spkTitle}>SPK penagihan</Text>
                 <Line label="Total tugas" value={String(person.tagihTotal ?? 0)} />
@@ -301,7 +301,7 @@ export default function SpvPenilaian() {
             ))}
 
             <Text style={s.note}>
-              Skor memakai data kunjungan, riwayat SPK Admin (piutang & orderan), FU Toko, dan omset PCP sampai hari
+              Skor memakai data kunjungan, riwayat AR Follow-Up (piutang & orderan), FU Toko, dan omset PCP sampai hari
               ini. Ambang on track {ON_TRACK_MIN}/100. Ketuk nama untuk melihat rincian dan penjelasannya.
             </Text>
           </>

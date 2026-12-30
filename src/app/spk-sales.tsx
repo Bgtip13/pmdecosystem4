@@ -1,4 +1,4 @@
-// SPK Sales (pilih toko) sudah dihapus. Tautan lama diarahkan ke SPK Jadwal.
+// SPK Sales (pilih toko) sudah dihapus. Tautan lama diarahkan ke Visit Plan.
 import { Redirect } from "expo-router";
 
 export default function SpkSalesDihapus() {

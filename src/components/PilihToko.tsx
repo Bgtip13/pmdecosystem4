@@ -15,7 +15,9 @@ export default function PilihToko({ value, onPick, saran }: { value: Toko | null
   const [buka, setBuka] = useState(false);
   const [cari, setCari] = useState("");
   const q = cari.trim();
-  const hasil = useQuery(api.produk.cariToko, buka && q.length >= 2 ? { q } : "skip") as any[] | undefined;
+  const dariMaster = useQuery(api.orderCrm.cariToko, buka && q.length >= 2 ? { q } : "skip") as any[] | null | undefined;
+  const dariJual = useQuery(api.produk.cariToko, dariMaster === null && q.length >= 2 ? { q } : "skip") as any[] | undefined;
+  const hasil = dariMaster === null ? dariJual : dariMaster;
   const terakhir = useQuery(api.orderCrm.daftarToko, buka && q.length < 2 ? {} : "skip") as any[] | undefined;
   const daftar = q.length >= 2 ? hasil : terakhir?.slice(0, 30);
   const tutup = () => setBuka(false);
@@ -24,7 +26,7 @@ export default function PilihToko({ value, onPick, saran }: { value: Toko | null
       <TouchableOpacity accessibilityRole="button" onPress={() => { setCari(value ? "" : saran ?? ""); setBuka(true); }}
         style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingHorizontal: 14, borderWidth: 1, borderRadius: 14, borderColor: value ? C.primary : C.border, backgroundColor: C.surface }}>
         <AppIcon name="store" size={18} color={C.primary} />
-        <Text numberOfLines={1} style={{ flex: 1, color: value ? C.ink : C.inkMuted, fontWeight: value ? "700" : "400" }}>{value?.toko ?? "Pilih toko"}</Text>
+        <Text style={{ flex: 1, color: value ? C.ink : C.inkMuted, fontWeight: value ? "700" : "400" }}>{value?.toko ?? "Pilih toko"}</Text>
         <Text style={{ color: C.inkMuted }}>▾</Text>
       </TouchableOpacity>
       <Modal visible={buka} transparent animationType="fade" onRequestClose={tutup}>

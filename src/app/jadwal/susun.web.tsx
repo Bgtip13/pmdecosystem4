@@ -72,7 +72,7 @@ export default function SusunJadwalWeb() {
       active="jadwal"
       title="Susun Jadwal"
       subtitle="Susun rencana kunjungan sendiri — banyak toko, banyak tanggal, simpan sekaligus"
-      right={<WebButton label="Kembali ke SPK Jadwal" icon="back" variant="ghost" onPress={() => router.push("/jadwal" as any)} />}
+      right={<WebButton label="Kembali ke Visit Plan" icon="back" variant="ghost" onPress={() => router.push("/jadwal" as any)} />}
     >
       {notice ? (
         <View style={[s.notice, notice.tone === "ok" ? s.noticeOk : s.noticeErr]}>

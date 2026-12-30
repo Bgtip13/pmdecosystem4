@@ -136,7 +136,7 @@ export const listDay = query({
     let unlinked = 0;
 
     for (const r of rows) {
-      // ← BARU: baris yang dibatalkan tidak pernah ditampilkan di SPK Jadwal.
+      // ← BARU: baris yang dibatalkan tidak pernah ditampilkan di Visit Plan.
       //   (sync juga sudah menghapusnya; ini jaring pengaman kalau belum sempat sync)
       if (String(r.status) === "CANCELLED") continue;
 
@@ -404,7 +404,7 @@ export const checkIn = mutation({
       } else {
         throw new Error(
           res.status === "many"
-            ? "Nama toko ini punya beberapa kemungkinan di Kelola Toko. Minta supervisor memilih yang benar (SPK Jadwal → kartu merah → Hubungkan ke Toko)."
+            ? "Nama toko ini punya beberapa kemungkinan di Kelola Toko. Minta supervisor memilih yang benar (Visit Plan → kartu merah → Hubungkan ke Toko)."
             : "Nama toko ini belum ada di Kelola Toko. Minta supervisor mendaftarkan tokonya dulu, atau daftarkan lewat tombol + (Toko Baru)."
         );
       }
@@ -884,7 +884,7 @@ export const addAdHocSchedule = mutation({
 
 // ==========================================================================
 // SUSUN JADWAL — user menyusun sendiri rencana kunjungannya (banyak toko,
-// banyak tanggal) lewat menu SPK Jadwal.
+// banyak tanggal) lewat menu Visit Plan.
 //
 // BEDA JALUR dari "Tambah toko di luar jadwal" (addAdHocSchedule):
 //   • luar jadwal  → toko dadakan, ditandai isAdHoc, satu-satu.

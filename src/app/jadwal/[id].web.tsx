@@ -112,7 +112,7 @@ export default function JadwalKartuWeb() {
         <Panel icon="search" title="Jadwal tidak ditemukan">
           <Text style={s.muted}>Baris ini sudah dihapus atau bukan milik akun Anda.</Text>
           <View style={{ marginTop: 12 }}>
-            <WebButton label="Kembali ke SPK Jadwal" icon="back" variant="ghost" onPress={() => router.replace("/jadwal" as any)} />
+            <WebButton label="Kembali ke Visit Plan" icon="back" variant="ghost" onPress={() => router.replace("/jadwal" as any)} />
           </View>
         </Panel>
       </DesktopShell>
@@ -281,7 +281,7 @@ export default function JadwalKartuWeb() {
       active="jadwal"
       title={sc.storeName ?? "Kartu SPK"}
       subtitle={`${fmtTanggal(sc.dateKey)} • ${sc.area ?? "-"} • No. SPK ${sc.noSpk ?? "-"}`}
-      right={<BackButton onPress={back} label="SPK Jadwal" />}
+      right={<BackButton onPress={back} label="Visit Plan" />}
     >
       <HeadCard>
         <View style={s.headRow}>
@@ -384,7 +384,7 @@ export default function JadwalKartuWeb() {
               {sc.storeMissing ? (
                 <Hint>
                   Nama toko ini belum terhubung ke master Kelola Toko, jadi SPK belum bisa diisi.
-                  Sambungkan dulu dari daftar SPK Jadwal.
+                  Sambungkan dulu dari daftar Visit Plan.
                 </Hint>
               ) : sudahSelesai ? (
                 <Hint>Kunjungan selesai. Hasil SPK-nya ada di Riwayat Kunjungan.</Hint>

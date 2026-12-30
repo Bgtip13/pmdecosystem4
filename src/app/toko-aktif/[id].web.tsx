@@ -183,7 +183,7 @@ export default function TokoAktifDetailWeb() {
           <Text style={s.orderText}>
             {data.sumberOrder === "produk"
               ? `Penjualan ${rupiah(data.produkRp)} (${data.produkQty ?? 0} pcs) dari data Produk bulan ini. Toko ini tidak perlu di-FU untuk order lagi.`
-              : `ACT ${rupiah(data.act)} dari tarikan SPK Jadwal${data.actTanggal ? ` (${tgl(data.actTanggal)})` : ""}${data.actNoSpk ? ` • ${data.actNoSpk}` : ""}. Toko ini tidak perlu di-FU untuk order lagi.`}
+              : `ACT ${rupiah(data.act)} dari tarikan Visit Plan${data.actTanggal ? ` (${tgl(data.actTanggal)})` : ""}${data.actNoSpk ? ` • ${data.actNoSpk}` : ""}. Toko ini tidak perlu di-FU untuk order lagi.`}
           </Text>
         </Panel>
       ) : null}
@@ -198,7 +198,7 @@ export default function TokoAktifDetailWeb() {
               <Field label="Status sheet" value={t.sourceStatus} />
               <Field label="Periode" value={t.monthKey} />
               <Field
-                label="ACT (SPK Jadwal)"
+                label="ACT (Visit Plan)"
                 value={data.act != null ? `${rupiah(data.act)}${data.actTanggal ? ` • ${tgl(data.actTanggal)}` : ""}` : ""}
               />
               <Field label="Status order" value={data.sudahOrder ? "Sudah order otomatis" : "Belum ada ACT / penjualan produk"} strong />

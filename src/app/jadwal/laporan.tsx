@@ -199,7 +199,7 @@ export default function LaporanJadwal() {
                 <Text style={styles.hint}>Ditampilkan 150 pertama — sisanya ada di file Excel.</Text>
               ) : null}
               <TouchableOpacity style={styles.fixBtn} onPress={() => router.push("/jadwal" as any)}>
-                <Text style={styles.fixBtnText}>Buka SPK Jadwal untuk menyambungkan</Text>
+                <Text style={styles.fixBtnText}>Buka Visit Plan untuk menyambungkan</Text>
               </TouchableOpacity>
             </View>
           ) : null}

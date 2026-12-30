@@ -86,7 +86,7 @@ export default function SpkAdminWeb() {
         <Panel icon="clipboard" title="SPK Sales hanya tersedia di aplikasi HP">
           <Text style={sty.muted}>
             Layar SPK Sales (check-in toko, isi SPK, foto) dirancang untuk dipakai di HP saat di lapangan.
-            Di web ini yang tersedia adalah antrean SPK Admin untuk supervisor & telemarketing.
+            Di web ini yang tersedia adalah antrean AR Follow-Up untuk supervisor & telemarketing.
           </Text>
           <TouchableOpacity style={sty.btnGhost} onPress={() => router.replace("/beranda" as any)}>
             <Text style={sty.btnGhostText}>Kembali ke Dashboard</Text>
@@ -234,7 +234,7 @@ export default function SpkAdminWeb() {
   return (
     <DesktopShell
       active="spk"
-      title="SPK Admin"
+      title="AR Follow-Up"
       subtitle={`Antrean follow-up piutang & orderan${isTele ? ` • area ${viewer.area ?? "-"}` : areaQ === "ALL" ? " • semua area" : ` • ${areaQ}`}`}
       right={
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>

@@ -5,7 +5,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { akses } from "./produk";
 import { priceAt, type Sale } from "./lib/orderEngine";
 import { frasaDari } from "./lib/saranBarang";
-import { ALASAN, alokasi, geserHari, hariKirimAkhir, hariIniWIB } from "./lib/orderSupply";
+import { ALASAN, alokasi, naikkan, geserHari, hariKirimAkhir, hariIniWIB } from "./lib/orderSupply";
 
 async function boleh(ctx: any, tokoKey?: string) {
   const a = await akses(ctx);
@@ -36,8 +36,27 @@ async function penjualan(ctx: any, tokoKey: string, bulan: string[]): Promise<Sa
   })));
 }
 
+const master = async (ctx: any, jenis: string): Promise<{ nama: string; area: string }[]> =>
+  (await ctx.db.query("master_data").withIndex("by_jenis", (q: any) => q.eq("jenis", jenis)).collect()).flatMap((d: any) => d.rows);
+const kunciNama = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+// Saran toko dari MASTER_TOKO. null = master belum disinkron (pakai data penjualan).
+export const cariToko = query({
+  args: { q: v.string() },
+  handler: async (ctx, { q }) => {
+    const me = await boleh(ctx);
+    const semua = await master(ctx, "toko");
+    if (!semua.length) return null;
+    const kata = kunciNama(q).split(" ");
+    return semua.filter((t) => (me.semuaArea || t.area === me.area) && kata.every((w) => kunciNama(t.nama).includes(w)))
+      .slice(0, 30).map((t) => ({ tokoKey: `${t.area}||${kunciNama(t.nama)}`, toko: t.nama, area: t.area }));
+  },
+});
+
 async function kamusBarang(ctx: any) {
-  const katalog: string[] = [...new Set<string>((await ctx.db.query("produk_katalog").collect()).map((p: any) => p.barang))];
+  // MASTER_BARANG; sebelum pernah disinkron, pakai katalog penjualan.
+  let katalog = (await master(ctx, "barang")).map((b) => b.nama);
+  if (!katalog.length) katalog = [...new Set<string>((await ctx.db.query("produk_katalog").collect()).map((p: any) => p.barang))];
   const belajar = await ctx.db.query("order_belajar").collect();
   return { katalog, belajar };
 }
@@ -91,14 +110,16 @@ async function segarkan(ctx: any, tokoKey: string, hari: number) {
   const semua: any[] = await ctx.db.query("order_crm").withIndex("by_toko", (q: any) => q.eq("tokoKey", tokoKey).gte("tanggal", geserHari(dari, -7))).collect();
   if (!semua.length) return;
   // Baris (Tambahan) disusun ulang tiap kali; alokasi hanya untuk baris yang benar-benar diorder.
-  const orders = semua.filter((o) => !o.batal).map((o) => ({ ...o, asal: o.items, items: o.items.filter((i: any) => !i.tambahan) }));
+  const orders = semua.filter((o) => !o.batal).map((o) => ({ ...o, asal: o.items, items: o.items.filter((i: any) => !i.tambahan).map(({ qtyAwal, ...i }: any) => ({ ...i, qty: qtyAwal ?? i.qty })) }));
   const sales = await penjualan(ctx, tokoKey, orders.flatMap((o) => [o.tanggal.slice(0, 7), hariKirimAkhir(o.tanggal).slice(0, 7)]));
   const alok = alokasi(orders, sales);
+  for (const o of orders) o.items = o.items.map((i: any, n: number) => ({ ...i, ada: alok.get(`${o._id}#${n}`) ?? 0 }));
+  naikkan(orders, sales);
   const sudah = new Set<string>(); // tambahan cukup dicatat di satu order per tanggal
   for (const o of orders) {
     // Order pada 7 hari konteks hanya ikut alokasi, tidak ditulis ulang.
     if (o.tanggal < dari) continue;
-    const items = o.items.map((i: any, n: number) => ({ ...i, ada: alok.get(`${o._id}#${n}`) ?? 0 }));
+    const items = [...o.items];
     const dipesan = new Set(orders.filter((x) => x.tanggal === o.tanggal).flatMap((x) => x.items.map((i: any) => i.barang)));
     const jual = new Map<string, { qty: number; rp: number }>();
     if (!sudah.has(o.tanggal)) for (const s of sales) if (s.date === o.tanggal && !dipesan.has(s.productId)) {
@@ -159,11 +180,12 @@ export const simpan = mutation({
     });
     await ctx.db.insert("order_crm", { ...a, items, area: a.tokoKey.split("||")[0], createdBy: me.userId, createdAt: Date.now() });
     // Belajar: ingat tulisan toko -> barang yang dipilih.
+    const dariMaster = new Set((await master(ctx, "barang")).map((b) => b.nama));
     for (const { raw, barang } of a.items) {
       const frasa = raw ? frasaDari(raw) : "";
       if (!frasa) continue;
       // Hanya pelajari barang yang memang ada di katalog.
-      if (!(await ctx.db.query("produk_katalog").withIndex("by_barang", (q) => q.eq("barang", barang)).first())) continue;
+      if (!dariMaster.has(barang) && !(await ctx.db.query("produk_katalog").withIndex("by_barang", (q) => q.eq("barang", barang)).first())) continue;
       const ada = await ctx.db.query("order_belajar").withIndex("by_frasa", (q) => q.eq("frasa", frasa).eq("barang", barang)).first();
       if (ada) await ctx.db.patch(ada._id, { n: ada.n + 1 });
       else await ctx.db.insert("order_belajar", { frasa, barang, n: 1 });
@@ -193,7 +215,7 @@ export const ubah = mutation({
     const est = await estimasiHarga(ctx, items.filter((_, n) => !lama[n] && harga[n] == null).map((i) => i.barang), tanggal);
     const baru = items.map((i, n) => {
       const l = lama[n];
-      if (l) return { ...l, qty: i.qty, ket: i.ket };
+      if (l) return { ...l, qty: i.qty, ket: i.ket, qtyAwal: i.qty === l.qty ? l.qtyAwal : undefined };
       const asal = o.items.find((x) => x.barang === i.barang);
       if (asal) i = { ...i, raw: asal.raw, mix: asal.mix } as typeof i;
       const p = harga[n] ?? est.get(i.barang);
@@ -207,7 +229,7 @@ export const ubah = mutation({
   },
 });
 
-// Daftar order untuk Cek, SPK Orderan, Revisi, dan Reminder. Dibatasi 400 order terbaru.
+// Daftar order untuk Cek, Lost Order, Revisi, dan Reminder. Dibatasi 400 order terbaru.
 export const daftar = query({
   args: {},
   handler: async (ctx) => {
@@ -306,11 +328,12 @@ export const hapus = mutation({
   },
 });
 
-// Alasan boleh diisi begitu data penjualan disinkron pada/sesudah hari order.
+// Alasan boleh diisi untuk order hari ini / mendatang, atau bila penjualan sudah disinkron pada/sesudah hari order.
 async function cekSinkron(ctx: any) {
   const meta = await ctx.db.query("produk_meta").collect();
   const hari = new Map<string, string>(meta.map((m: any) => [m.bulan, new Date(m.syncedAt + 7 * 3600000).toISOString().slice(0, 10)]));
-  return (tanggal: string) => (hari.get(tanggal.slice(0, 7)) ?? "") >= tanggal;
+  const kini = hariIniWIB();
+  return (tanggal: string) => tanggal >= kini || (hari.get(tanggal.slice(0, 7)) ?? "") >= tanggal;
 }
 
 // Order dari..sampai (sesuai area) beserta realisasi dan harganya.

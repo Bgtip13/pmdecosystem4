@@ -1,6 +1,7 @@
 // Rekap order CRM per barang (30 hari) untuk dashboard PPIC.
 import { api } from "../../../convex/_generated/api";
 import { useSekali } from "../../lib/useSekali";
+import { hariKirimAkhir } from "../../../convex/lib/orderSupply";
 
 const hariWIB = (mundur: number) => new Date(Date.now() + 7 * 3600000 - mundur * 86400000).toISOString().slice(0, 10);
 export const angka = (n: number) => n.toLocaleString("id-ID", { maximumFractionDigits: 1 });
@@ -10,8 +11,8 @@ export function useRekapBarang() {
   if (!data) return undefined;
   const map = new Map<string, { order: number; kurang: number; toko: Set<string>; alasan: Map<string, number> }>();
   let order = 0, kurang = 0;
-  // Hanya order yang realisasinya sudah bisa dinilai (data penjualan sudah masuk).
-  for (const o of data.filter((x) => x.lewat)) {
+  // Hanya order yang batas kirimnya (H+1) sudah lewat dan data penjualannya sudah masuk.
+  for (const o of data.filter((x) => x.lewat && hariKirimAkhir(x.tanggal) < hariWIB(0))) {
     for (const i of o.items) {
       const k = Math.max(0, i.kurang);
       const b = map.get(i.barang) ?? { order: 0, kurang: 0, toko: new Set<string>(), alasan: new Map<string, number>() };

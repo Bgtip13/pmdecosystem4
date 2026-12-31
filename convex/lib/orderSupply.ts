@@ -1,19 +1,20 @@
-// Aturan supply CRM Orderan: barang dianggap terkirim bila terjual pada tanggal order.
+// Aturan supply CRM Orderan: barang dianggap terkirim bila terjual pada tanggal order atau hari kirim berikutnya.
 import type { Sale } from "./orderEngine";
 
 export const ALASAN = ["Stok Selisih", "Stok Kosong", "Stok Belum Bongkar", "Cancel dari toko", "Lainnya"] as const;
 
 export const geserHari = (t: string, n: number) => new Date(Date.parse(t + "T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
 export const hariIniWIB = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
-/** Batas realisasi: tanggal order itu sendiri. */
+/** Batas realisasi: satu hari kirim sesudah tanggal order (H+1). Minggu libur, jadi Sabtu → Senin. */
 export const hariKirimAkhir = (t: string) => {
-  return t; // realisasi = penjualan bertanggal SAMA dengan tanggal order
+  const besok = geserHari(t, 1);
+  return new Date(besok + "T00:00:00Z").getUTCDay() === 0 ? geserHari(t, 2) : besok;
 };
 
 type Order = { _id: string; tanggal: string; createdAt: number; items: { barang: string; qty: number }[] };
 
 /** Bagikan penjualan SATU toko ke order-ordernya (order terlama dulu). Kunci hasil: "<orderId>#<n>". */
-export function alokasi(orders: Order[], sales: Sale[]) {
+export function alokasi(orders: Order[], sales: Sale[], sisaKeluar: Sale[] = []) {
   const sisa = sales.map((s) => ({ ...s })).sort((a, b) => a.date.localeCompare(b.date));
   const hasil = new Map<string, number>();
   for (const o of [...orders].sort((a, b) => a.tanggal.localeCompare(b.tanggal) || a.createdAt - b.createdAt)) {
@@ -29,6 +30,12 @@ export function alokasi(orders: Order[], sales: Sale[]) {
       hasil.set(`${o._id}#${n}`, Math.round((i.qty - kurang) * 1000) / 1000);
     });
   }
+  // Sisa penjualan yang tidak dipakai order mana pun (amount ikut diproporsikan).
+  const asal = new Map(sales.map((s) => [s.id, s]));
+  for (const s of sisa) {
+    const a = asal.get(s.id)!;
+    if (s.qty > 0) sisaKeluar.push({ ...s, amount: a.qty ? (a.amount * s.qty) / a.qty : 0 });
+  }
   return hasil;
 }
 
@@ -37,15 +44,13 @@ export function naikkan<T extends { tanggal: string; createdAt: number; items: {
   const bulat = (n: number) => Math.round(n * 1000) / 1000;
   const urut = [...orders].sort((a, b) => a.createdAt - b.createdAt);
   const terakhir = new Map<string, T["items"][number]>();
-  const terpakai = new Map<string, number>();
   for (const o of urut) for (const i of o.items) {
     const k = `${o.tanggal}|${i.barang}`;
     terakhir.set(k, i);
-    terpakai.set(k, (terpakai.get(k) ?? 0) + (i.ada ?? 0));
   }
   for (const [k, item] of terakhir) {
-    const jual = sales.reduce((n, s) => (`${s.date}|${s.productId}` === k ? n + s.qty : n), 0);
-    const lebih = bulat(jual - terpakai.get(k)!);
+    // `sales` di sini = sisa sesudah alokasi, jadi kiriman pending kemarin tidak terhitung dua kali.
+    const lebih = bulat(sales.reduce((n, s) => (`${s.date}|${s.productId}` === k ? n + s.qty : n), 0));
     if (lebih <= 0) continue;
     item.qtyAwal = item.qty;
     item.qty = bulat(item.qty + lebih);

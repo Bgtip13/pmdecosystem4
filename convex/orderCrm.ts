@@ -118,9 +118,10 @@ async function segarkan(ctx: any, tokoKey: string, hari: number) {
   const sales = await penjualan(ctx, tokoKey, orders.flatMap((o) => [o.tanggal.slice(0, 7), hariKirimAkhir(o.tanggal).slice(0, 7)]));
   const nama = new Map<string, string>(orders.flatMap((o) => o.items.map((i: any) => [kunciNama(i.barang), i.barang] as [string, string])));
   for (const s of sales) s.productId = nama.get(kunciNama(s.productId)) ?? s.productId;
-  const alok = alokasi(orders, sales);
+  const sisa: Sale[] = []; // penjualan yang belum terpakai order (termasuk order kemarin)
+  const alok = alokasi(orders, sales, sisa);
   for (const o of orders) o.items = o.items.map((i: any, n: number) => ({ ...i, ada: alok.get(`${o._id}#${n}`) ?? 0 }));
-  naikkan(orders, sales);
+  naikkan(orders, sisa);
   const sudah = new Set<string>(); // tambahan cukup dicatat di satu order per tanggal
   for (const o of orders) {
     // Order pada 7 hari konteks hanya ikut alokasi, tidak ditulis ulang.
@@ -128,7 +129,7 @@ async function segarkan(ctx: any, tokoKey: string, hari: number) {
     const items = [...o.items];
     const dipesan = new Set(orders.filter((x) => x.tanggal === o.tanggal).flatMap((x) => x.items.map((i: any) => i.barang)));
     const jual = new Map<string, { qty: number; rp: number }>();
-    if (!sudah.has(o.tanggal)) for (const s of sales) if (s.date === o.tanggal && !dipesan.has(s.productId)) {
+    if (!sudah.has(o.tanggal)) for (const s of sisa) if (s.date === o.tanggal && !dipesan.has(s.productId)) {
       const j = jual.get(s.productId) ?? { qty: 0, rp: 0 };
       jual.set(s.productId, { qty: j.qty + s.qty, rp: j.rp + s.amount });
     }
@@ -360,7 +361,11 @@ async function cekSinkron(ctx: any) {
   const meta = await ctx.db.query("produk_meta").collect();
   const hari = new Map<string, string>(meta.map((m: any) => [m.bulan, new Date(m.syncedAt + 7 * 3600000).toISOString().slice(0, 10)]));
   const kini = hariIniWIB();
-  return (tanggal: string) => tanggal >= kini || (hari.get(tanggal.slice(0, 7)) ?? "") >= tanggal;
+  // Order lampau baru dinilai setelah data penjualan sampai batas kirimnya (H+1) tersinkron.
+  return (tanggal: string) => {
+    const batas = hariKirimAkhir(tanggal);
+    return tanggal >= kini || (hari.get(batas.slice(0, 7)) ?? "") >= batas;
+  };
 }
 
 // Order dari..sampai (sesuai area) beserta realisasi dan harganya.

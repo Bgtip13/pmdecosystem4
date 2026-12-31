@@ -7,10 +7,10 @@ declare const process: { env: Record<string, string | undefined> };
 
 const PROMPT = 'Analisis foto produk di toko ini. Sebutkan semua brand dan nama/jenis produk yang terlihat. Balas HANYA dalam format JSON array: [{"brand": "...", "produk": "..."}]';
 
-// null = gagal sementara (kuota / timeout / belum dikonfigurasi): dicoba lagi nanti.
-async function tanyaGemini(foto: string): Promise<{ brand: string; produk: string }[] | null> {
+// string = alasan gagal; null lama = gagal sementara (kuota / timeout / belum dikonfigurasi): dicoba lagi nanti.
+async function tanyaGemini(foto: string): Promise<{ brand: string; produk: string }[] | string> {
   const key = process.env.GEMINI_API_KEY, model = process.env.GEMINI_MODEL;
-  if (!key || !model) return null;
+  if (!key || !model) return "GEMINI_API_KEY / GEMINI_MODEL belum diisi di Convex";
   try {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
@@ -19,14 +19,13 @@ async function tanyaGemini(foto: string): Promise<{ brand: string; produk: strin
         contents: [{ parts: [{ text: PROMPT }, { inline_data: { mime_type: "image/jpeg", data: foto } }] }],
         generationConfig: { responseMimeType: "application/json" },
       }),
-      signal: AbortSignal.timeout(30000),
     });
-    if (!r.ok) return null;
+    if (!r.ok) return `Gemini ${r.status}: ${((await r.json().catch(() => null)) as any)?.error?.message?.slice(0, 120) ?? ""}`;
     const j: any = await r.json();
     const hasil = JSON.parse(j.candidates[0].content.parts[0].text);
-    return Array.isArray(hasil) ? hasil.slice(0, 30).map((x) => ({ brand: String(x.brand ?? ""), produk: String(x.produk ?? "") })) : null;
-  } catch {
-    return null;
+    return Array.isArray(hasil) ? hasil.slice(0, 30).map((x) => ({ brand: String(x.brand ?? ""), produk: String(x.produk ?? "") })) : "Jawaban AI tidak terbaca";
+  } catch (e: any) {
+    return String(e?.message ?? e).slice(0, 120);
   }
 }
 
@@ -51,7 +50,7 @@ export const susulan = internalAction({
       let teks = "";
       for (let i = 0; i < b.length; i += 8192) teks += String.fromCharCode(...b.subarray(i, i + 8192));
       const hasil = await tanyaGemini(btoa(teks));
-      if (!hasil) {
+      if (typeof hasil === "string") {
         if (coba < 5) await ctx.scheduler.runAfter(coba * 10 * 60000, internal.brandAi.susulan, { visitId, coba: coba + 1 });
         return;
       }

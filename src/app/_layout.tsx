@@ -11,6 +11,7 @@ import { initNotifications, setNotificationTapHandler } from "../lib/notif";
 import WebFrame from "../components/WebFrame";
 import LaunchSplash from "../components/LaunchSplash";
 import ModeOffline from "../components/ModeOffline";
+import PenjagaSesi from "../components/PenjagaSesi";
 import KunciAplikasi from "../components/KunciAplikasi";
 import PermissionGuard from "../components/PermissionGuard";
 import { ThemeProvider, useColors, useTheme } from "../lib/themeContext";
@@ -96,7 +97,9 @@ export default function RootLayout() {
           Di HP komponen ini hanya meneruskan children apa adanya. */}
       <WebFrame>
         <View style={{ flex: 1 }}>
-          <ThemedStack />
+          <PenjagaSesi>
+            <ThemedStack />
+          </PenjagaSesi>
 
           {/* Menutup layar yang izinnya dicabut supervisor */}
           <PermissionGuard />

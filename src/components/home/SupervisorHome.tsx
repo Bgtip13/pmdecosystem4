@@ -1,8 +1,9 @@
+import BarPerbarui from "./BarPerbarui";
+import { useSekali } from "../../lib/useSekali";
 import { tgl } from "../../../convex/lib/tgl";
 import { StyleSheet, View } from "react-native";
 import { Text } from "../AppText";
 import { useRouter } from "expo-router";
-import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import {
   AlertRow,
@@ -26,9 +27,9 @@ export default function SupervisorHome() {
   const C = useColors();
   const st = useStyles(createSt);
   const router = useRouter();
-  const ov = useQuery(api.dashboard.supervisorTodayOverview, {}) as any;
-  const exc = useQuery(api.dashboard.todaySpkExceptions, {}) as any;
-  const fuToko = useQuery(api.dashboard.activeStoreMonthly, {}) as any;
+  const ov = useSekali(api.dashboard.supervisorTodayOverview) as any;
+  const exc = useSekali(api.dashboard.todaySpkExceptions) as any;
+  const fuToko = useSekali(api.dashboard.activeStoreMonthly) as any;
   const pcp = usePcpBulanan(true);
   const totals = pcpTotals(pcp.data?.rows);
 
@@ -40,6 +41,7 @@ export default function SupervisorHome() {
 
   return (
     <>
+      <BarPerbarui />
       <Card>
         <View style={st.rowBetween}>
           <CardLabel>HARI INI{ov?.day ? ` • ${tgl(ov.day)}` : ""}</CardLabel>

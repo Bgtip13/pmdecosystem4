@@ -56,7 +56,7 @@ export const fetchPcpBulanan = action({
     const viewer = await ctx.runQuery(api.users.viewer);
     if (!viewer) throw new Error("Belum login.");
     const role = (viewer as any).role;
-    if (role !== "supervisor" && role !== "field" && role !== "telemarketing" && !isOwnerLike(role)) {
+    if (role !== "supervisor" && role !== "field" && role !== "telemarketing" && role !== "ppic" && !isOwnerLike(role)) {
       throw new Error("Tidak diizinkan.");
     }
 
@@ -104,7 +104,7 @@ export const fetchPcpMingguan = action({
     const viewer = await ctx.runQuery(api.users.viewer);
     if (!viewer) throw new Error("Belum login.");
     const role = (viewer as any).role;
-    if (role !== "supervisor" && role !== "field" && role !== "telemarketing" && !isOwnerLike(role)) throw new Error("Tidak diizinkan.");
+    if (role !== "supervisor" && role !== "field" && role !== "telemarketing" && role !== "ppic" && !isOwnerLike(role)) throw new Error("Tidak diizinkan.");
 
     const res = await fetch(PCP_MINGGUAN_URL);
     if (!res.ok) throw new Error("Gagal menarik data (" + res.status + ").");

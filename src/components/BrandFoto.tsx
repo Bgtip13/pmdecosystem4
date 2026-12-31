@@ -1,11 +1,23 @@
 // Hasil deteksi brand per foto produk. Tidak pernah memblokir check-out.
 import { useEffect, useRef } from "react";
-import { TouchableOpacity, View } from "react-native";
+import { Platform, TouchableOpacity, View } from "react-native";
 import { useAction } from "convex/react";
 import { File } from "expo-file-system";
 import { api } from "../../convex/_generated/api";
 import { useColors } from "../lib/themeContext";
 import { Text } from "./AppText";
+
+// Di web foto berupa blob URL, jadi tidak bisa dibaca lewat expo-file-system.
+async function base64(uri: string): Promise<string> {
+  if (Platform.OS !== "web") return new File(uri).base64();
+  const blob = await (await fetch(uri)).blob();
+  return new Promise((ok, gagal) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result).split(",")[1]);
+    r.onerror = gagal;
+    r.readAsDataURL(blob);
+  });
+}
 
 export default function BrandFoto({ fotos, setFotos }: { fotos: any[]; setFotos: (f: (p: any[]) => any[]) => void }) {
   const C = useColors();
@@ -17,10 +29,10 @@ export default function BrandFoto({ fotos, setFotos }: { fotos: any[]; setFotos:
     if (jalan.current.has(uri)) return;
     jalan.current.add(uri);
     try {
-      const brands = await analisis({ foto: await new File(uri).base64() });
-      ubah(uri, brands ? { brands, pendingAi: false } : { pendingAi: true });
-    } catch {
-      ubah(uri, { pendingAi: true });
+      const hasil = await analisis({ foto: await base64(uri) });
+      ubah(uri, Array.isArray(hasil) ? { brands: hasil, pendingAi: false, galat: "" } : { pendingAi: true, galat: hasil });
+    } catch (e: any) {
+      ubah(uri, { pendingAi: true, galat: String(e?.message ?? e).slice(0, 120) });
     } finally {
       jalan.current.delete(uri);
     }
@@ -49,6 +61,7 @@ export default function BrandFoto({ fotos, setFotos }: { fotos: any[]; setFotos:
               <Text style={{ color: C.primary, fontSize: 12, fontWeight: "700" }}>{f.pendingAi ? "Tertunda · Cek Brand" : "Menganalisis…"}</Text>
             </TouchableOpacity>
           ) : null}
+          {f.pendingAi && f.galat ? <Text style={{ color: C.inkMuted, fontSize: 11, width: "100%" }}>{f.galat}</Text> : null}
         </View>
       ))}
     </View>

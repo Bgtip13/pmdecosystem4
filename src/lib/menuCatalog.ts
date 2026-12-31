@@ -158,7 +158,7 @@ export const MENUS: MenuEntry[] = [
     bg: "#FEF0C7",
     fg: "#B54708",
     section: "Laporan",
-    roles: NON_FIELD,
+    roles: [...NON_FIELD, "ppic"],
   },
   {
     key: "laporan-pcp-mingguan",
@@ -170,7 +170,7 @@ export const MENUS: MenuEntry[] = [
     bg: "#E0F2FE",
     fg: "#026AA2",
     section: "Laporan",
-    roles: NON_FIELD,
+    roles: [...NON_FIELD, "ppic"],
   },
   {
     key: "laporan-dap",
@@ -186,11 +186,11 @@ export const MENUS: MenuEntry[] = [
   },
   {
     key: "crm-order", label: "CRM Orderan", desc: "Input order WhatsApp dan realisasinya", href: "/crm-order",
-    icon: "box", emoji: "🧾", bg: "#CFF9FE", fg: "#0E7490", section: "Laporan", roles: [...OWNERISH, "supervisor", "telemarketing"],
+    icon: "box", emoji: "🧾", bg: "#CFF9FE", fg: "#0E7490", section: "Laporan", roles: [...OWNERISH, "supervisor", "telemarketing", "field", "ppic"],
   },
   {
     key: "spk-orderan", label: "Lost Order", desc: "Cek realisasi order dan isi alasan", href: "/spk-orderan",
-    icon: "clipboard", emoji: "🧾", bg: "#CFF9FE", fg: "#0E7490", section: "Laporan", roles: ["telemarketing", "supervisor"],
+    icon: "clipboard", emoji: "🧾", bg: "#CFF9FE", fg: "#0E7490", section: "Laporan", roles: ["telemarketing", "supervisor", "ppic"],
   },
   {
     key: "laporan-produk",
@@ -202,7 +202,7 @@ export const MENUS: MenuEntry[] = [
     bg: "#CFF9FE",
     fg: "#0E7490",
     section: "Laporan",
-    roles: NON_FIELD,
+    roles: [...NON_FIELD, "ppic"],
   },
 
   // ===== Sistem =====

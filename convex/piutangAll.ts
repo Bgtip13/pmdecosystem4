@@ -212,6 +212,7 @@ export const sync = action({
       await ctx.runMutation(internal.piutangAll.insertChunk, { rows: rows.slice(i, i + CHUNK), syncedAt });
     }
     await ctx.runMutation(internal.piutangAll.writeMeta, { syncedAt, syncedBy: userId, source, rowCount: rows.length });
+    await ctx.runMutation(internal.piutangHarian.susun, {});
     return { rows: rows.length, source };
   },
 });
@@ -222,7 +223,7 @@ async function viewerOk(ctx: any) {
   if (userId === null) return null;
   const me: any = await ctx.db.get(userId);
   const role = me?.role;
-  if (role !== "supervisor") return null;   // ringkasan piutang khusus supervisor
+  if (!role) return null;   // semua role boleh melihat; sinkron tetap khusus supervisor
   return me;
 }
 

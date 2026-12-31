@@ -29,8 +29,7 @@ export default function PermissionGuard() {
 
   const key = menuKeyForPath(pathname);
   // Menu order dibatasi per peran, termasuk bila dibuka lewat tautan.
-  const salahPeran = !!viewer && ((pathname === "/crm-order" && !["supervisor", "owner", "hr", "akunting"].includes(viewer.role))
-    || (pathname === "/spk-orderan" && !["telemarketing", "supervisor"].includes(viewer.role)));
+  const salahPeran = !!viewer && ((pathname === "/spk-orderan" && !["telemarketing", "supervisor"].includes(viewer.role)));
   if (!viewer || (!salahPeran && (!key || !denied.includes("menu:" + key)))) return null;
 
   return (

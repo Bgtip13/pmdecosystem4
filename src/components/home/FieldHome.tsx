@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { perbarui, useSekali } from "../../lib/useSekali";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { StyleSheet, View } from "react-native";
 import { Text } from "../AppText";
 import { useRouter } from "expo-router";
@@ -30,12 +31,20 @@ export default function FieldHome() {
   const range = useMemo(() => todayRangeWIB(), []);
   const ongoing = useQuery(api.visits.getMyOngoing) as any;
   const summary = useQuery(api.visits.todaySummary, {}) as any;
-  const history = useQuery(api.visits.listHistory, { from: range.from, to: range.to }) as any;
-  const exc = useQuery(api.dashboard.todaySpkExceptions, {}) as any;
+  const history = useSekali(api.visits.listHistory, { from: range.from, to: range.to }) as any;
+  const exc = useSekali(api.dashboard.todaySpkExceptions) as any;
   // Target hari ini: bawaan 7 toko, atau target dari event yang dibuat supervisor.
   const eventInfo = useQuery(api.visitEvents.myToday) as any;
   const target: number = eventInfo?.target ?? TARGET_HARIAN;
   const eventTitles: string[] = eventInfo?.fromEvent ? (eventInfo?.titles ?? []) : [];
+
+  const idAktif = ongoing === undefined ? undefined : ongoing?.visit?._id ?? "";
+  const sebelum = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (idAktif === undefined) return;
+    if (sebelum.current !== undefined && sebelum.current !== idAktif) perbarui();
+    sebelum.current = idAktif;
+  }, [idAktif]);
 
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -85,7 +94,7 @@ export default function FieldHome() {
               </View>
             </View>
             <PrimaryButton
-              label="Lanjut isi SPK"
+              label="Lanjutkan kunjungan"
               icon="clipboard"
               onPress={() => router.push(`/visit/${ongoing.visit._id}` as any)}
             />
@@ -99,7 +108,7 @@ export default function FieldHome() {
             <ProgressBar pct={pct} color={color} height={10} />
             <Text style={st.helper}>
               {pos === 0
-                ? "Belum ada kunjungan. Mulai dari daftar toko di SPK Sales."
+                ? "Belum ada kunjungan. Mulai dari Visit Plan."
                 : reached
                   ? "Target harian sudah tercapai. Lanjutkan bila masih ada toko."
                   : `${target - pos} toko lagi untuk mencapai target.`}
@@ -112,22 +121,7 @@ export default function FieldHome() {
           </>
         )}
 
-        {summary ? (
-          <View style={st.statRow}>
-            <View style={st.stat}>
-              <Text style={st.statValue}>{summary.doneCount ?? 0}</Text>
-              <Text style={st.statLabel}>SELESAI</Text>
-            </View>
-            <View style={st.stat}>
-              <Text style={st.statValue}>{fmtDur(summary.durMs ?? 0)}</Text>
-              <Text style={st.statLabel}>TOTAL DURASI</Text>
-            </View>
-            <View style={st.stat}>
-              <Text style={st.statValue}>{summary.ongoing ? 1 : 0}</Text>
-              <Text style={st.statLabel}>BERJALAN</Text>
-            </View>
-          </View>
-        ) : null}
+        {summary?.durMs ? <Text style={[st.caption, { textAlign: "center", marginTop: 10 }]}>Total waktu di toko hari ini: {fmtDur(summary.durMs)}</Text> : null}
       </Card>
 
       {tooLong.map((it: any, i: number) => (
@@ -140,22 +134,12 @@ export default function FieldHome() {
         />
       ))}
 
-      <QuickActions
-        items={[
-          { icon: "calendar", label: "Visit Plan", color: C.role.field, bg: C.chip.info.bg, to: "/jadwal" },
-          { icon: "store", label: "Kelola Toko", color: C.chip.info.fg, bg: C.chip.info.bg, to: "/kelola-toko" },
-          { icon: "plus", label: "Toko baru", color: C.primary, bg: C.chip.danger.bg, to: "/toko-baru" },
-          { icon: "calendar", label: "Riwayat", color: C.chip.purple.fg, bg: C.chip.purple.bg, to: "/riwayat" },
-          { icon: "star", label: "Nilai saya", color: C.chip.success.fg, bg: C.chip.success.bg, to: "/penilaian" },
-        ]}
-      />
-
       <SectionHeader title="Kunjungan hari ini" actionLabel="Lihat semua" onAction={() => router.push("/riwayat" as any)} />
       <Card>
         {history === undefined ? (
           <Skeleton lines={3} />
         ) : rows.length === 0 ? (
-          <Empty text="Belum ada kunjungan selesai hari ini. Ketuk “SPK Sales” untuk mulai." />
+          <Empty text="Belum ada kunjungan selesai hari ini." />
         ) : (
           rows.map((it: any, i: number) => {
             const v = it.visit ?? {};
@@ -190,10 +174,16 @@ export default function FieldHome() {
         )}
       </Card>
 
-      <Text style={st.footnote}>
-        Target {target} toko/hari{eventTitles.length ? ` (event: ${eventTitles.join(", ")})` : ""}. Kunjungan yang masih berjalan dihitung satu, jadi angka bisa
-        naik setelah check-out.
-      </Text>
+      <SectionHeader title="Pintasan" />
+      <QuickActions
+        items={[
+          { icon: "plus", label: "Toko baru", color: C.primary, bg: C.chip.danger.bg, to: "/toko-baru" },
+          { icon: "store", label: "Kelola Toko", color: C.chip.info.fg, bg: C.chip.info.bg, to: "/kelola-toko" },
+          { icon: "cart", label: "Stok & Order", color: C.chip.success.fg, bg: C.chip.success.bg, to: "/crm-order" },
+          { icon: "star", label: "Nilai saya", color: C.chip.purple.fg, bg: C.chip.purple.bg, to: "/penilaian" },
+        ]}
+      />
+      <Text style={st.footnote}>Target {target} toko/hari{eventTitles.length ? ` (event: ${eventTitles.join(", ")})` : ""}.</Text>
     </>
   );
 }

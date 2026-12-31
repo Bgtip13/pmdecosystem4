@@ -1,3 +1,4 @@
+import { useSetujuiPiutang } from "../../lib/setujuiPiutang";
 import GlobalHeader from "../../components/GlobalHeader";
 import { tgl, tglJam } from "../../../convex/lib/tgl";
 import IOSSpinner from "../../components/IOSSpinner";
@@ -33,7 +34,7 @@ export default function SpkDetail() {
   const nav = useDetailSeq(`/spk-detail/${id}`);
   const viewer = useQuery(api.users.viewer) as any;
   const data = useQuery(api.piutang.getTaskDetail, { taskId: id as any }) as any;
-  const closeTask = useMutation(api.piutang.supervisorCloseTask);
+  const closeTask = useSetujuiPiutang();
   const reopenTask = useMutation(api.piutang.supervisorReopenTask);
 
   const [note, setNote] = useState("");
@@ -143,6 +144,7 @@ export default function SpkDetail() {
           <Row label="Sudah Dibayar (Cicil)" value={rupiah(t.cicil)} />
           <Row label="Retur" value={rupiah(t.retur)} />
           <Row label="Usia" value={t.usia != null ? t.usia + " hari" : "-"} />
+          {(t as any).janjiSebelumnya > 0 ? <Row label="Janji bayar sebelumnya" value={`${(t as any).janjiSebelumnya}×`} /> : null}
         </View>
 
         {/* Catatan */}

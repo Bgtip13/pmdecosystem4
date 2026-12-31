@@ -1,3 +1,6 @@
+import { AkuntingHome, HrHome, PpicHome } from "../components/home/RoleHome.web";
+import BarPerbarui from "../components/home/BarPerbarui";
+import { useSekali } from "../lib/useSekali";
 import { tglHari } from "../../convex/lib/tgl";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -93,6 +96,12 @@ export default function BerandaWeb() {
           <TeleHome viewer={viewer} />
         ) : role === "supervisor" ? (
           <SupervisorHome />
+        ) : role === "akunting" ? (
+          <AkuntingHome />
+        ) : role === "ppic" ? (
+          <PpicHome />
+        ) : role === "hr" ? (
+          <HrHome />
         ) : isOwnerLike(role) ? (
           <OwnerHome />
         ) : (
@@ -100,7 +109,7 @@ export default function BerandaWeb() {
         )}
 
         {/* Piutang semua area (kartu menyembunyikan diri untuk peran yang tidak berhak) */}
-        {role === "supervisor" ? <PiutangCard /> : null}
+        {role !== "akunting" ? <PiutangCard /> : null}
 
       </View>
     </DesktopShell>
@@ -115,7 +124,7 @@ function FieldHome() {
   const range = useMemo(() => todayRangeWIB(), []);
   const ongoing = useQuery(api.visits.getMyOngoing) as any;
   const summary = useQuery(api.visits.todaySummary, {}) as any;
-  const history = useQuery(api.visits.listHistory, { from: range.from, to: range.to }) as any;
+  const history = useSekali(api.visits.listHistory, { from: range.from, to: range.to }) as any;
 
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -216,10 +225,10 @@ function FieldHome() {
 function TeleHome({ viewer }: { viewer: any }) {
   const router = useRouter();
   const range = useMemo(() => todayRangeWIB(), []);
-  const piuFu = useQuery(api.piutang.todayByArea, {}) as any;
-  const ordFu = useQuery(api.orderFollowups.todayByArea, {}) as any;
-  const fuToko = useQuery(api.dashboard.activeStoreMonthly, {}) as any;
-  const history = useQuery(api.visits.listHistory, { from: range.from, to: range.to }) as any;
+  const piuFu = useSekali(api.piutang.todayByArea, {}, 60000) as any;
+  const ordFu = useSekali(api.orderFollowups.todayByArea, {}, 60000) as any;
+  const fuToko = useSekali(api.dashboard.activeStoreMonthly) as any;
+  const history = useSekali(api.visits.listHistory, { from: range.from, to: range.to }) as any;
 
   const area = upper(viewer?.area);
   const piu = ((piuFu ?? []) as any[]).find((r) => upper(r.area) === area);
@@ -302,11 +311,11 @@ function TeleHome({ viewer }: { viewer: any }) {
 // ============================================================================
 function SupervisorHome() {
   const router = useRouter();
-  const ov = useQuery(api.dashboard.supervisorTodayOverview, {}) as any;
-  const exc = useQuery(api.dashboard.todaySpkExceptions, {}) as any;
-  const fuToko = useQuery(api.dashboard.activeStoreMonthly, {}) as any;
-  const stats = useQuery(api.activity.stats, {}) as any;
-  const feed = useQuery(api.activity.feed, { limit: 6 }) as any;
+  const ov = useSekali(api.dashboard.supervisorTodayOverview, {}) as any;
+  const exc = useSekali(api.dashboard.todaySpkExceptions, {}) as any;
+  const fuToko = useSekali(api.dashboard.activeStoreMonthly, {}) as any;
+  const stats = useSekali(api.activity.stats, {}) as any;
+  const feed = useSekali(api.activity.feed, { limit: 6 }) as any;
   const locPending = useQuery(api.locationRequests.listPendingRequests) as any;
   const jadwalPending = useQuery(api.jadwalRequests.pendingCount) as any;
   const pcp = usePcpBulanan(true);
@@ -385,6 +394,7 @@ function SupervisorHome() {
 
   return (
     <View style={s.stack}>
+      <BarPerbarui />
       <View style={s.kpiRow}>
         <Kpi
           icon="list" tone="violet" label="Aktivitas tim hari ini"
@@ -509,8 +519,8 @@ function OwnerHome() {
   const router = useRouter();
   const bulanan = usePcpBulanan(true);
   const mingguan = usePcpMingguan(true);
-  const tim = useQuery(api.visits.monthlyKpi, {}) as any;
-  const fuToko = useQuery(api.dashboard.activeStoreMonthly, {}) as any;
+  const tim = useSekali(api.visits.monthlyKpi) as any;
+  const fuToko = useSekali(api.dashboard.activeStoreMonthly) as any;
 
   const totals = pcpTotals(bulanan.data?.rows);
   const areas = pcpAreas(bulanan.data?.rows);

@@ -65,19 +65,12 @@ function Login() {
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      {/* Dekorasi */}
-      <View style={[styles.deco, styles.decoBig]} />
-      <View style={[styles.deco, styles.decoSmall]} />
-
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <BrandMark size={132} style={{ alignSelf: "center" }} />
+        <BrandMark size={96} style={{ alignSelf: "center" }} />
 
         <View style={styles.headWrap}>
           <Text style={styles.title}>PMD Ecosystem</Text>
           <Text style={styles.subtitle}>Prima Mandiri Distribusi</Text>
-          <View style={styles.pill}>
-            <Text style={styles.pillText}>Aplikasi Internal • CV Prima Mandiri Distribusi</Text>
-          </View>
         </View>
 
         <View style={styles.card}>
@@ -195,7 +188,7 @@ const createStyles = (C: Colors) => StyleSheet.create({
   decoBig: { width: 320, height: 320, top: -130, right: -120 },
   decoSmall: { width: 200, height: 200, bottom: -80, left: -90 },
 
-  body: { flexGrow: 1, justifyContent: "center", padding: 28, paddingVertical: 60 },
+  body: { flexGrow: 1, justifyContent: "center", padding: 24, paddingVertical: 32 },
   logo: { width: 132, height: 132, alignSelf: "center" },
   logoSmall: { width: 88, height: 88, alignSelf: "center", marginBottom: 6 },
 

@@ -110,7 +110,7 @@ export function MenuPopup({
   const tileW = Math.min(POPUP_TILE_W, Math.floor((cardW - chrome - TILE_GAP * (cols - 1)) / cols));
   const left = Math.max(12, Math.min(anchorX - cardW / 2, sw - cardW - 12));
   const caretLeft = Math.max(18, Math.min(anchorX - left - 7, cardW - 32));
-  const maxH = Math.max(160, sh - bottom - 120);
+  const maxH = Math.max(160, sh - bottom - 180); // sisakan ruang judul popup & status bar
 
   return (
     <View style={s.overlay} pointerEvents="box-none">
@@ -121,7 +121,7 @@ export function MenuPopup({
         {sections.length === 0 ? (
           <Text style={s.empty}>Akun Anda belum memiliki menu di sini.</Text>
         ) : (
-          <ScrollView style={{ flexGrow: 0, maxHeight: maxH }} showsVerticalScrollIndicator={false} bounces={false}>
+          <ScrollView style={{ flexGrow: 0, maxHeight: maxH }} contentContainerStyle={{ paddingBottom: 14 }} persistentScrollbar bounces={false}>
             <MenuSections sections={sections} badges={badges} onPress={onSelect} tileWidth={tileW} />
           </ScrollView>
         )}
@@ -135,8 +135,7 @@ const createStyles = (C: Colors) => StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", gap: TILE_GAP },
   tile: {
     alignItems: "center", gap: 8, paddingVertical: 12, paddingHorizontal: 4, borderRadius: 18,
-    backgroundColor: C.surface,
-    shadowColor: "#101828", shadowOpacity: 0.07, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 2,
+    backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
   },
   tileIkon: { width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center" },
   tileLabel: { fontSize: 11.5, fontWeight: "700", color: C.ink, textAlign: "center", lineHeight: 15 },

@@ -147,8 +147,12 @@ export default defineSchema({
   }).index("by_status", ["status"]).index("by_store", ["storeId"]),
 
   // ===== PIUTANG HARIAN (SPK TELEMARKETING) =====
+  sinkron_log: defineTable({
+    jenis: v.string(), pesan: v.string(), gagal: v.boolean(), oleh: v.string(), at: v.number(),
+  }).index("by_jenis", ["jenis", "at"]),
+
   piutang_tasks: defineTable({
-    area: AREA,
+    area: v.union(v.literal("SOLO"), v.literal("DIY"), v.literal("SEMARANG"), v.literal("TAB")),
     storeName: v.string(),
     faktur: v.optional(v.string()),
     tanggal: v.optional(v.string()),
@@ -157,6 +161,7 @@ export default defineSchema({
     cicil: v.optional(v.number()),
     retur: v.optional(v.number()),
     usia: v.optional(v.number()),
+    janjiSebelumnya: v.optional(v.number()),
     day: v.string(),
     status: v.union(v.literal("pending"), v.literal("done")),
     // ← FASE 1: OPEN (status pending) · INPG (status pending) · CLSD (status done → riwayat) · VOID (status done, dibatalkan supervisor)
@@ -175,6 +180,7 @@ export default defineSchema({
     createdAt: v.number(),
     updatedAt: v.optional(v.number()),
   })
+    .index("by_hasil", ["hasil"])
     .index("by_area_status", ["area", "status"])
     .index("by_status", ["status"])
     .index("by_day", ["day"])
@@ -735,6 +741,7 @@ export default defineSchema({
   }).index("by_toko_bulan", ["tokoKey", "bulan"]).index("by_bulan_gen", ["bulan", "gen"]),
   order_belajar: defineTable({ frasa: v.string(), barang: v.string(), n: v.number() }).index("by_frasa", ["frasa", "barang"]),
   order_crm: defineTable({
+    riwayat: v.optional(v.array(v.object({ oleh: v.string(), at: v.number(), ubah: v.string() }))),
     tokoKey: v.string(), toko: v.string(), area: v.string(), tanggal: v.string(), pesan: v.string(),
     items: v.array(v.object({ tambahan: v.optional(v.boolean()), ket: v.optional(v.string()), barang: v.string(), qty: v.number(), qtyAwal: v.optional(v.number()), harga: v.optional(v.number()), estimasi: v.optional(v.boolean()), ada: v.optional(v.number()), raw: v.optional(v.string()), mix: v.optional(v.boolean()),
       alasan: v.optional(v.string()), catatan: v.optional(v.string()), alasanOleh: v.optional(v.string()), alasanAt: v.optional(v.number()) })),

@@ -510,23 +510,23 @@ export default function JadwalList() {
         ) : null}
       </GlobalHeader>
 
-      <View style={styles.statRow}>
-        <Stat label="TOTAL" value={total} />
-        <Stat label="SELESAI" value={done} color={C.status.success.fg} />
-        <Stat label="BERJALAN" value={ongoing} color={C.status.warning.fg} />
-        <Stat label="BELUM" value={planned} color={C.status.info.fg} />
-      </View>
-
-      <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
+      {/* Ringkasan: angka, progres, dan target minimal dalam satu kartu */}
+      <View style={{ marginHorizontal: 16, marginTop: 12, padding: 14, gap: 10, borderRadius: 18, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface }}>
+        <View style={{ flexDirection: "row" }}>
+          {([["Total", total, C.ink], ["Selesai", done, C.status.success.fg], ["Berjalan", ongoing, C.status.warning.fg], ["Belum", planned, C.status.info.fg]] as const).map(([label, n, warna], i) => (
+            <View key={label} style={{ flex: 1, alignItems: "center", borderLeftWidth: i ? 1 : 0, borderColor: C.border }}>
+              <Text style={[styles.statValue, { color: warna }]}>{n}</Text>
+              <Text style={{ fontSize: 11, fontWeight: "700", color: C.inkMuted }}>{label}</Text>
+            </View>
+          ))}
+        </View>
         <View style={styles.progressTrack}>
           <View style={[styles.progressFill, { width: (`${persen}%`) as any }]} />
         </View>
-        <Text style={[styles.minHint, kurang > 0 && total > 0 ? null : { color: C.inkMuted }]}>
-          {total === 0
-            ? `Belum ada toko terjadwal. Minimal ${minHari} toko/hari.`
-            : kurang > 0
-              ? `${total} toko pada tanggal ini — kurang ${kurang} dari minimal ${minHari} toko/hari.`
-              : `${total} toko pada tanggal ini — sudah memenuhi minimal ${minHari} toko/hari.`}
+        <Text style={{ fontSize: 12, textAlign: "center", color: total > 0 && kurang > 0 ? C.status.warning.fg : C.inkMuted }}>
+          {total === 0 ? `Belum ada toko terjadwal. Minimal ${minHari} toko/hari.`
+            : kurang > 0 ? `Kurang ${kurang} toko dari minimal ${minHari} per hari.`
+            : `Sudah memenuhi minimal ${minHari} toko per hari.`}
         </Text>
       </View>
 
@@ -742,7 +742,7 @@ const createStyles = (C: Colors) => StyleSheet.create({
   autoBtnText: { fontSize: 12.5, fontWeight: "800", color: C.status.success.fg },
 
   // ===== kartu =====
-  card: { flexDirection: "row", alignItems: "center", backgroundColor: C.surface, borderRadius: R.lg, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: C.border, borderLeftWidth: 4 },
+  card: { flexDirection: "row", alignItems: "center", backgroundColor: C.surface, borderRadius: 18, padding: 14, marginBottom: 10, borderWidth: 1, borderColor: C.border, borderLeftWidth: 4 },
   cardTop: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   storeName: { flex: 1, fontSize: 15, fontWeight: "800", color: C.ink },
   spkNo: { fontSize: 10.5, fontWeight: "700", color: C.inkFaint, marginTop: 3 },

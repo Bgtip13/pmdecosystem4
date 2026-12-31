@@ -180,7 +180,7 @@ export const getVisit = query({
 export const finishVisit = mutation({
   args: {
     visitId: v.id("visits"),
-    lat: v.number(), lng: v.number(),
+    lat: v.optional(v.number()), lng: v.optional(v.number()),
     mock: v.optional(v.boolean()),
     metWith: v.optional(MET_WITH),
     paid: v.optional(v.boolean()),

@@ -1,3 +1,5 @@
+import BannerJadwal from "../../components/BannerJadwal";
+import { useSetujuiPiutang } from "../../lib/setujuiPiutang";
 import { tgl } from "../../../convex/lib/tgl";
 import IOSSpinner from "../../components/IOSSpinner";
 import { useState } from "react";
@@ -66,7 +68,7 @@ export default function SpkAdminWeb() {
   const piu = useQuery(api.piutang.listActive, bolehLihat ? (areaArg as any) : "skip") as any;
   const ord = useQuery(api.orderFollowups.listActive, bolehLihat ? (areaArg as any) : "skip") as any;
 
-  const closePiutang = useMutation(api.piutang.supervisorCloseTask);
+  const closePiutang = useSetujuiPiutang();
   const closeOrder = useMutation(api.orderFollowups.supervisorCloseTask);
   const voidPiutangMany = useMutation(api.piutang.supervisorVoidMany);
   const voidOrderMany = useMutation(api.orderFollowups.supervisorVoidMany);
@@ -83,6 +85,7 @@ export default function SpkAdminWeb() {
   if (!bolehLihat) {
     return (
       <DesktopShell active="spk" title="SPK" subtitle="Menu kerja kamu">
+        <BannerJadwal />
         <Panel icon="clipboard" title="SPK Sales hanya tersedia di aplikasi HP">
           <Text style={sty.muted}>
             Layar SPK Sales (check-in toko, isi SPK, foto) dirancang untuk dipakai di HP saat di lapangan.
@@ -395,7 +398,7 @@ export default function SpkAdminWeb() {
               const bisa = bisaDipilih(r);
 
               const ringkas = isP
-                ? `${rupiah(t.piutang ?? t.total)}${t.usia != null ? ` • ${t.usia} hari` : ""}${t.tanggal ? ` • tagihan ${tanggal(t.tanggal)}` : ""}`
+                ? `${rupiah(t.piutang ?? t.total)}${t.usia != null ? ` • ${t.usia} hari` : ""}${t.janjiSebelumnya > 0 ? ` • sudah ${t.janjiSebelumnya}× janji` : ""}${t.tanggal ? ` • tagihan ${tanggal(t.tanggal)}` : ""}`
                 : (t.orderDetail?.ordered ?? t.ordered)
                   ? `Order ${(t.orderDetail?.jumlahProduk ?? (t.orderItems ?? []).length) || 0} produk${t.orderDetail?.totalQty ? ` • ${t.orderDetail.totalQty} pcs` : ""}`
                   : `Tidak order${t.visitReason ? ` • ${REASON_LABEL[t.visitReason] ?? t.visitReason}` : ""}`;

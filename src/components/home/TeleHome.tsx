@@ -1,8 +1,10 @@
+import BarPerbarui from "./BarPerbarui";
+import { useSekali } from "../../lib/useSekali";
+import { jadwalLostOrder } from "../../../convex/lib/jadwalAR";
 import { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 import { Text } from "../AppText";
 import { useRouter } from "expo-router";
-import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import {
   Card,
@@ -25,10 +27,10 @@ export default function TeleHome({ viewer }: { viewer: any }) {
   const st = useStyles(createSt);
   const router = useRouter();
   const range = useMemo(() => todayRangeWIB(), []);
-  const piuFu = useQuery(api.piutang.todayByArea, {}) as any;
-  const ordFu = useQuery(api.orderFollowups.todayByArea, {}) as any;
-  const fuToko = useQuery(api.dashboard.activeStoreMonthly, {}) as any;
-  const history = useQuery(api.visits.listHistory, { from: range.from, to: range.to }) as any;
+  const piuFu = useSekali(api.piutang.todayByArea, {}, 60000) as any;
+  const ordFu = useSekali(api.orderFollowups.todayByArea, {}, 60000) as any;
+  const fuToko = useSekali(api.dashboard.activeStoreMonthly) as any;
+  const history = useSekali(api.visits.listHistory, { from: range.from, to: range.to }) as any;
 
   const area = String(viewer?.area ?? "").trim().toUpperCase();
   const piu = ((piuFu ?? []) as any[]).find((r) => String(r.area ?? "").trim().toUpperCase() === area);
@@ -43,6 +45,7 @@ export default function TeleHome({ viewer }: { viewer: any }) {
   const done = piuDone + ordDone;
   const total = pending + done;
   const pct = total > 0 ? (done / total) * 100 : 100;
+  const libur = jadwalLostOrder(area);
   const loading = piuFu === undefined || ordFu === undefined;
   const allDone = !loading && pending === 0;
   const color = allDone ? C.status.success.fg : C.status.warning.fg;
@@ -51,6 +54,7 @@ export default function TeleHome({ viewer }: { viewer: any }) {
 
   return (
     <>
+      <BarPerbarui />
       <Card>
         <View style={st.rowBetween}>
           <CardLabel>FOLLOW-UP HARI INI{area ? ` • ${area}` : ""}</CardLabel>
@@ -85,7 +89,7 @@ export default function TeleHome({ viewer }: { viewer: any }) {
                 <Text style={st.splitSub}>{piuDone} selesai</Text>
               </View>
               <View style={st.splitBox}>
-                <Text style={st.splitLabel}>SPK SALES H+1</Text>
+                <Text style={st.splitLabel}>ORDERAN</Text>
                 <Text style={[st.splitValue, { color: ordPending > 0 ? C.role.telemarketing : C.status.success.fg }]}>
                   {ordPending}
                 </Text>
@@ -93,44 +97,14 @@ export default function TeleHome({ viewer }: { viewer: any }) {
               </View>
             </View>
 
+            {libur ? <Text style={st.helper}>Hari ini jadwal Lost Order. AR Follow-Up area ini bebas.</Text> : null}
             <PrimaryButton
-              label={allDone ? "Buka AR Follow-Up" : "Kerjakan tugas"}
+              label={libur ? "Kerjakan Lost Order" : allDone ? "Buka AR Follow-Up" : "Kerjakan AR Follow-Up"}
               icon="clipboard"
-              tone={allDone ? C.inkSoft : C.primary}
-              onPress={() => router.push("/spk?sec=admin" as any)}
+              tone={!libur && allDone ? C.inkSoft : C.primary}
+              onPress={() => router.push((libur ? "/spk-orderan" : "/spk?sec=admin") as any)}
             />
           </>
-        )}
-      </Card>
-
-      <QuickActions
-        items={[
-          { icon: "clipboard", label: "AR Follow-Up", color: C.role.telemarketing, bg: C.chip.warning.bg, to: "/spk?sec=admin" },
-          { icon: "store", label: "Kelola Toko", color: C.chip.info.fg, bg: C.chip.info.bg, to: "/kelola-toko" },
-          { icon: "calendar", label: "Riwayat", color: C.chip.purple.fg, bg: C.chip.purple.bg, to: "/riwayat" },
-          { icon: "store", label: "FU Toko", color: C.chip.success.fg, bg: C.chip.success.bg, to: "/toko-aktif" },
-          { icon: "star", label: "Nilai saya", color: C.chip.purple.fg, bg: C.chip.purple.bg, to: "/penilaian" },
-        ]}
-      />
-
-      <SectionHeader title="Kunjungan area hari ini" actionLabel="Lihat semua" onAction={() => router.push("/riwayat" as any)} />
-      <Card>
-        {history === undefined ? (
-          <Skeleton lines={3} />
-        ) : visits.length === 0 ? (
-          <Empty text={`Belum ada kunjungan sales di area ${area || "ini"} hari ini.`} />
-        ) : (
-          visits.map((it: any, i: number) => (
-            <View key={String(it.visit?._id ?? i)} style={[st.visitRow, i === 0 && { borderTopWidth: 0, paddingTop: 2 }]}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={st.visitName} numberOfLines={1}>{it.store?.name ?? "Toko"}</Text>
-                <Text style={st.visitSub} numberOfLines={1}>
-                  {it.salesName || "–"} • {fmtTime(it.visit?.checkoutAt ?? it.visit?.checkinAt)}
-                </Text>
-              </View>
-              <Text style={st.visitTime}>{fmtTime(it.visit?.checkinAt)}</Text>
-            </View>
-          ))
         )}
       </Card>
 
@@ -171,9 +145,36 @@ export default function TeleHome({ viewer }: { viewer: any }) {
         )}
       </Card>
 
-      <Text style={st.footnote}>
-        Piutang dan SPK Sales H+1 dihitung per tugas unik hari ini, bukan per baris yang muncul ulang.
-      </Text>
+      <SectionHeader title="Kunjungan area hari ini" actionLabel="Lihat semua" onAction={() => router.push("/riwayat" as any)} />
+      <Card>
+        {history === undefined ? (
+          <Skeleton lines={3} />
+        ) : visits.length === 0 ? (
+          <Empty text={`Belum ada kunjungan sales di area ${area || "ini"} hari ini.`} />
+        ) : (
+          visits.map((it: any, i: number) => (
+            <View key={String(it.visit?._id ?? i)} style={[st.visitRow, i === 0 && { borderTopWidth: 0, paddingTop: 2 }]}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={st.visitName} numberOfLines={1}>{it.store?.name ?? "Toko"}</Text>
+                <Text style={st.visitSub} numberOfLines={1}>
+                  {it.salesName || "–"} • {fmtTime(it.visit?.checkoutAt ?? it.visit?.checkinAt)}
+                </Text>
+              </View>
+              <Text style={st.visitTime}>{fmtTime(it.visit?.checkinAt)}</Text>
+            </View>
+          ))
+        )}
+      </Card>
+
+      <SectionHeader title="Pintasan" />
+      <QuickActions
+        items={[
+          { icon: "lost", label: "Lost Order", color: C.role.telemarketing, bg: C.chip.warning.bg, to: "/spk-orderan" },
+          { icon: "cart", label: "Stok & Order", color: C.chip.success.fg, bg: C.chip.success.bg, to: "/crm-order" },
+          { icon: "store", label: "Kelola Toko", color: C.chip.info.fg, bg: C.chip.info.bg, to: "/kelola-toko" },
+          { icon: "star", label: "Nilai saya", color: C.chip.purple.fg, bg: C.chip.purple.bg, to: "/penilaian" },
+        ]}
+      />
     </>
   );
 }

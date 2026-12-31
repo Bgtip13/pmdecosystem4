@@ -1,7 +1,8 @@
+import BarPerbarui from "./BarPerbarui";
+import { useSekali } from "../../lib/useSekali";
 import { StyleSheet, View } from "react-native";
 import { Text } from "../AppText";
 import { useRouter } from "expo-router";
-import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import {
   Card,
@@ -30,8 +31,8 @@ export default function OwnerHome() {
   const router = useRouter();
   const bulanan = usePcpBulanan(true);
   const mingguan = usePcpMingguan(true);
-  const tim = useQuery(api.visits.monthlyKpi, {}) as any;
-  const fuToko = useQuery(api.dashboard.activeStoreMonthly, {}) as any;
+  const tim = useSekali(api.visits.monthlyKpi) as any;
+  const fuToko = useSekali(api.dashboard.activeStoreMonthly) as any;
 
   const totals = pcpTotals(bulanan.data?.rows);
   const areas = pcpAreas(bulanan.data?.rows);
@@ -44,6 +45,7 @@ export default function OwnerHome() {
 
   return (
     <>
+      <BarPerbarui />
       <Card>
         <View style={st.rowBetween}>
           <CardLabel>OMSET BULAN INI • {monthLabel(monthKeyWIB()).toUpperCase()}</CardLabel>
@@ -91,22 +93,9 @@ export default function OwnerHome() {
             ) : null}
 
             <PrimaryButton label="Lihat laporan lengkap" icon="chart" onPress={() => router.push("/laporan" as any)} />
-            <Text style={st.hint}>
-              Omset mingguan memakai rata-rata kiriman (9 kiriman/bulan). Angka per minggu ada di PCP
-              Mingguan.
-            </Text>
           </>
         )}
       </Card>
-
-      <QuickActions
-        items={[
-          { icon: "chart", label: "Laporan", color: C.chip.success.fg, bg: C.chip.success.bg, to: "/laporan" },
-          { icon: "store", label: "Kelola Toko", color: C.chip.info.fg, bg: C.chip.info.bg, to: "/kelola-toko" },
-          { icon: "star", label: "Rapor sales", color: C.chip.purple.fg, bg: C.chip.purple.bg, to: "/spv-penilaian" },
-          { icon: "calendar", label: "PCP mingguan", color: C.chip.info.fg, bg: C.chip.info.bg, to: "/laporan-pcp-mingguan" },
-        ]}
-      />
 
       <SectionHeader title="Pencapaian per area" actionLabel="Detail" onAction={() => router.push("/laporan-pcp" as any)} />
       <Card>
@@ -176,10 +165,16 @@ export default function OwnerHome() {
         )}
       </Card>
 
-      <Text style={st.footnote}>
-        Angka omset bersumber dari Sheet PCP dan diperbarui otomatis setiap 5 menit. Buka Laporan untuk
-        rincian per SDM dan target toko.
-      </Text>
+      <SectionHeader title="Pintasan" />
+      <QuickActions
+        items={[
+          { icon: "bill", label: "Piutang", color: C.primary, bg: C.chip.danger.bg, to: "/piutang-semua" },
+          { icon: "chart", label: "PCP mingguan", color: C.chip.success.fg, bg: C.chip.success.bg, to: "/laporan-pcp-mingguan" },
+          { icon: "cart", label: "Stok & Order", color: C.chip.info.fg, bg: C.chip.info.bg, to: "/crm-order" },
+          { icon: "star", label: "Rapor sales", color: C.chip.purple.fg, bg: C.chip.purple.bg, to: "/spv-penilaian" },
+        ]}
+      />
+      <Text style={st.footnote}>Omset dari Sheet PCP. Angka mingguan memakai rata-rata 9 kiriman per bulan.</Text>
     </>
   );
 }

@@ -14,11 +14,11 @@ import {
   cancelLegacyReminders,
 } from "../lib/notif";
 import AppIcon from "./AppIcon";
-import { Moon, Sun } from "lucide-react-native";
+import { useFavorit } from "../lib/favorit";
 import { MenuPopup } from "./MenuTiles";
 import { POPUP_TABS, POPUP_TITLE, sectionsForTab } from "../lib/mobileMenus";
 import type { MobileMenuItem } from "../lib/mobileMenus";
-import { useColors, useStyles, useTheme } from "../lib/themeContext";
+import { useColors, useStyles } from "../lib/themeContext";
 import type { Colors } from "../lib/colors";
 
 export default function TabBar({ active }: { active: string }) {
@@ -34,6 +34,11 @@ export default function TabBar({ active }: { active: string }) {
 
   const role = viewer?.role;
   const isSuper = role === "supervisor";
+  const semuaMenu: MobileMenuItem[] = role
+    ? (POPUP_TABS as any as string[]).flatMap((t) => sectionsForTab(t as any, C, role)).flatMap((x: any) => x.items)
+      .filter((it: MobileMenuItem) => !it.to.startsWith("http") && !["/beranda", "/akun", "/spk"].includes(it.to))
+    : [];
+  const { favorit, sedang } = useFavorit(isSuper ? undefined : viewer?._id, semuaMenu, semuaMenu.find((it) => it.to === "/crm-order"));
   // Badge SPK: hanya telemarketing & supervisor
   const withSpkBadge = role === "telemarketing" || role === "supervisor";
 
@@ -145,8 +150,8 @@ export default function TabBar({ active }: { active: string }) {
 
   // Susunan tab: Dashboard selalu di tengah. Selain supervisor, slot SPV diisi tombol Tampilan.
   const TABS: any[] = [
-    { key: "spk", label: "SPK", icon: "clipboard", color: "#3985F7" },
     isSuper ? { key: "spv", label: "SPV", icon: "shield", color: "#9164E8" } : { key: "tema" },
+    { key: "spk", label: "SPK", icon: "clipboard", color: "#3985F7" },
     { key: "beranda", label: "Dashboard", icon: "home", color: "#F04452" },
     { key: "laporan", label: "Laporan", icon: "chart", color: "#12A995" },
     { key: "akun", label: "Akun", icon: "user", color: "#E9A23B" },
@@ -201,7 +206,9 @@ export default function TabBar({ active }: { active: string }) {
         onLayout={(e) => setBarH(e.nativeEvent.layout.height)}
       >
         {TABS.map((t) => {
-          if (t.key === "tema") return role ? <TombolTema key="tema" /> : <View key="tema" style={styles.item} />;
+          if (t.key === "tema") return favorit
+            ? <ItemNav key="favorit" label={favorit.label} icon={favorit.icon} on={!menuTab && sedang} badge={0} onPress={() => onSelect(favorit)} />
+            : <View key="tema" style={styles.item} />;
           const on = menuTab ? menuTab === t.key : active === t.key;
           return (
             <ItemNav
@@ -258,21 +265,6 @@ function ItemNav({ label, icon, on, badge, onPress, onLayout, tengah }: any) {
   );
 }
 
-// Ketuk untuk berganti: Terang → Otomatis → Gelap.
-function TombolTema() {
-  const C = useColors();
-  const styles = useStyles(createStyles);
-  const { pref, setPref } = useTheme();
-  const [label, berikut] = pref === "terang" ? ["Terang", "otomatis"] as const : pref === "otomatis" ? ["Otomatis", "gelap"] as const : ["Gelap", "terang"] as const;
-  return (
-    <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Tampilan ${label}, ketuk untuk ganti`} style={styles.item} onPress={() => setPref(berikut)}>
-      {pref === "otomatis"
-        ? <View style={styles.auto}><Text style={styles.autoHuruf}>A</Text></View>
-        : pref === "terang" ? <Sun size={22} color={C.inkMuted} /> : <Moon size={22} color={C.inkMuted} />}
-      <Text numberOfLines={1} style={styles.label}>{label}</Text>
-    </TouchableOpacity>
-  );
-}
 
 // ===== Tombol Chat untuk HEADER layar (pengganti tab Chat) =====
 // Pakai di header mana pun:  <ChatHeaderButton />

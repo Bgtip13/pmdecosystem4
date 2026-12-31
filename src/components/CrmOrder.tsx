@@ -151,13 +151,13 @@ export default function CrmOrder({ gulirKe }: { gulirKe?: (node: any) => void })
   const hapusBaris = (n: number) => { setBaris((a) => a.filter((_, i) => i !== n)); setVarian(null); };
   return (
     <View style={[s.wrap, lebar && { maxWidth: 1200 }]}>
-      <View style={s.row}>
-        {tombol("Ringkasan", () => setTab("ringkas"), tab === "ringkas")}
-        {tombol("Cek order", () => setTab("cek"), tab === "cek")}
-        {tombol("Pending & Reminder", () => setTab("reminder"), tab === "reminder")}
-        {isSuper && tombol("Revisi", () => setTab("revisi"), tab === "revisi")}
-        {isSuper && tombol("Laporan", () => setTab("laporan"), tab === "laporan")}
-        {isSuper && tombol("Input", () => setTab("input"), tab === "input")}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4, padding: 4, borderRadius: 16, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface }}>
+        {([["ringkas", "Ringkasan"], ["cek", "Cek order"], ["reminder", "Pending"], ...(isSuper ? [["revisi", "Revisi"], ["laporan", "Laporan"], ["input", "Input"]] : [])] as const).map(([k, label]) => (
+          <TouchableOpacity key={k} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} onPress={() => setTab(k as any)}
+            style={{ flexGrow: 1, flexBasis: lebar ? 0 : "30%", minHeight: 42, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: tab === k ? C.primary : "transparent" }}>
+            <Text style={{ fontSize: 12.5, fontWeight: "800", color: tab === k ? C.onPrimary : C.inkMuted }}>{label}</Text>
+          </TouchableOpacity>
+        ))}
       </View>
       {!!info && <Text style={teks}>{info}</Text>}
 
@@ -217,7 +217,7 @@ export default function CrmOrder({ gulirKe }: { gulirKe?: (node: any) => void })
         </View>
       </View>}
 
-      {(tab === "cek" || tab === "reminder" || tab === "revisi") ? <CrmDaftar key={tab} mode={tab} bisaIsi={bisaIsi} isSuper={isSuper} />
+      {(tab === "cek" || tab === "reminder" || tab === "revisi") ? <CrmDaftar key={tab} mode={tab} bisaIsi={bisaIsi} isSuper={isSuper} gulirKe={gulirKe} />
         : tab !== "input" && <CrmRekap key={tab} tab={tab} bisaIsi={bisaIsi} isSuper={isSuper} />}
     </View>
   );

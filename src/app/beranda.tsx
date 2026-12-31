@@ -1,3 +1,4 @@
+import { AkuntingHome, HrHome, PpicHome } from "../components/home/RoleHome";
 import { StyleSheet, View } from "react-native";
 import { Text } from "../components/AppText";
 import { useRouter } from "expo-router";
@@ -47,13 +48,19 @@ export default function Beranda() {
         <TeleHome viewer={viewer} />
       ) : viewer.role === "supervisor" ? (
         <SupervisorHome />
-      ) : isOwnerLike(viewer.role) ? (
+      ) : viewer.role === "akunting" ? (
+          <AkuntingHome />
+        ) : viewer.role === "ppic" ? (
+          <PpicHome />
+        ) : viewer.role === "hr" ? (
+          <HrHome />
+        ) : isOwnerLike(viewer.role) ? (
         <OwnerHome />
       ) : (
         <FallbackHome />
       )}
       {/* Piutang semua area (supervisor dan owner/HR/akunting; kartu menyembunyikan diri untuk peran lain) */}
-      {viewer.role === "supervisor" ? <PiutangCard /> : null}
+      {viewer.role !== "akunting" ? <PiutangCard /> : null}
     </HomeScreen>
   );
 }

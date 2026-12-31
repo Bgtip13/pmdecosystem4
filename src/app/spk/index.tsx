@@ -1,3 +1,5 @@
+import BannerJadwal from "../../components/BannerJadwal";
+import { useSetujuiPiutang, useSetujuiPiutangMassal } from "../../lib/setujuiPiutang";
 import Pilih from "../../components/Pilih";
 import { sectionsForTab } from "../../lib/mobileMenus";
 import GlobalHeader, { LencanaArea, TombolHeader } from "../../components/GlobalHeader";
@@ -155,10 +157,10 @@ export default function Spk() {
   const reopenOrder = useMutation(api.orderFollowups.supervisorReopen);
   const editOrderResult = useMutation(api.orderFollowups.supervisorEditResult);
   // ← FASE 1: tutup/setujui (CLSD) — khusus supervisor
-  const closeTask = useMutation(api.piutang.supervisorCloseTask);
+  const closeTask = useSetujuiPiutang();
   const closeOrderTask = useMutation(api.orderFollowups.supervisorCloseTask);
   // ← CLSD massal (bulk select)
-  const closeTaskMany = useMutation(api.piutang.supervisorCloseMany);
+  const closeTaskMany = useSetujuiPiutangMassal();
   const closeOrderTaskMany = useMutation(api.orderFollowups.supervisorCloseMany);
   const closeVisitMany = useMutation(api.visits.supervisorCloseMany);
   // ← VOID (batalkan tugas) — khusus supervisor; dipakai untuk satu kartu maupun pilih banyak
@@ -747,6 +749,11 @@ export default function Spk() {
             {bulk.pilih ? <SelectBox checked={bulk.terpilih.has(g.key) && bisaPilih} /> : null}
             <View style={{ flex: 1, marginRight: 8 }}>
               <Text style={styles.cardName} numberOfLines={2}>{g.storeName}</Text>
+              {ps.length > 0 ? (
+                <Text style={{ fontSize: 17, fontWeight: "900", color: C.ink, marginTop: 2 }}>
+                  {rupiah(ps.reduce((n: number, x: any) => n + (Number(x.piutang ?? x.total) || 0), 0))}
+                </Text>
+              ) : null}
 
               <View style={styles.admBadgeRow}>
                 {ps.length > 0 ? (
@@ -806,6 +813,7 @@ export default function Spk() {
                     </Text>
                     {x.tanggal ? <Text style={styles.admBodyLine}>Tgl tagihan: {tgl(x.tanggal)}</Text> : null}
                     {x.usia != null ? <Text style={styles.admBodyLine}>Usia: {x.usia} hari</Text> : null}
+                    {x.janjiSebelumnya > 0 ? <Text style={[styles.admBodyLine, { color: C.primary, fontWeight: "800" }]}>Sudah {x.janjiSebelumnya}× janji bayar</Text> : null}
 
                     {x.workflowStatus === "INPG" ? (
                       <View style={styles.reviewBox}>
@@ -1185,6 +1193,7 @@ export default function Spk() {
                   <Text style={styles.cardSub2}>
                     {t.total != null ? `Total ${rupiah(t.total)} • Sisa ${rupiah(t.piutang)}` : `Sisa ${rupiah(t.piutang)}`}
                     {t.usia != null ? ` • usia ${t.usia} hari` : ""}
+                    {t.janjiSebelumnya > 0 ? ` • sudah ${t.janjiSebelumnya}× janji` : ""}
                   </Text>
                 ) : null}
                 {t.notes ? <Text style={styles.cardSub} numberOfLines={2}>{t.notes}</Text> : null}
@@ -1525,19 +1534,18 @@ export default function Spk() {
     setShowCal(false);
   };
 
-    // ===== Filter area (supervisor) — dipakai di Sales, Admin, Riwayat Follow-up =====
-  const AreaChipRow = (
-    <View style={[styles.chipRow, { paddingHorizontal: 16, marginTop: 6 }]}>
-      {["ALL", "SOLO", "DIY", "SEMARANG"].map((a) => {
-        const on = areaChip === a;
-        return (
-          <TouchableOpacity key={a} style={[styles.chip, on && styles.chipActive]} onPress={() => setAreaChip(a)}>
-            <Text style={[styles.chipText, on && styles.chipTextActive]}>{a === "ALL" ? "Semua" : a}</Text>
-          </TouchableOpacity>
-        );
-      })}
+    const segmen = (opsi: [string, string][], nilai: string, pilih: (k: any) => void, style?: any) => (
+    <View style={[{ flexDirection: "row", gap: 4, padding: 4, borderRadius: 14, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface }, style]}>
+      {opsi.map(([k, label]) => (
+        <TouchableOpacity key={k} accessibilityRole="tab" accessibilityState={{ selected: nilai === k }} onPress={() => pilih(k)} style={{ flex: 1, minHeight: 38, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: nilai === k ? C.primary : "transparent" }}>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 12, fontWeight: "800", color: nilai === k ? C.onPrimary : C.inkMuted }}>{label}</Text>
+        </TouchableOpacity>
+      ))}
     </View>
   );
+
+  // ===== Filter area (supervisor) — dipakai di Sales, Admin, Riwayat Follow-up =====
+  const AreaChipRow = segmen([["ALL", "Semua"], ["SOLO", "SOLO"], ["DIY", "DIY"], ["SEMARANG", "SEMARANG"]], areaChip, setAreaChip, { marginHorizontal: 16, marginTop: 10 });
 
   // ===== Navigasi tanggal (Riwayat Follow-up & Riwayat Kunjungan) =====
   const dateNav = (
@@ -1634,6 +1642,7 @@ export default function Spk() {
 
 
       <View style={{ flex: 1 }}>
+        <BannerJadwal />
         {!hubOpen && showAreaFilter ? AreaChipRow : null}
         {/* ================= HUB MENU ================= */}
         {hubOpen ? (
@@ -1711,20 +1720,7 @@ export default function Spk() {
             ListHeaderComponent={
               <>
                 <SearchBar value={adminQ} onChangeText={(t) => { setAdminQ(t); bulk.reset(); }} placeholder="Cari toko" style={{ marginBottom: 4 }} />
-                <View style={styles.chipRow}>
-                  {([["all", `Semua (${adminCards})`], ["piutang", `Piutang (${cardPiutang})`], ["order", `Orderan (${cardOrder})`]] as any[]).map(([k, l]) => {
-                    const on = adminFilter === k;
-                    return (
-                      <TouchableOpacity
-                        key={k}
-                        style={[styles.chip, on && styles.chipActive]}
-                        onPress={() => { if (!bulk.pilih) { setAdminFilter(k); bulk.reset(); } }}
-                      >
-                        <Text style={[styles.chipText, on && styles.chipTextActive]}>{l}</Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
+                {segmen([["all", `Semua (${adminCards})`], ["piutang", `Piutang (${cardPiutang})`], ["order", `Orderan (${cardOrder})`]], adminFilter, (k) => { if (!bulk.pilih) { setAdminFilter(k); bulk.reset(); } }, { marginTop: 4 })}
 
                 {adminCount > 0 ? (
                   <View style={styles.alertBanner}>
@@ -1751,7 +1747,7 @@ export default function Spk() {
                 ) : null}
               </>
             }
-            ListEmptyComponent={emptyBox("Tidak ada tugas hari ini", isSuper ? "Tekan ikon ⟳ di header untuk menarik data terbaru." : undefined)}
+            ListEmptyComponent={emptyBox("Tidak ada tugas hari ini", isSuper ? "Daftar terisi setelah piutang disinkron hari ini (menu Sinkronisasi)." : undefined)}
           />
         ) : effSec === "done" ? (
           /* ================= RIWAYAT FOLLOW-UP ================= */
@@ -2235,7 +2231,7 @@ const createStyles = (C: Colors) => StyleSheet.create({
   areaChipText: { fontSize: 10, fontWeight: "800" },
 
   // ===== Kartu AR Follow-Up =====
-  admCard: { backgroundColor: C.surface, borderRadius: R.lg, padding: 14, marginBottom: 10, borderWidth: 1, borderColor: C.border, ...SHADOW },
+  admCard: { backgroundColor: C.surface, padding: 14, marginBottom: 10, ...SHADOW, borderRadius: 18, borderWidth: 1, borderColor: C.border },
   admHead: { flexDirection: "row", alignItems: "flex-start" },
   admBadgeRow: { flexDirection: "row", flexWrap: "wrap", marginTop: 7 },
   admBadge: { borderRadius: R.xs, paddingHorizontal: 8, paddingVertical: 3, marginRight: 6, marginBottom: 4, borderWidth: 1 },
@@ -2271,9 +2267,9 @@ const createStyles = (C: Colors) => StyleSheet.create({
   cronNote: { fontSize: 11, color: C.inkMuted, marginTop: 2 },
 
   // ===== Navigasi tanggal =====
-  dateNav: { flexDirection: "row", alignItems: "center", paddingHorizontal: 10, paddingVertical: 8, backgroundColor: C.surface, borderBottomWidth: 1, borderBottomColor: C.divider },
-  dateArrow: { paddingHorizontal: 14, paddingVertical: 4 },
-  dateArrowText: { fontSize: 24, color: C.primary, fontWeight: "800" },
+  dateNav: { flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 16, marginTop: 10, padding: 4, borderRadius: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
+  dateArrow: { width: 44, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: C.primaryTint },
+  dateArrowText: { fontSize: 22, lineHeight: 26, color: C.primary, fontWeight: "800" },
   dateLabel: { fontSize: 15, fontWeight: "800", color: C.ink, textAlign: "center" },
 
   // ===== Chip filter sales =====
@@ -2284,10 +2280,10 @@ const createStyles = (C: Colors) => StyleSheet.create({
   salesChipTextOn: { color: C.onPrimary },
 
   // ===== Riwayat Follow-up =====
-  histCard: { backgroundColor: C.surface, borderRadius: R.lg, padding: 14, marginBottom: 10, borderWidth: 1, borderColor: C.border, ...SHADOW },
-  histStatRow: { flexDirection: "row", marginTop: 10 },
-  histStatBox: { flex: 1, backgroundColor: C.surfaceAlt, borderRadius: R.md, padding: 9, marginRight: 8, borderWidth: 1, borderColor: C.divider },
-  histStatBoxLast: { marginRight: 0 },
+  histCard: { backgroundColor: C.surface, borderRadius: 18, padding: 14, marginBottom: 10, borderWidth: 1, borderColor: C.border, ...SHADOW },
+  histStatRow: { flexDirection: "row", gap: 6, marginTop: 10 },
+  histStatBox: { flex: 1, padding: 10, borderRadius: 12, backgroundColor: C.bg },
+  histStatBoxLast: {},
   histStatLabel: { fontSize: 10, fontWeight: "800", color: C.inkMuted },
   histStatValue: { fontSize: 15, fontWeight: "900", color: C.ink, marginTop: 2 },
   subRow: { marginTop: 12, borderTopWidth: 1, borderTopColor: C.divider, paddingTop: 10 },
@@ -2302,7 +2298,7 @@ const createStyles = (C: Colors) => StyleSheet.create({
   doneBy: { fontSize: 11, color: C.inkMuted, fontWeight: "600", flex: 1 },
 
   // ===== Riwayat Kunjungan =====
-  rvCard: { backgroundColor: C.surface, borderRadius: R.lg, padding: 16, marginBottom: 10, borderWidth: 1, borderColor: C.border, ...SHADOW },
+  rvCard: { backgroundColor: C.surface, borderRadius: 18, padding: 14, marginBottom: 10, borderWidth: 1, borderColor: C.border, ...SHADOW },
   rvMetaLine: { fontSize: 12, color: C.inkMuted, marginTop: 3 },
   rvNameRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap" },
   rvDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.greenAccent, marginRight: 7 },

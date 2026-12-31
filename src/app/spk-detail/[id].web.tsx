@@ -1,3 +1,4 @@
+import { useSetujuiPiutang } from "../../lib/setujuiPiutang";
 import { tgl, tglJam } from "../../../convex/lib/tgl";
 import IOSSpinner from "../../components/IOSSpinner";
 import { useState } from "react";
@@ -36,7 +37,7 @@ export default function SpkDetailWeb() {
   const nav = useDetailSeq(`/spk-detail/${id}`);
   const viewer = useQuery(api.users.viewer) as any;
   const data = useQuery(api.piutang.getTaskDetail, { taskId: id as any }) as any;
-  const closeTask = useMutation(api.piutang.supervisorCloseTask);
+  const closeTask = useSetujuiPiutang();
   const reopenTask = useMutation(api.piutang.supervisorReopenTask);
 
   const [note, setNote] = useState("");
@@ -153,6 +154,7 @@ export default function SpkDetailWeb() {
               <Field label="Sudah dibayar (cicil)" value={rupiah(t.cicil)} />
               <Field label="Retur" value={rupiah(t.retur)} />
               <Field label="Usia piutang" value={t.usia != null ? `${t.usia} hari` : ""} />
+              <Field label="Janji bayar sebelumnya" value={(t as any).janjiSebelumnya > 0 ? `${(t as any).janjiSebelumnya}×` : ""} />
               <Field label="Tanggal data" value={t.tanggal ? tgl(t.tanggal) : ""} />
             </Panel>
 

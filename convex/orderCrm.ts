@@ -1,4 +1,4 @@
-import { internalMutation, mutation, query } from "./_generated/server";
+import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
@@ -8,12 +8,13 @@ import { frasaDari } from "./lib/saranBarang";
 import { ALASAN, alokasi, naikkan, geserHari, hariKirimAkhir, hariIniWIB } from "./lib/orderSupply";
 
 async function boleh(ctx: any, tokoKey?: string) {
-  const a = await akses(ctx);
+  let a = await akses(ctx);
   const userId = await getAuthUserId(ctx);
   const me: any = userId && (await ctx.db.get(userId));
+  // Peran kantor lain melihat semua area; sales & telemarketing wajib punya area.
+  if (!a && me && !["field", "telemarketing"].includes(me.role)) a = { semuaArea: true, area: "" };
   if (!a || !userId || me?.permDenied?.includes(me?.role === "telemarketing" ? "menu:spk-orderan" : "menu:crm-order") || (tokoKey && !a.semuaArea && !tokoKey.startsWith(a.area + "||")))
     throw new Error("Tidak punya akses CRM Orderan.");
-  if (me?.role === "field") throw new Error("Tidak punya akses CRM Orderan.");
   // Telemarketing selalu dibatasi ke areanya sendiri.
   return { ...a, semuaArea: me.role === "telemarketing" ? false : a.semuaArea, userId, role: me.role as string, nama: (me.name ?? "") as string };
 }
@@ -101,7 +102,10 @@ export const harga = query({
 
 export const kamus = query({
   args: {},
-  handler: async (ctx) => { await supervisor(ctx); return kamusBarang(ctx); },
+  handler: async (ctx) => {
+    if (!["supervisor", "telemarketing"].includes((await boleh(ctx)).role)) throw new Error("Tidak punya akses.");
+    return kamusBarang(ctx);
+  },
 });
 
 // Realisasi disimpan di order, dihitung hanya saat order disimpan dan setelah sinkron penjualan.
@@ -112,6 +116,8 @@ async function segarkan(ctx: any, tokoKey: string, hari: number) {
   // Baris (Tambahan) disusun ulang tiap kali; alokasi hanya untuk baris yang benar-benar diorder.
   const orders = semua.filter((o) => !o.batal).map((o) => ({ ...o, asal: o.items, items: o.items.filter((i: any) => !i.tambahan).map(({ qtyAwal, ...i }: any) => ({ ...i, qty: qtyAwal ?? i.qty })) }));
   const sales = await penjualan(ctx, tokoKey, orders.flatMap((o) => [o.tanggal.slice(0, 7), hariKirimAkhir(o.tanggal).slice(0, 7)]));
+  const nama = new Map<string, string>(orders.flatMap((o) => o.items.map((i: any) => [kunciNama(i.barang), i.barang] as [string, string])));
+  for (const s of sales) s.productId = nama.get(kunciNama(s.productId)) ?? s.productId;
   const alok = alokasi(orders, sales);
   for (const o of orders) o.items = o.items.map((i: any, n: number) => ({ ...i, ada: alok.get(`${o._id}#${n}`) ?? 0 }));
   naikkan(orders, sales);
@@ -197,31 +203,51 @@ export const simpan = mutation({
 
 // Edit tanggal & barang order (supervisor). Harga lama dipertahankan bila tanggal dan barang tidak berubah.
 export const ubah = mutation({
-  args: { id: v.id("order_crm"), tanggal: v.string(), items: v.array(v.object({ barang: v.string(), qty: v.number(), ket: v.optional(v.string()) })) },
+  args: { id: v.id("order_crm"), tanggal: v.string(), items: v.array(v.object({ barang: v.string(), qty: v.number(), ket: v.optional(v.string()), asal: v.optional(v.number()), raw: v.optional(v.string()) })) },
   handler: async (ctx, { id, tanggal, items }) => {
     const o = await ctx.db.get(id);
     if (!o) throw new Error("Order tidak ditemukan.");
-    await supervisor(ctx, o.tokoKey);
+    const me = await boleh(ctx, o.tokoKey);
+    if (!["supervisor", "telemarketing"].includes(me.role)) throw new Error("CRM Orderan hanya bisa dilihat.");
+    // Admin boleh ganti nama/varian, ubah qty, dan tambah baris; tidak boleh hapus atau ganti tanggal.
+    if (me.role === "telemarketing") {
+      const ada = new Set(items.map((i) => i.asal));
+      if (tanggal !== o.tanggal || o.items.some((x: any, n: number) => !x.tambahan && !ada.has(n))) throw new Error("Hapus barang dan ganti tanggal hanya untuk supervisor.");
+    }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal) || !items.length || items.some((i) => !i.barang || !(i.qty > 0)))
       throw new Error("Tanggal, barang, dan qty wajib benar.");
     const tetap = tanggal === o.tanggal;
     const sisa = [...o.items];
     const lama = items.map((i) => {
-      const n = tetap ? sisa.findIndex((x) => x.barang === i.barang) : -1;
+      const n = tetap ? sisa.findIndex((x) => x.barang === i.barang && !x.tambahan) : -1;
       return n < 0 ? null : sisa.splice(n, 1)[0];
     });
+    // Catatan perubahan: siapa, kapan, dari apa menjadi apa.
+    const ubahan: string[] = [];
+    for (const i of items) {
+      const x: any = i.asal === undefined ? null : o.items[i.asal];
+      if (!x) ubahan.push(`tambah ${i.barang} (${i.qty})`);
+      else if (x.barang !== i.barang) ubahan.push(`${x.barang} → ${i.barang} (${i.qty})`);
+      else if (x.qty !== i.qty) ubahan.push(`${x.barang}: qty ${x.qty} → ${i.qty}`);
+    }
+    const dipakai = new Set(items.map((i) => i.asal));
+    o.items.forEach((x: any, n: number) => { if (!x.tambahan && !dipakai.has(n)) ubahan.push(`hapus ${x.barang}`); });
     const sales = await penjualan(ctx, o.tokoKey, bulanSekitar(tanggal));
+    const data = items.map(({ asal, raw, ...i }) => i);
     const harga = items.map((i, n) => (lama[n] ? null : hargaToko(sales, o.tokoKey, i.barang, tanggal)));
     const est = await estimasiHarga(ctx, items.filter((_, n) => !lama[n] && harga[n] == null).map((i) => i.barang), tanggal);
-    const baru = items.map((i, n) => {
+    const baru = data.map((i: any, n) => {
       const l = lama[n];
       if (l) return { ...l, qty: i.qty, ket: i.ket, qtyAwal: i.qty === l.qty ? l.qtyAwal : undefined };
-      const asal = o.items.find((x) => x.barang === i.barang);
-      if (asal) i = { ...i, raw: asal.raw, mix: asal.mix } as typeof i;
+      const ind = items[n].asal;
+      const asal: any = ind === undefined ? o.items.find((x) => x.barang === i.barang) : o.items[ind];
+      const raw = asal?.raw ?? items[n].raw;
+      if (raw !== undefined) i = { ...i, raw, mix: asal?.mix };
       const p = harga[n] ?? est.get(i.barang);
       return p == null ? i : { ...i, harga: p, estimasi: harga[n] == null };
     });
-    await ctx.db.patch(id, { tanggal, items: baru });
+    const riwayat = ubahan.length ? [...((o as any).riwayat ?? []), { oleh: me.nama || me.role, at: Date.now(), ubah: ubahan.join("; ").slice(0, 600) }].slice(-20) : (o as any).riwayat;
+    await ctx.db.patch(id, { tanggal, items: baru, riwayat });
     // Hitung ulang realisasi mulai dari tanggal yang paling lama (lama atau baru).
     const awal = tanggal < o.tanggal ? tanggal : o.tanggal;
     const hari = Math.max(31, Math.ceil((Date.parse(hariIniWIB()) - Date.parse(awal)) / 86400000));
@@ -258,6 +284,7 @@ export const daftar = query({
 export const simpanAlasan = mutation({
   args: { isi: v.array(v.object({ id: v.id("order_crm"), n: v.number(), barang: v.string(), alasan: v.string(), catatan: v.string() })) },
   handler: async (ctx, { isi }) => {
+    if (!["supervisor", "telemarketing"].includes((await boleh(ctx)).role)) throw new Error("CRM Orderan hanya bisa dilihat.");
     for (const id of new Set(isi.map((x) => x.id))) {
       const o = await ctx.db.get(id);
       if (!o) throw new Error("Order tidak ditemukan.");
@@ -389,7 +416,7 @@ export const orderToko = query({
 export const rekap = query({
   args: { dari: v.string(), sampai: v.string() },
   handler: async (ctx, { dari, sampai }) => {
-    if ((await boleh(ctx)).role === "telemarketing") throw new Error("Rekap hanya untuk supervisor.");
+    await boleh(ctx);
     const batas = geserHari(sampai, -30);
     return hitung(ctx, dari < batas ? batas : dari, sampai);
   },
@@ -399,6 +426,7 @@ export const rekap = query({
 export const isiAlasan = mutation({
   args: { id: v.id("order_crm"), ns: v.array(v.number()), alasan: v.string(), catatan: v.optional(v.string()) },
   handler: async (ctx, { id, ns, alasan, catatan }) => {
+    if (!["supervisor", "telemarketing"].includes((await boleh(ctx)).role)) throw new Error("CRM Orderan hanya bisa dilihat.");
     const o = await ctx.db.get(id);
     if (!o || ns.some((n) => !o.items[n])) throw new Error("Order tidak ditemukan.");
     const me = await boleh(ctx, o.tokoKey);
@@ -410,5 +438,23 @@ export const isiAlasan = mutation({
     const items = o.items.map((i, x) => ns.includes(x)
       ? { ...i, alasan, catatan: alasan === "Lainnya" ? teks : "", alasanOleh: me.nama, alasanAt: Date.now() } : i);
     await ctx.db.patch(id, { items });
+  },
+});
+
+// Alat cek: npx convex run orderCrm:diagnosa
+export const diagnosa = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const orders = await ctx.db.query("order_crm").withIndex("by_tanggal").order("desc").take(8);
+    return Promise.all(orders.map(async (o) => {
+      const sales = await penjualan(ctx, o.tokoKey, [o.tanggal.slice(0, 7)]);
+      const hariItu = sales.filter((s) => s.date === o.tanggal);
+      return {
+        toko: o.tokoKey, tanggalOrder: o.tanggal,
+        dipesan: o.items.filter((i) => !i.tambahan).map((i) => `${i.barang} x${i.qty} (terealisasi ${i.ada ?? 0})`),
+        tanggalJualTokoIni: [...new Set(sales.map((s) => s.date))].sort().slice(-6),
+        terjualDiTanggalOrder: hariItu.slice(0, 15).map((s) => `${s.productId} x${s.qty}`),
+      };
+    }));
   },
 });

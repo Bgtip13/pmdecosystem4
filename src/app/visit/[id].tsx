@@ -305,10 +305,17 @@ export default function VisitScreen() {
       }
       const selfieId = await uploadOne(selfie!.uri, selfie!.mime);
 
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== "granted") throw new Error("Aktifkan izin lokasi untuk check-out.");
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-      const isMock = !!((pos as any).mocked);
+      // Lokasi opsional: bila tidak tersedia, check-out tetap jalan.
+      let pos: any = null;
+      try {
+        if ((await Location.requestForegroundPermissionsAsync()).status === "granted") {
+          pos = await Promise.race([
+            Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
+            new Promise<null>((r) => setTimeout(() => r(null), 10000)),
+          ]) ?? await Location.getLastKnownPositionAsync();
+        }
+      } catch {}
+      const isMock = !!((pos as any)?.mocked);
 
       const cleanProducts = products.map((p) => p.trim()).filter(Boolean);
 
@@ -321,8 +328,8 @@ export default function VisitScreen() {
         photoBrands: brands.length ? brands : undefined,
         brandPending: !isTutup && stockPhotos.some((p: any) => !p.brands) ? true : undefined,
         visitId: id as any,
-        lat: pos.coords.latitude,
-        lng: pos.coords.longitude,
+        lat: pos?.coords.latitude,
+        lng: pos?.coords.longitude,
         mock: isMock,
         metWith: metWith as any,
         paid: !isTutup && (paid === "Y" || paid === "N") ? true : !isTutup && paid === "T" ? false : undefined,
@@ -411,13 +418,18 @@ export default function VisitScreen() {
       </GlobalHeader>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 140 }} keyboardShouldPersistTaps="handled">
-        <View style={{ flexDirection: "row", gap: 8, marginBottom: 14 }}>
-          {["Check-in & Foto", "Tagihan & Order", "Info & Selesai"].map((nama, i) => (
-            <TouchableOpacity key={nama} style={{ flex: 1 }} disabled={i + 1 > langkah} onPress={() => setStep(i + 1)} accessibilityLabel={`Langkah ${i + 1}: ${nama}`}>
-              <View style={{ height: 5, borderRadius: 3, backgroundColor: i < langkah ? C.primary : C.border2 }} />
-              <Text numberOfLines={1} style={{ fontSize: 11, marginTop: 5, fontWeight: i + 1 === langkah ? "800" : "600", color: i + 1 === langkah ? C.ink : C.inkMuted }}>{i + 1}. {nama}</Text>
-            </TouchableOpacity>
-          ))}
+        <View style={{ flexDirection: "row", marginBottom: 14, paddingVertical: 12, borderRadius: 16, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface }}>
+          {(isTutup ? ["Check-in & Foto"] : ["Check-in & Foto", "Tagihan & Order", "Info & Selesai"]).map((nama, i) => {
+            const aktif = i + 1 === langkah, lewat = i + 1 < langkah;
+            return (
+              <TouchableOpacity key={nama} style={{ flex: 1, alignItems: "center", gap: 5, paddingHorizontal: 4 }} disabled={i + 1 >= langkah} onPress={() => setStep(i + 1)} accessibilityLabel={`Langkah ${i + 1}: ${nama}`}>
+                <View style={{ width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: aktif || lewat ? C.primary : C.border2, backgroundColor: aktif ? C.primary : C.surface }}>
+                  <Text style={{ fontSize: 13, fontWeight: "800", color: aktif ? C.onPrimary : lewat ? C.primary : C.inkMuted }}>{lewat ? "✓" : i + 1}</Text>
+                </View>
+                <Text style={{ fontSize: 11, textAlign: "center", fontWeight: aktif ? "800" : "600", color: aktif ? C.ink : C.inkMuted }}>{nama}</Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
         {langkah === 1 ? (
           <>
@@ -485,6 +497,9 @@ export default function VisitScreen() {
                   <Text style={styles.piutangSub}>
                     Sisa tagihan • Usia {piutangPrev.usia != null ? piutangPrev.usia + " hari" : "-"} • {piutangPrev.area}
                   </Text>
+                  {(piutangPrev.faktur ?? []).map((f: any, n: number) => (
+                    <Text key={n} style={styles.piutangSub2}>{f.faktur} {f.tanggal} • {rupiah(f.piutang)} • {f.usia ?? "-"} hari</Text>
+                  ))}
                   <Text style={styles.piutangHint}>Data dari AR Follow-Up (Google Sheets).</Text>
                 </View>
               ) : (

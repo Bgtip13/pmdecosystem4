@@ -32,13 +32,19 @@ export function laporanSections(C: Colors, role?: string | null): MobileMenuSect
     title: "Aplikasi lain",
     items: EXTERNAL_LINKS.map((e) => ({ key: e.key, label: e.label, icon: e.icon, color: C.chip.info.fg, bg: C.chip.info.bg, to: e.url })),
   };
-  if (role === "ppic") return [lain];
+  const piutang: MobileMenuItem = { key: "piutang-semua", label: "Piutang Semua Area", icon: "wallet", color: C.chip.danger.fg, bg: C.chip.danger.bg, to: "/piutang-semua" };
+  if (role === "ppic") return [{ items: [
+    { key: "pcp", label: "PCP Bulanan", icon: "chart", color: C.chip.warning.fg, bg: C.chip.warning.bg, to: "/laporan-pcp" },
+    { key: "pcp-mingguan", label: "PCP Mingguan", icon: "calendar", color: C.chip.info.fg, bg: C.chip.info.bg, to: "/laporan-pcp-mingguan" },
+    piutang,
+  ] }, lain];
   return [
     {
       items: [
         { key: "pcp", label: "PCP Bulanan", icon: "chart", color: C.chip.warning.fg, bg: C.chip.warning.bg, to: "/laporan-pcp" },
         { key: "pcp-mingguan", label: "PCP Mingguan", icon: "calendar", color: C.chip.info.fg, bg: C.chip.info.bg, to: "/laporan-pcp-mingguan" },
         { key: "dap", label: "Target vs Act", icon: "trend", color: C.chip.success.fg, bg: C.chip.success.bg, to: "/laporan-dap" },
+        piutang,
       ],
     },
     lain,
@@ -69,15 +75,20 @@ export function spvSections(C: Colors, role?: string | null): MobileMenuSection[
 }
 
 export function spkSections(C: Colors, role?: string | null): MobileMenuSection[] {
+  if (role === "ppic") return [{ title: "Tugas", items: [
+    { key: "crm-order", label: "CRM Orderan", icon: "cart", color: C.cyan, bg: C.cyanSoft, to: "/crm-order" },
+    { key: "spk-orderan", label: "Lost Order", icon: "lost", color: C.cyan, bg: C.cyanSoft, to: "/spk-orderan" },
+    { key: "produk", label: "Produk per Toko", icon: "box", color: C.cyan, bg: C.cyanSoft, to: "/laporan-produk" },
+  ] }];
   const owner = isOwnerLike(role);
   const field = role === "field";
   const tele = role === "telemarketing";
   const sup = role === "supervisor";
-  if (!owner && !field && !tele && !sup) return [];
+  if (!owner && !field && !tele && !sup) return role ? [{ title: "Tugas", items: [{ key: "crm-order", label: "CRM Orderan", icon: "cart", color: C.cyan, bg: C.cyanSoft, to: "/crm-order" }] }] : [];
 
   const kerja: MobileMenuItem[] = [];
   if (tele || role === "supervisor") kerja.push({ key: "spk-orderan", label: "Lost Order", icon: "lost", color: C.cyan, bg: C.cyanSoft, to: "/spk-orderan" });
-  if (sup || owner || tele) kerja.push({ key: "crm-order", label: "CRM Orderan", icon: "cart", color: C.cyan, bg: C.cyanSoft, to: "/crm-order" });
+  kerja.push({ key: "crm-order", label: "CRM Orderan", icon: "cart", color: C.cyan, bg: C.cyanSoft, to: "/crm-order" });
   if (!owner && !field) {
     kerja.unshift({ key: "admin", label: "AR Follow-Up", icon: "wallet", color: C.chip.warning.fg, bg: C.chip.warning.bg, to: "/spk?sec=admin", badgeKey: "spkAdmin" });
     kerja.push({ key: "toko", label: "FU Toko", icon: "phone", color: C.chip.danger.fg, bg: C.chip.danger.bg, to: "/toko-aktif", badgeKey: "fuToko" });

@@ -493,6 +493,8 @@ async function jalankan(ctx: any, semua: boolean, force: boolean) {
   for (let i = dari; i <= bulanIni; i++) hasil.push(await syncBulan(ctx, i, tahun, force, palsu));
   // Sesudah penjualan, supaya area toko bisa dicocokkan.
   for (const m of MASTER) hasil.push(await syncMaster(ctx, m));
+  // Selalu hitung ulang realisasi, walau isi sheet tidak berubah.
+  await ctx.scheduler.runAfter(0, internal.orderCrm.segarkanSemua, { hari: 31 });
   return { ok: true, hasil };
 }
 

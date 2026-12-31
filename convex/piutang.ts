@@ -55,58 +55,15 @@ export const manualSync = action({
   handler: async (ctx): Promise<any> => {
     const userId = await getAuthUserId(ctx);
     if (userId === null) throw new Error("Belum login.");
-    const me: any = await ctx.runQuery(api.users.getUserById, { userId });
-    const role = me?.role;
-    if (role !== "supervisor") throw new Error("Hanya supervisor yang bisa sinkron piutang.");
-
-    const { runId } = await ctx.runMutation(internal.piutangSync.startRun, {
-      requestedBy: userId,
-      requestedByRole: "supervisor",
-    });
-
+    // Satu sinkron: tarik Piutang Semua Area (khusus supervisor), lalu susun daftar AR hari ini.
+    const { runId } = await ctx.runMutation(internal.piutangSync.startRun, { requestedBy: userId, requestedByRole: "supervisor" });
     try {
-      const res = await fetch(PIUTANG_JSON_URL);
-      if (!res.ok) throw new Error("Gagal menarik Google Sheets (" + res.status + ").");
-      const json: any = await res.json().catch(() => null);
-      if (!json || json.ok !== true) throw new Error(String(json?.error ?? "Respons sheet PIUTANG tidak valid."));
-
-      const header: any[] = Array.isArray(json.header) ? json.header : [];
-      const rows: any[][] = Array.isArray(json.rows) ? json.rows : [];
-      if (!rows.length) throw new Error("Baris PIUTANG kosong.");
-
-      // Script baru mengirim header terpisah → gabung lagi supaya parser CSV lama tetap jalan
-      const grid = header.length ? [header, ...rows] : rows;
-
-      const csv = grid.map((r) => r.map(escCsv).join(",")).join("\n");
-      const day = dayKeyWIB();
-      const result: any = await ctx.runMutation(internal.piutangSync.importRows, { csv, day });
-
-      await ctx.runMutation(internal.piutangSync.finishRun, {
-        runId,
-        status: "success",
-        importedCount: result?.inserted ?? 0,
-        validCount: result?.total ?? 0,
-        rejectedCount: Math.max(0, rows.length - (result?.inserted ?? 0)),
-      });
-
-      await ctx.runMutation(internal.audit.writeEvent, {
-        actorId: userId,
-        actorName: me?.name ?? "",
-        actorRole: role,
-        action: "piutang.sync",
-        entityType: "piutang_sync_run",
-        entityId: String(runId),
-        summary: `Sinkron piutang manual — ${result?.inserted ?? 0} tugas masuk, ${result?.deleted ?? 0} tugas lama diganti.`,
-        metadata: { day, area: me?.area ?? null },
-      });
-
-      return result;
+      const snap: any = await ctx.runAction(api.piutangAll.sync, {});
+      const r: any = await ctx.runMutation(internal.piutangHarian.susun, {});
+      await ctx.runMutation(internal.piutangSync.finishRun, { runId, status: "success", importedCount: r.inserted, validCount: snap.rows, rejectedCount: 0 });
+      return r;
     } catch (e: any) {
-      await ctx.runMutation(internal.piutangSync.finishRun, {
-        runId,
-        status: "failed",
-        error: e?.message ?? "Gagal.",
-      });
+      await ctx.runMutation(internal.piutangSync.finishRun, { runId, status: "failed", importedCount: 0, validCount: 0, rejectedCount: 0 });
       throw e;
     }
   },
@@ -251,7 +208,7 @@ export const completeTaskInternal = internalMutation({
     }
     await ctx.db.patch(task._id, {
       status: "done",
-      workflowStatus: "INPG",        // masuk antrean review supervisor
+      workflowStatus: args.hasil === "janji_bayar" ? "CLSD" : "INPG", // janji bayar langsung CLSD
       hasil: args.hasil,
       promiseDate: args.hasil === "janji_bayar" ? args.promiseDate : undefined,
       payMethod: args.hasil === "lunas" || args.hasil === "cicil" ? args.payMethod : undefined,
@@ -476,8 +433,8 @@ export const getTaskDetail = query({
 
 // ===== SUPERVISOR: TUTUP / SETUJUI (INPG → CLSD) =====
 export const supervisorCloseTask = mutation({
-  args: { taskId: v.id("piutang_tasks"), reviewNote: v.optional(v.string()) },
-  handler: async (ctx, { taskId, reviewNote }) => {
+  args: { taskId: v.id("piutang_tasks"), reviewNote: v.optional(v.string()), tetap: v.optional(v.boolean()) },
+  handler: async (ctx, { taskId, reviewNote, tetap }) => {
     const userId = await getAuthUserId(ctx);
     if (userId === null) throw new Error("Belum login.");
     const me = await ctx.db.get(userId);
@@ -488,6 +445,8 @@ export const supervisorCloseTask = mutation({
     const wf = (task as any).workflowStatus as string | undefined;
     if (wf === "CLSD") throw new Error("Sudah CLSD.");
     if (wf !== "INPG") throw new Error("Belum diisi petugas — belum bisa ditutup.");
+
+    if ((task as any).hasil === "no_respon" && !tetap) return { ok: false, noRespon: true };
 
     const now = Date.now();
     await ctx.db.patch(task._id, {
@@ -531,6 +490,7 @@ export const supervisorCloseMany = mutation({
 
     let closed = 0;
     const skipped: string[] = [];
+    let noRespon = 0;
     const now = Date.now();
 
     for (const taskId of ids) {
@@ -539,6 +499,7 @@ export const supervisorCloseMany = mutation({
       const wf = task.workflowStatus as string | undefined;
       if (wf === "CLSD") continue;                  // sudah beres, tidak dihitung
       if (wf !== "INPG") { skipped.push(task.storeName); continue; }
+      if (task.hasil === "no_respon") { noRespon++; continue; }
 
       await ctx.db.patch(task._id, {
         status: "done",
@@ -563,7 +524,7 @@ export const supervisorCloseMany = mutation({
       closed++;
     }
 
-    return { closed, skippedCount: skipped.length, skipped };
+    return { noRespon, closed, skippedCount: skipped.length, skipped };
   },
 });
 
@@ -755,32 +716,18 @@ export const getPiutangPreview = query({
     const name = (storeName || "").trim();
     if (!name) return { found: false, storeName: name };
 
-    const all = (await ctx.db.query("piutang_tasks")
-      .withIndex("by_storeName", (q) => q.eq("storeName", name))
-      .collect()) as any[];
-    let cand = all.filter((t: any) => t.status === "pending");
-    if (area) cand = cand.filter((t: any) => t.area === area);
-
-    cand.sort((a: any, b: any) =>
-      (b.day || "").localeCompare(a.day || "") ||
-      (b.usia ?? 0) - (a.usia ?? 0) ||
-      (b.piutang ?? 0) - (a.piutang ?? 0));
-
-    const t = cand[0] ?? all.find((x: any) => (x.doneAt ?? 0) > 0) ?? all[0];
-    if (!t) return { found: false, storeName: name };
+    // Sumber: snapshot "Piutang Semua Area" (faktur yang lunas sudah tidak ada di sana).
+    const kunci = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    const rows = area
+      ? await ctx.db.query("piutang_all").withIndex("by_area", (q) => q.eq("area", area as any)).collect()
+      : await ctx.db.query("piutang_all").collect();
+    const milik = rows.filter((r) => kunci(r.storeName) === kunci(name) && (r.piutang ?? 0) > 0);
+    if (!milik.length) return { found: false, storeName: name };
     return {
-      found: true,
-      storeName: t.storeName,
-      area: t.area,
-      piutang: t.piutang ?? 0,
-      usia: t.usia ?? null,
-      total: t.total ?? 0,
-      cicil: t.cicil ?? 0,
-      retur: t.retur ?? 0,
-      tanggal: t.tanggal,
-      day: t.day,
-      sudahDifollowUp: t.status === "done",
-      workflowStatus: t.workflowStatus ?? null,
+      found: true, storeName: name, area: milik[0].area,
+      piutang: milik.reduce((n, r) => n + (r.piutang ?? 0), 0),
+      usia: Math.max(...milik.map((r) => r.usia ?? 0)),
+      faktur: milik.map((r) => ({ faktur: r.faktur ?? "-", tanggal: r.tanggal ?? "", piutang: r.piutang ?? 0, usia: r.usia ?? null })),
     };
   },
 });
@@ -978,5 +925,22 @@ export const collectionAssessmentDays = query({
       results.push({ day, total: rows.length, didugaLunas: disappeared, open: rows.filter((r: any) => r.status !== "done" && r.workflowStatus !== "CLSD").length });
     }
     return results;
+  },
+});
+
+// Ringkasan No Respon hari kerja terakhir (supervisor), termasuk yang CLSD otomatis.
+export const noResponTerakhir = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null || ((await ctx.db.get(userId)) as any)?.role !== "supervisor") return null;
+    const semua = (await ctx.db.query("piutang_tasks").withIndex("by_hasil", (q) => q.eq("hasil", "no_respon")).order("desc").take(500))
+      .filter((t) => t.day < dayKeyWIB() && t.workflowStatus !== "VOID");
+    if (!semua.length) return null;
+    const day = semua.reduce((m, t) => (t.day > m ? t.day : m), "");
+    return {
+      day,
+      items: semua.filter((t) => t.day === day).map((t) => ({ id: t._id, area: t.area, toko: t.storeName, faktur: t.faktur ?? "", piutang: t.piutang ?? 0 })),
+    };
   },
 });

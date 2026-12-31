@@ -7,6 +7,7 @@ import Svg, { Defs, LinearGradient, Path, Stop } from "react-native-svg";
 import { api } from "../../convex/_generated/api";
 import { TOP_PAD } from "../lib/layout";
 import { useTheme } from "../lib/themeContext";
+import TitikStatus from "./TitikStatus";
 import AppIcon from "./AppIcon";
 import { Text } from "./AppText";
 import BrandMark from "./BrandMark";
@@ -67,7 +68,7 @@ export default function GlobalHeader({ title, subtitle, children, desktop, aksi,
         {!beranda && <Text style={[s.sub, { color: W.redup }]} numberOfLines={1}>{subtitle}</Text>}
         {!!viewer?.role && (
           <View style={[s.lencana, { backgroundColor: W.bg, borderColor: W.garis }]}>
-            <View style={[s.titik, { backgroundColor: W.aksen }]} />
+            <TitikStatus />
             <Text style={[s.peran, { color: W.teks }]}>{ROLE_LABEL[viewer.role] ?? viewer.role}</Text>
             <Text style={[s.akses, { color: W.aksen, borderColor: W.aksen }]}>{super_ ? "Full Access" : viewer.area ?? "Akses Terbatas"}</Text>
           </View>

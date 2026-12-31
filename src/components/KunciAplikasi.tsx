@@ -1,6 +1,7 @@
 // Layar konfirmasi keamanan setiap aplikasi dibuka lagi setelah ditutup.
 import { useEffect, useState } from "react";
-import { BackHandler, Modal, Platform, StyleSheet, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, BackHandler, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Fingerprint } from "lucide-react-native";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useConvexAuth, useConvexConnectionState, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
@@ -8,7 +9,6 @@ import { biometrikAktif, bukaPerangkat, bukaSesi, sesiTerbuka, verifikasiBiometr
 import { saatSplashSelesai } from "../lib/splashSelesai";
 import { useColors } from "../lib/themeContext";
 import { Text, TextInput } from "./AppText";
-import AppIcon from "./AppIcon";
 import BrandMark from "./BrandMark";
 
 export default function KunciAplikasi() {
@@ -18,11 +18,12 @@ export default function KunciAplikasi() {
   const viewer = useQuery(api.users.viewer) as any;
   const tersambung = useConvexConnectionState().isWebSocketConnected;
   const [terbuka, setTerbuka] = useState(sesiTerbuka);
-  const [bio, setBio] = useState(false);
+  const [bio, setBio] = useState<boolean | null>(null); // null = belum diketahui
+  const [mauSandi, setMauSandi] = useState(false);
   const [sandi, setSandi] = useState("");
   const [galat, setGalat] = useState("");
   const [sibuk, setSibuk] = useState(false);
-  const buka = () => { bukaSesi(); setTerbuka(true); setSandi(""); };
+  const buka = () => { bukaSesi(); setTerbuka(true); setSandi(""); setMauSandi(false); setGalat(""); };
   const kunci = !terbuka && (isLoading || isAuthenticated);
 
   // Belum login saat dibuka → login berikutnya sudah merupakan konfirmasi.
@@ -58,40 +59,68 @@ export default function KunciAplikasi() {
   };
 
   if (!kunci) return null;
-  const isi = (
-    <View style={[s.layar, { backgroundColor: C.bg }]}>
-      <View style={[s.kartu, { backgroundColor: C.card, borderColor: C.border }]}>
-        <BrandMark size={72} />
-        <Text style={[s.judul, { color: C.ink }]}>Konfirmasi keamanan</Text>
-        <Text style={{ color: C.inkMuted, textAlign: "center" }}>{viewer?.name ? `Halo ${viewer.name}. ` : ""}Buka kunci untuk melanjutkan.</Text>
-        {!tersambung && !viewer && Platform.OS !== "web" && <>
-          <Text style={{ color: C.inkMuted, textAlign: "center", fontSize: 12 }}>Tanpa sinyal. Buka dengan sidik jari, wajah, atau PIN HP.</Text>
-          <TouchableOpacity accessibilityRole="button" onPress={async () => { if (await bukaPerangkat()) buka(); else setGalat("Gagal. Pastikan HP sudah memakai kunci layar."); }} style={[s.tombol, { backgroundColor: C.primary }]}>
-            <Text style={{ color: C.onPrimary, fontWeight: "800" }}>Buka dengan kunci HP</Text>
-          </TouchableOpacity>
-        </>}
-        {bio && <TouchableOpacity accessibilityRole="button" onPress={() => pakaiBio(viewer._id)} style={[s.tombol, { backgroundColor: C.primary }]}>
-          <AppIcon name="key" size={16} color={C.onPrimary} />
-          <Text style={{ color: C.onPrimary, fontWeight: "800" }}>Pakai sidik jari / wajah</Text>
-        </TouchableOpacity>}
-        <TextInput value={sandi} onChangeText={setSandi} onSubmitEditing={pakaiSandi} secureTextEntry placeholder="Password akun" placeholderTextColor={C.inkFaint}
-          style={[s.isian, { borderColor: C.border, color: C.ink }]} />
-        {!!galat && <Text style={{ color: C.status.danger.fg, fontSize: 12 }}>{galat}</Text>}
-        <TouchableOpacity accessibilityRole="button" onPress={pakaiSandi} style={[s.tombol, { borderWidth: 1, borderColor: C.primary }]}>
-          <Text style={{ color: C.primary, fontWeight: "800" }}>{sibuk ? "Memeriksa…" : "Buka dengan password"}</Text>
-        </TouchableOpacity>
-        <Text onPress={async () => { await signOut(); buka(); }} style={{ color: C.inkMuted, padding: 8 }}>Keluar dari akun</Text>
-      </View>
+  // Hanya satu cara membuka yang tampil pada satu waktu.
+  const luring = !tersambung && !viewer && Platform.OS !== "web";
+  const layar = luring ? "luring" : !viewer || bio === null ? "muat" : bio && !mauSandi ? "bio" : "sandi";
+  const tautan = (teks: string, tekan: () => void, warna: string) => (
+    <TouchableOpacity accessibilityRole="button" onPress={tekan} style={s.tautan}>
+      <Text style={{ color: warna, fontWeight: "700" }}>{teks}</Text>
+    </TouchableOpacity>
+  );
+  const tombolBulat = (label: string, tekan: () => void) => (
+    <View style={{ alignItems: "center", gap: 10 }}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={label} onPress={tekan} style={[s.bulat, { backgroundColor: C.primaryTint }]}>
+        <Fingerprint size={52} color={C.primary} />
+      </TouchableOpacity>
+      <Text style={{ color: C.ink, fontWeight: "700", textAlign: "center" }}>{label}</Text>
     </View>
   );
+  const isi = (
+    <KeyboardAvoidingView behavior="padding" style={[s.layar, { backgroundColor: C.bg }]}>
+      <ScrollView style={{ alignSelf: "stretch" }} contentContainerStyle={s.badan} keyboardShouldPersistTaps="handled">
+        <View style={s.kepala}>
+          <BrandMark size={84} />
+          <Text style={[s.judul, { color: C.ink }]}>{viewer?.name ? `Halo, ${viewer.name}` : "PMD Ecosystem"}</Text>
+          <Text style={{ color: C.inkMuted, textAlign: "center" }}>Buka kunci untuk melanjutkan</Text>
+        </View>
+
+        <View style={s.aksi}>
+          {layar === "muat" && <ActivityIndicator color={C.primary} size="large" />}
+          {layar === "luring" && <>
+            <Text style={{ color: C.inkMuted, textAlign: "center" }}>Tanpa sinyal. Gunakan sidik jari, wajah, atau PIN HP.</Text>
+            {tombolBulat("Buka dengan kunci HP", async () => { if (await bukaPerangkat()) buka(); else setGalat("Gagal. Pastikan HP sudah memakai kunci layar."); })}
+          </>}
+          {layar === "bio" && tombolBulat("Ketuk untuk memakai sidik jari / wajah", () => pakaiBio(viewer._id))}
+          {layar === "sandi" && <>
+            <TextInput value={sandi} onChangeText={setSandi} onSubmitEditing={pakaiSandi} secureTextEntry placeholder="Password akun" placeholderTextColor={C.inkFaint}
+              style={[s.isian, { borderColor: C.border, color: C.ink, backgroundColor: C.card }]} />
+            <TouchableOpacity accessibilityRole="button" onPress={pakaiSandi} style={[s.tombol, { backgroundColor: C.primary }, (!sandi || sibuk) && { opacity: 0.5 }]}>
+              <Text style={{ color: C.onPrimary, fontWeight: "800" }}>{sibuk ? "Memeriksa…" : "Buka"}</Text>
+            </TouchableOpacity>
+          </>}
+          {!!galat && <Text style={{ color: C.status.danger.fg, fontSize: 13, textAlign: "center" }}>{galat}</Text>}
+        </View>
+
+        <View style={{ alignItems: "center" }}>
+          {layar === "bio" && tautan("Pakai password", () => { setGalat(""); setMauSandi(true); }, C.primary)}
+          {layar === "sandi" && bio && tautan("Pakai sidik jari / wajah", () => { setGalat(""); setMauSandi(false); pakaiBio(viewer._id); }, C.primary)}
+          {tautan("Keluar dari akun", async () => { await signOut(); buka(); }, C.inkMuted)}
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
   // Web: Modal menahan fokus keyboard agar layar di belakang tidak bisa dipakai.
-  return Platform.OS === "web" ? <Modal visible transparent>{isi}</Modal> : <View style={[StyleSheet.absoluteFill, { zIndex: 900, elevation: 900 }]}>{isi}</View>;
+  return Platform.OS === "web" ? <Modal visible transparent>{isi}</Modal> : <View style={[StyleSheet.absoluteFill, { zIndex: 900, elevation: 900, backgroundColor: C.bg }]}>{isi}</View>;
 }
 
 const s = StyleSheet.create({
-  layar: { flex: 1, alignItems: "center", justifyContent: "center", padding: 20 },
-  kartu: { width: "100%", maxWidth: 360, borderWidth: 1, borderRadius: 24, padding: 22, gap: 12, alignItems: "center" },
-  judul: { fontSize: 19, fontWeight: "800" },
-  tombol: { alignSelf: "stretch", minHeight: 48, borderRadius: 14, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center" },
-  isian: { alignSelf: "stretch", minHeight: 48, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14 },
+  layar: { flex: 1, alignItems: "center" },
+  badan: { flexGrow: 1, justifyContent: "center", width: "100%", maxWidth: 360, alignSelf: "center", padding: 28, gap: 32 },
+  kepala: { alignItems: "center", gap: 8 },
+  judul: { fontSize: 21, fontWeight: "800", textAlign: "center" },
+  aksi: { alignItems: "stretch", gap: 14 },
+  bulat: { width: 104, height: 104, borderRadius: 52, alignItems: "center", justifyContent: "center" },
+  tombol: { minHeight: 50, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  isian: { minHeight: 50, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, fontSize: 16 },
+  tautan: { minHeight: 44, justifyContent: "center", paddingHorizontal: 16 },
 });

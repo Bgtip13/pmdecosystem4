@@ -12,7 +12,7 @@ export async function akses(ctx: any): Promise<{ semuaArea: boolean; area: strin
   if (userId === null) return null;
   const me: any = await ctx.db.get(userId);
   const role = me?.role;
-  if (role === "supervisor" || isOwnerLike(role)) return { semuaArea: true, area: "" };
+  if (role === "supervisor" || role === "ppic" || isOwnerLike(role)) return { semuaArea: true, area: "" };
   if (role === "field" || role === "telemarketing") {
     const area = String(me?.area ?? "").toUpperCase();
     return area ? { semuaArea: false, area } : null;

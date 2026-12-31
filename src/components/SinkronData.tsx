@@ -22,6 +22,9 @@ export default function SinkronData() {
   const viewer = useQuery(api.users.viewer) as any;
   const status = useQuery(api.sinkron.status) as any;
   const [hasil, setHasil] = useState<Record<string, Hasil>>({});
+  const riwayat = useQuery(api.sinkronLog.riwayat) as any;
+  const catat = useMutation(api.sinkronLog.catat);
+  const [buka, setBuka] = useState("");
 
   const piutang = useAction(api.piutang.manualSync);
   const orderan = useMutation(api.orderFollowups.sinkronOrderan);
@@ -45,7 +48,7 @@ export default function SinkronData() {
     { key: "piutang", icon: "clipboard", label: "Piutang AR Follow-Up", desc: "Tugas penagihan hari ini",
       buttons: [{ label: "Sinkron", run: async () => {
         const r: any = await piutang();
-        return `${r?.inserted ?? 0} tugas masuk, ${r?.deleted ?? 0} tugas lama diganti.`;
+        return `${r?.total ?? 0} faktur usia 8+ hari masuk daftar AR Follow-Up.`;
       } }] },
     { key: "orderan", icon: "checkDone", label: "Follow-up Orderan", desc: "Dari kunjungan sales hari kerja sebelumnya. Tekan setiap hari kerja.",
       buttons: [{ label: "Sinkron", run: async () => {
@@ -80,8 +83,11 @@ export default function SinkronData() {
     try {
       const text = await t.run();
       setHasil((h) => ({ ...h, [key]: { text } }));
+      await catat({ jenis: key, pesan: `${t.label}: ${text}`, gagal: false }).catch(() => {});
     } catch (e) {
-      setHasil((h) => ({ ...h, [key]: { text: toFriendlyError(e), err: true } }));
+      const text = toFriendlyError(e);
+      setHasil((h) => ({ ...h, [key]: { text, err: true } }));
+      await catat({ jenis: key, pesan: `${t.label}: ${text}`, gagal: true }).catch(() => {});
     }
   };
 
@@ -90,6 +96,7 @@ export default function SinkronData() {
       {daftar.map((d) => {
         const h = hasil[d.key] ?? {};
         const st = status?.[d.key];
+        const log: any[] = riwayat?.[d.key] ?? [];
         return (
           <View key={d.key} style={s.card}>
             <View style={s.head}>
@@ -109,7 +116,24 @@ export default function SinkronData() {
                 </TouchableOpacity>
               ))}
             </View>
-            {h.text ? <Text style={[s.result, h.err && s.err]}>{h.text}</Text> : null}
+            {/* Hasil terakhir tetap tampil walau menu ditutup */}
+            {log[0] ? (
+              <View style={{ gap: 2 }}>
+                <Text style={[s.result, log[0].gagal && s.err]}>{log[0].pesan}</Text>
+                <Text style={s.desc}>{waktu(log[0].at)} • {log[0].oleh}</Text>
+              </View>
+            ) : h.text ? <Text style={[s.result, h.err && s.err]}>{h.text}</Text> : null}
+            {log.length > 1 ? (
+              <TouchableOpacity accessibilityRole="button" onPress={() => setBuka(buka === d.key ? "" : d.key)}>
+                <Text style={[s.desc, { color: C.primary, fontWeight: "800" }]}>Riwayat ({log.length - 1}) {buka === d.key ? "▴" : "▾"}</Text>
+              </TouchableOpacity>
+            ) : null}
+            {buka === d.key ? log.slice(1).map((x, n) => (
+              <View key={n} style={{ borderTopWidth: 1, borderColor: C.border, paddingTop: 6 }}>
+                <Text style={s.desc}>{waktu(x.at)} • {x.oleh}</Text>
+                <Text style={[s.result, x.gagal && s.err]}>{x.pesan}</Text>
+              </View>
+            )) : null}
           </View>
         );
       })}

@@ -50,4 +50,7 @@ crons.daily("notif riwayat 17.00", { hourUTC: 10, minuteUTC: 0 }, internal.remin
 
 crons.daily("ringkas aktivitas 00.05 WIB", { hourUTC: 17, minuteUTC: 5 }, internal.activity.ringkasHarian);
 
+// AR Follow-Up 00.05 WIB: CLSD otomatis isian kemarin. Daftar baru terisi setelah sinkron manual.
+crons.daily("susun AR follow-up", { hourUTC: 17, minuteUTC: 5 }, internal.piutangHarian.susun);
+
 export default crons;

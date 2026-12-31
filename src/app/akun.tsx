@@ -1,3 +1,4 @@
+import { APP_VERSION } from "../lib/versi";
 import GlobalHeader from "../components/GlobalHeader";
 import IOSSpinner from "../components/IOSSpinner";
 import { useState } from "react";
@@ -35,7 +36,6 @@ const SHADOW = {
 };
 
 // Versi aplikasi: otomatis ikut app.json saat update dipublikasikan
-const APP_VERSION = Constants.expoConfig?.version ?? "4.3.0";
 
 // Versi native yang terpasang di HP ini (tidak berubah oleh OTA).
 // Hanya tampil kalau berbeda dengan versi bundle — penanda update belum masuk.

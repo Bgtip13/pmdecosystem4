@@ -32,14 +32,7 @@ const fmtDateTime = (ms?: number | null) =>
     ? tglJam(ms)
     : "-";
 
-// Konfirmasi yang jalan di HP (Alert) dan di web (window.confirm — Alert tidak
-// melakukan apa-apa di peramban).
 function confirmAsync(title: string, message: string, yesLabel: string): Promise<boolean> {
-  if (Platform.OS === "web") {
-    const ok = typeof window !== "undefined" ? window.confirm(`${title}\n\n${message}`) : false;
-    void yesLabel;
-    return Promise.resolve(ok);
-  }
   return new Promise((resolve) => {
     Alert.alert(title, message, [
       { text: "Batal", style: "cancel", onPress: () => resolve(false) },

@@ -64,7 +64,7 @@ export default function TitikStatus() {
     : ["#16A34A", "Online"];
 
   return (
-    <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Status: ${arti}`} hitSlop={14} onPress={() => { ukur(); if (Platform.OS === "web") window.alert(arti); else Alert.alert("Status koneksi", arti); }}>
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Status: ${arti}`} hitSlop={14} onPress={() => { ukur(); Alert.alert("Status koneksi", arti); }}>
       <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: warna }} />
     </TouchableOpacity>
   );

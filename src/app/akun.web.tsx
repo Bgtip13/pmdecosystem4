@@ -1,3 +1,4 @@
+import { APP_VERSION } from "../lib/versi";
 import IOSSpinner from "../components/IOSSpinner";
 import { useState } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, Image, Alert } from "react-native";
@@ -16,7 +17,6 @@ import AppIcon from "../components/AppIcon";
 import { toFriendlyError } from "../lib/msg";
 import { A } from "../components/desktop/tokens";
 
-const APP_VERSION = Constants.expoConfig?.version ?? "4.3.0";
 const NATIVE_VERSION = Constants.nativeAppVersion ?? null;
 
 const roleLabel: any = { owner: "Owner", field: "Sales Lapangan", telemarketing: "Telemarketing", supervisor: "Supervisor", ppic: "PPIC", hr: "HR", akunting: "Akunting" };

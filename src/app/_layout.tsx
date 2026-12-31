@@ -10,6 +10,7 @@ import { useEffect } from "react";
 import { initNotifications, setNotificationTapHandler } from "../lib/notif";
 import WebFrame from "../components/WebFrame";
 import LaunchSplash from "../components/LaunchSplash";
+import AppAlertHost from "../components/AppAlert";
 import ModeOffline from "../components/ModeOffline";
 import PenjagaSesi from "../components/PenjagaSesi";
 import KunciAplikasi from "../components/KunciAplikasi";
@@ -106,6 +107,7 @@ export default function RootLayout() {
 
           {/* Kunjungan tetap bisa disimpan tanpa sinyal (APK) */}
           <ModeOffline />
+          <AppAlertHost />
 
           {/* Konfirmasi keamanan setelah aplikasi ditutup */}
           <KunciAplikasi />

@@ -1,7 +1,7 @@
 import GlobalHeader from "../components/GlobalHeader";
 import IOSSpinner from "../components/IOSSpinner";
 import { useState } from "react";
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Alert, Platform, Linking } from "react-native";
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Alert, Linking } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery, useMutation } from "convex/react";
 import { ConvexError } from "convex/values";
@@ -15,13 +15,7 @@ import { useColors, useStyles } from "../lib/themeContext";
 import type { Colors } from "../lib/colors";
 const { radius: R } = theme;
 
-// Alert.alert tidak melakukan apa-apa di peramban, jadi web memakai window.alert.
 function beritahu(title: string, message: string, onOk?: () => void) {
-  if (Platform.OS === "web") {
-    window.alert(`${title}\n\n${message}`);
-    onOk?.();
-    return;
-  }
   Alert.alert(title, message, onOk ? [{ text: "OK", onPress: onOk }] : undefined);
 }
 

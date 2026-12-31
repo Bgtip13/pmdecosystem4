@@ -1,3 +1,4 @@
+import { Alert } from "react-native";
 import { tgl, tglHari } from "../../convex/lib/tgl";
 import { isCsvBlocked, CSV_BLOCKED_MSG } from "../lib/downloadCsv";
 import IOSSpinner from "../components/IOSSpinner";
@@ -63,7 +64,7 @@ const shiftMonth = (mk: string, n: number) => {
 };
 
 function downloadCsv(fileName: string, header: string[], rows: any[][]) {
-  if (isCsvBlocked()) { window.alert(CSV_BLOCKED_MSG); return false; }
+  if (isCsvBlocked()) { Alert.alert("Tidak bisa mengunduh", CSV_BLOCKED_MSG); return false; }
   if (Platform.OS !== "web" || typeof document === "undefined") return false;
   const cell = (v: any) => {
     const s = String(v ?? "").replace(/\r?\n/g, " ").trim();

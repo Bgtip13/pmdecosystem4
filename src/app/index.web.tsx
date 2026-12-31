@@ -1,3 +1,4 @@
+import { APP_VERSION } from "../lib/versi";
 import { useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Platform, ScrollView, useWindowDimensions } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
@@ -201,7 +202,7 @@ function Login() {
           <Text style={styles.formHint}>
             Lupa password? Hubungi supervisor atau admin untuk reset akun.
           </Text>
-          <Text style={styles.formFoot}>PMD Ecosystem Versi 4.3.0 • Akses terbatas</Text>
+          <Text style={styles.formFoot}>PMD Ecosystem Versi {APP_VERSION} • Akses terbatas</Text>
         </ScrollView>
       </View>
     </View>

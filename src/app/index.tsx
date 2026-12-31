@@ -1,3 +1,4 @@
+import { APP_VERSION } from "../lib/versi";
 import { useEffect, useState } from "react";
 import { View, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from "react-native";
 import { Text, TextInput } from "../components/AppText";
@@ -114,7 +115,7 @@ function Login() {
           <Text style={styles.hint}>Gunakan ID & password yang diberikan oleh admin.</Text>
         </View>
 
-        <Text style={styles.footer}>© 2026 PMD Ecosystem • Versi 4.3.0</Text>
+        <Text style={styles.footer}>© 2026 PMD Ecosystem • Versi {APP_VERSION}</Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );

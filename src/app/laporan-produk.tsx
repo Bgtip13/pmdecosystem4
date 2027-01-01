@@ -1,3 +1,4 @@
+import DiHeader from "../components/DiHeader";
 import GlobalHeader from "../components/GlobalHeader";
 import { tglJam } from "../../convex/lib/tgl";
 import IOSSpinner from "../components/IOSSpinner";
@@ -266,7 +267,7 @@ export default function LaporanProduk() {
         {/* ===== Langkah 1: cari toko ===== */}
         {mode === "toko" && !toko && (
           <>
-            <View style={styles.searchBox}>
+            <DiHeader judul="Produk per Toko" aktif={!!q} bersihkan={() => setQ("")}><View style={styles.searchBox}>
               <AppIcon name="search" size={18} color={C.inkMuted} />
               <TextInput
                 style={styles.searchInput}
@@ -281,7 +282,7 @@ export default function LaporanProduk() {
                   <AppIcon name="closeCircle" size={18} color={C.inkFaint} />
                 </TouchableOpacity>
               )}
-            </View>
+            </View></DiHeader>
 
             {dq.trim().length < 2 ? (
               <Text style={styles.hint}>Ketik minimal 2 huruf nama toko untuk memulai.</Text>

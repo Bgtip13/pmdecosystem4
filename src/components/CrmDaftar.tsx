@@ -1,8 +1,11 @@
+import { useDaftarAksi } from "./aksiHeader";
+import { useIngat } from "../lib/useIngat";
+import HariLibur from "./HariLibur";
 import PilihToko from "./PilihToko";
 import Pilih from "./Pilih";
 // Satu tampilan untuk Cek order, Lost Order, Revisi (barang Mix), dan Reminder (barang pending).
 import { useMutation, useQuery } from "convex/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, Fragment } from "react";
 import { BackHandler, TouchableOpacity, View, Platform, useWindowDimensions } from "react-native";
 import { api } from "../../convex/_generated/api";
 import { ALASAN, hariIniWIB } from "../../convex/lib/orderSupply";
@@ -24,25 +27,26 @@ export default function CrmDaftar({ mode, bisaIsi, isSuper, gulirKe }: { mode: M
   const simpanAlasan = useMutation(api.orderCrm.simpanAlasan);
   const hapusBarang = useMutation(api.orderCrm.hapusBarang);
   const hitungUlang = useMutation(api.orderCrm.hitungUlang);
+  const tunda = useMutation(api.orderCrm.tunda);
   const aturOrder = useMutation(api.orderCrm.aturOrder);
   const { width } = useWindowDimensions();
   const lebar = Platform.OS === "web" && width >= 1100;
-  const [az, setAz] = useState(false);
+  const [az, setAz] = useIngat(`${mode}.az`, false);
   const [tandai, setTandai] = useState<string[]>([]);
   const [atur, setAtur] = useState("");
   const [catatan, setCatatan] = useState("");
-  const [perToko, setPerToko] = useState(false);
-  const [sudah, setSudah] = useState(false);
+  const [perToko, setPerToko] = useIngat(`${mode}.perToko`, false);
+  const [sudah, setSudah] = useIngat(`${mode}.sudah`, false);
   const [sibuk, setSibuk] = useState(false);
-  const [cari, setCari] = useState("");
-  const [tanggal, setTanggal] = useState(mode === "cek" ? hariIniWIB() : "");
-  const [area, setArea] = useState("");
-  const [brand, setBrand] = useState("");
-  const [kategori, setKategori] = useState("");
-  const [status, setStatus] = useState("");
+  const [cari, setCari] = useIngat(`${mode}.cari`, "");
+  const [tanggal, setTanggal] = useIngat(`${mode}.tanggal`, mode === "cek" ? hariIniWIB() : "");
+  const [area, setArea] = useIngat(`${mode}.area`, "");
+  const [brand, setBrand] = useIngat(`${mode}.brand`, "");
+  const [kategori, setKategori] = useIngat(`${mode}.kategori`, "");
+  const [status, setStatus] = useIngat(`${mode}.status`, "");
   const [menu, setMenu] = useState("");
-  const [buka, setBuka] = useState("");
-  const [bukaOrder, setBukaOrder] = useState("");
+  const [buka, setBuka] = useIngat(`${mode}.buka`, "");
+  const [bukaOrder, setBukaOrder] = useIngat(`${mode}.bukaOrder`, "");
   const [saring, setSaring] = useState(false);
   // Alur bertahap: daftar toko → pilih order → rincian barang.
   const atas = useRef<any>(null);
@@ -61,6 +65,17 @@ export default function CrmDaftar({ mode, bisaIsi, isSuper, gulirKe }: { mode: M
   const [yakin, setYakin] = useState("");
   const [isi, setIsi] = useState<Record<string, { alasan: string; catatan: string }>>({});
   const [pesan, setPesan] = useState("");
+  // Di HP tombol cari/filter/sortir ada di header; di web tetap di badan halaman.
+  const web = Platform.OS === "web";
+  const [cariBuka, setCariBuka] = useState(false);
+  const [liburBuka, setLiburBuka] = useState(false);
+  const ulang = () => hitungUlang().then(() => setPesan("Realisasi sedang dihitung ulang.")).catch((e) => setPesan(e.message));
+  useDaftarAksi(mode === "spk" ? "Lost Order" : "CRM Orderan", web ? [] : [
+    { icon: "search", label: "Cari", aktif: cariBuka || !!cari, onPress: () => { if (cariBuka) setCari(""); setCariBuka(!cariBuka); } },
+    { icon: "filter", label: "Filter", aktif: saring, onPress: () => setSaring(!saring) },
+    { icon: "sort", label: "Urut A–Z", aktif: az, onPress: () => setAz(!az) },
+    ...(isSuper && mode === "cek" ? [{ icon: "calendar", label: "Hari libur", onPress: () => setLiburBuka(true) }, { icon: "refresh", label: "Hitung ulang", onPress: ulang }] : []),
+  ]);
   if (!data) return <Text style={{ color: C.inkMuted }}>Memuat…</Text>;
 
   const q = cari.trim().toLowerCase();
@@ -69,7 +84,7 @@ export default function CrmDaftar({ mode, bisaIsi, isSuper, gulirKe }: { mode: M
   // Saat mencari nama toko, semua tanggal ikut dicari.
   const orders = data.filter((o) => (!area || o.area === area)
     && (q && mode !== "reminder" ? o.toko.toLowerCase().includes(q) : !tanggal || o.tanggal === tanggal)
-    && (mode !== "spk" || o.bisa))
+    && (mode !== "spk" || sudah || o.ditunda !== hariIniWIB()))
     .filter((o) => mode === "cek" || !o.batal)
     .map((o) => ({ ...o, tampil: o.items.filter(cocok).sort((x: any, y: any) => (az ? x.barang.localeCompare(y.barang) : x.n - y.n)) })).filter((o) => o.tampil.length);
 
@@ -143,10 +158,11 @@ export default function CrmDaftar({ mode, bisaIsi, isSuper, gulirKe }: { mode: M
       </View>}
       <View style={[{ flexDirection: "row", alignItems: "center", gap: 6 }, lebar && { flexGrow: 1, flexBasis: 260 }]}>
         {bisaIsi && belum(i) > 0 && o.bisa
-          ? <TouchableOpacity onPress={() => setMenu(menu === k ? "" : k)} style={{ flex: 1, minHeight: 44, borderWidth: 1, borderColor: C.border, borderRadius: 12, paddingHorizontal: 12, justifyContent: "center" }}>
-              <Text style={x.alasan ? teks : redup}>{x.alasan || "Pilih alasan"}  ▾</Text>
-            </TouchableOpacity>
-          : <Text style={[redup, { flex: 1 }]}>{i.alasan ? `Alasan: ${i.alasan}` : belum(i) > 0 && !o.bisa ? "Alasan bisa diisi setelah data disinkron" : ""}</Text>}
+          ? <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+              {[...new Set([...cepat, ...(x.alasan ? [x.alasan] : [])])].map((a) => <Fragment key={a}>{chip(a, x.alasan === a, () => { atur({ alasan: a }); setMenu(""); })}</Fragment>)}
+              {chip(menu === k ? "Tutup ▴" : "Lainnya… ▾", false, () => setMenu(menu === k ? "" : k))}
+            </View>
+          : <Text style={[redup, { flex: 1 }]}>{i.alasan ? `Alasan: ${i.alasan}` : belum(i) > 0 && !o.bisa ? "" : ""}</Text>}
         {isSuper && !i.tambahan && <>
           <TouchableOpacity accessibilityLabel="Edit order" onPress={() => setEdit(o._id)} style={{ padding: 10 }}><AppIcon name="edit" size={18} color={C.primary} /></TouchableOpacity>
           <TouchableOpacity accessibilityLabel="Hapus barang" onPress={() => (yakin === k ? hapusBarang({ id: o._id, n: i.n }).then(() => { setIsi({}); setYakin(""); }).catch((e) => setPesan(e.message)) : setYakin(k))} style={{ padding: 10 }}><AppIcon name="trash" size={18} color={C.status.danger.fg} /></TouchableOpacity>
@@ -158,11 +174,24 @@ export default function CrmDaftar({ mode, bisaIsi, isSuper, gulirKe }: { mode: M
     </View>;
   };
 
-  const semua = [...grup.entries()].slice(0, 100);
+  // Lost Order: toko dengan order terlama di atas (kecuali A–Z dipilih).
+  const tertua = (l: any[]) => l.reduce((t: string, o: any) => (o.tanggal < t ? o.tanggal : t), "9999");
+  const semua = [...grup.entries()].sort((a, b) => (mode !== "spk" ? 0 : az ? a[0].localeCompare(b[0]) : tertua(a[1]).localeCompare(tertua(b[1])))).slice(0, 100);
+  const perlu = mode !== "spk" ? [] : (data as any[]).filter((o) => !o.batal && (!area || o.area === area) && (!tanggal || o.tanggal === tanggal)).flatMap((o) => o.items.filter((i: any) => belum(i) > 0 && !i.mix));
+  const terisi = perlu.filter((i: any) => i.alasan).length;
+  const pakai = new Map<string, number>();
+  for (const o of data as any[]) for (const i of o.items) if (i.alasan) pakai.set(i.alasan, (pakai.get(i.alasan) ?? 0) + 1);
+  const cepat = [...ALASAN].sort((a, b) => (pakai.get(b) ?? 0) - (pakai.get(a) ?? 0)).slice(0, 4);
+  const ringkas = (l: any[]) => {
+    const items = l.flatMap((o: any) => o.tampil);
+    const kurang = items.filter((i: any) => belum(i) > 0).length;
+    if (mode !== "spk") return `${l.length} order • ${items.length} barang • ${kurang} kurang`;
+    return `${items.length} barang ${sudah ? "sudah" : "belum"} beralasan • ${rp(items.reduce((s: number, i: any) => s + belum(i) * (i.harga ?? 0), 0))} • sejak ${tgl(tertua(l))}`;
+  };
   const aktif = semua.find(([n]) => n === buka);
   const list: any[] = aktif?.[1] ?? [];
-  const order = mode === "reminder" ? null : list.find((o) => o._id === bukaOrder) ?? (list.length === 1 ? list[0] : null);
-  const tab = !aktif ? 0 : mode !== "reminder" && order ? 2 : 1;
+  const order = mode === "reminder" || mode === "spk" ? null : list.find((o) => o._id === bukaOrder) ?? (list.length === 1 ? list[0] : null);
+  const tab = !aktif ? 0 : mode !== "reminder" && mode !== "spk" && order ? 2 : 1;
   const keDaftar = () => { setBuka(""); setBukaOrder(""); setEdit(""); };
       const rincian = (nama: string, list: any[]) => (<>
       {(mode === "reminder"
@@ -199,6 +228,9 @@ export default function CrmDaftar({ mode, bisaIsi, isSuper, gulirKe }: { mode: M
                 <Text style={redup}>Satu alasan untuk {tandai.filter((k) => k.startsWith(o._id)).length} barang:</Text>
                 {ALASAN.map((a) => chip(a, false, () => { setIsi({ ...isi, ...Object.fromEntries(tandai.filter((k) => k.startsWith(o._id)).map((k) => [k, { alasan: a, catatan: isi[k]?.catatan ?? "" }])) }); setTandai([]); }))}
               </View>}
+              {!!o.belumSinkron && <Text style={[redup, { color: C.primary }]}>Data penjualan belum disinkron, angka bisa berubah.</Text>}
+              {!!o.pending && <Text style={[redup, { fontWeight: "700" }]}>PENDING KIRIM (dihitung sampai H+2)</Text>}
+              {bisaIsi && !o.batal && o.bisaPending && o.tampil.some((i: any) => belum(i) > 0) && <View style={{ flexDirection: "row" }}>{chip(o.pending ? "Batalkan pending" : "Tandai pending", false, () => tunda({ id: o._id, tunda: !o.pending }).catch((e) => setPesan(e.message)))}</View>}
               {bisaIsi && o.bisa && !o.batal && o.tampil.some((i: any) => belum(i) > 0) && <View style={{ flexDirection: "row" }}>{chip("Tandai semua yang belum", false, () => setTandai(o.tampil.filter((i: any) => belum(i) > 0).map((i: any) => `${o._id}#${i.n}`)))}</View>}
               {o.tampil.map((i: any) => barang(o, i))}
             </>
@@ -215,7 +247,7 @@ export default function CrmDaftar({ mode, bisaIsi, isSuper, gulirKe }: { mode: M
       <AppIcon name="chevron" size={18} color={C.inkMuted} />
     </TouchableOpacity>
   );
-  const langkah = mode === "reminder" ? [perToko ? "Toko" : "Produk", "Rincian"] : ["Toko", "Order", "Barang"];
+  const langkah = mode === "reminder" ? [perToko ? "Toko" : "Produk", "Rincian"] : mode === "spk" ? ["Toko", "Barang"] : ["Toko", "Order", "Barang"];
 
   return <View ref={atas} collapsable={false} style={{ gap: 10 }}>
     <View style={{ flexDirection: "row", borderBottomWidth: 1, borderColor: C.border }}>
@@ -227,17 +259,21 @@ export default function CrmDaftar({ mode, bisaIsi, isSuper, gulirKe }: { mode: M
       ))}
     </View>
     {!aktif ? <>
-    <SearchBar value={cari} onChangeText={setCari} placeholder={mode === "reminder" ? "Cari produk atau toko" : "Cari petshop (semua tanggal)"} />
+    {(web || cariBuka || !!cari) && <SearchBar value={cari} onChangeText={setCari} placeholder={mode === "reminder" ? "Cari produk atau toko" : "Cari petshop (semua tanggal)"} />}
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-      <TombolTanggal label="Tanggal order" value={tanggal || hariIniWIB()} onPick={setTanggal} />
+      <TombolTanggal label="Tanggal order" value={tanggal || hariIniWIB()} teks={tanggal ? undefined : "Semua tanggal"} onPick={setTanggal} />
       {chip("Semua", !tanggal, () => setTanggal(""))}
     </View>
     {mode === "reminder" && segmen([["Per produk", !perToko, () => { setPerToko(false); setBuka(""); }], ["Per toko", perToko, () => { setPerToko(true); setBuka(""); }]])}
     {mode === "spk" && segmen([["Perlu alasan", !sudah, () => { setSudah(false); setIsi({}); }], ["Sudah diberi alasan", sudah, () => { setSudah(true); setIsi({}); }]])}
     <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+      {web && <>
       {chip(`Filter${aktifSaring ? ` (${aktifSaring})` : ""} ${saring ? "▴" : "▾"}`, aktifSaring > 0, () => setSaring(!saring))}
       {chip("A–Z", az, () => setAz(!az))}
-      {isSuper && mode === "cek" && chip("Hitung ulang", false, () => hitungUlang().then(() => setPesan("Realisasi sedang dihitung ulang.")).catch((e) => setPesan(e.message)))}
+      {isSuper && mode === "cek" && chip("Hari libur", false, () => setLiburBuka(true))}
+      {isSuper && mode === "cek" && chip("Hitung ulang", false, ulang)}
+      </>}
+      <HariLibur buka={liburBuka} tutup={() => setLiburBuka(false)} />
     </View>
     {saring && <View style={[kartu, { flexDirection: "row", flexWrap: "wrap", gap: 8 }]}>
       {daftarSaring.map(([nama, p]) => (
@@ -246,19 +282,23 @@ export default function CrmDaftar({ mode, bisaIsi, isSuper, gulirKe }: { mode: M
       {aktifSaring > 0 && chip("Reset filter", false, () => daftarSaring.forEach(([, p]) => p.set("")))}
     </View>}
     {mode !== "reminder" && <Text style={redup}>{grup.size} toko • {orders.reduce((s, o) => s + o.tampil.length, 0)} barang</Text>}
+    {mode === "spk" && perlu.length > 0 && <View style={{ gap: 4 }}>
+      <Text style={[teks, { fontWeight: "800" }]}>{terisi} dari {perlu.length} sudah diisi</Text>
+      <View style={{ height: 8, borderRadius: 4, backgroundColor: C.border, overflow: "hidden" }}><View style={{ height: 8, width: `${Math.round((terisi / perlu.length) * 100)}%`, backgroundColor: C.primary }} /></View>
+    </View>}
     {jumlahIsi > 0 && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
       {chip(sibuk ? "Menyimpan…" : `Simpan semua alasan (${jumlahIsi})`, true, simpan)}
       {chip("Batal", false, () => { setIsi({}); setPesan(""); })}
     </View>}
     {!!pesan && <Text style={teks}>{pesan}</Text>}
     {!grup.size && <Text style={redup}>{mode === "spk" && !sudah ? "Tidak ada barang yang perlu alasan." : tanggal && !q ? "Tidak ada order di tanggal ini. Ketuk \"Semua tanggal\"." : "Tidak ada data untuk filter ini."}</Text>}
-    {semua.map(([nama, l]) => baris(nama, nama, mode === "reminder" ? `${l.length} order belum tersupply • sisa ${l.reduce((s, r) => s + r.sisa, 0)}` : `${l.length} order • ${l.reduce((s: number, o: any) => s + o.tampil.length, 0)} barang`, () => { setBuka(nama); setBukaOrder(""); setPesan(""); }))}
+    {semua.map(([nama, l]) => baris(nama, nama, mode === "reminder" ? `${l.length} order belum tersupply • sisa ${l.reduce((s, r) => s + r.sisa, 0)}` : ringkas(l), () => { setBuka(nama); setBukaOrder(""); setPesan(""); }))}
     </> : <>
       {chip(tab === 2 && list.length > 1 ? "‹ Pilih order lain" : "‹ Kembali ke daftar", false, () => (tab === 2 && list.length > 1 ? setBukaOrder("") : keDaftar()))}
       <Text style={[teks, { fontWeight: "800", fontSize: 17 }]}>{aktif[0]}</Text>
       {!!pesan && <Text style={teks}>{pesan}</Text>}
       {mode === "reminder" ? <View style={[kartu, { gap: 8 }]}>{rincian(aktif[0], list)}</View>
-        : order ? <View style={kartu}>{rincian(aktif[0], [order])}</View>
+        : order || mode === "spk" ? <View style={[kartu, { gap: 12 }]}>{rincian(aktif[0], order ? [order] : list)}</View>
         : list.map((o, n) => baris(o._id, `Order ${tgl(o.tanggal)}${list.filter((x) => x.tanggal === o.tanggal).length > 1 ? ` • #${n + 1}` : ""}${o.batal ? " • DIBATALKAN" : ""}`, `${o.tampil.length} barang • belum ${o.tampil.filter((i: any) => belum(i) > 0).length}`, () => setBukaOrder(o._id)))}
       {jumlahIsi > 0 && <TouchableOpacity accessibilityRole="button" onPress={simpan} style={{ minHeight: 50, borderRadius: 14, backgroundColor: C.primary, alignItems: "center", justifyContent: "center" }}>
         <Text style={{ color: C.onPrimary, fontWeight: "800" }}>{sibuk ? "Menyimpan…" : `Simpan alasan (${jumlahIsi})`}</Text>

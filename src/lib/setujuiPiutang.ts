@@ -23,8 +23,8 @@ export function useSetujuiPiutangMassal() {
   return async (args: any) => {
     const r: any = await tutup(args);
     if (r?.noRespon) {
-      const t = `${r.noRespon} data tidak disetujui massal. ${PESAN}`;
-      Alert.alert("Peringatan", t);
+      const nama = (r.tokoNoRespon ?? []).map((t: string) => `• ${t}`).join("\n");
+      Alert.alert("Ada piutang No Respon", `${r.noRespon} data tidak ikut disetujui:\n\n${nama}`);
     }
     return r;
   };

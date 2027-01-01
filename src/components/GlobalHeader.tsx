@@ -2,11 +2,12 @@
 import { useQuery } from "convex/react";
 import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
-import { Platform, StyleSheet, TouchableOpacity, useWindowDimensions, View } from "react-native";
+import { Alert, Platform, StyleSheet, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import Svg, { Defs, LinearGradient, Path, Stop } from "react-native-svg";
 import { api } from "../../convex/_generated/api";
 import { TOP_PAD } from "../lib/layout";
 import { useTheme } from "../lib/themeContext";
+import { useAksiHalaman } from "./aksiHeader";
 import TitikStatus from "./TitikStatus";
 import AppIcon from "./AppIcon";
 import { Text } from "./AppText";
@@ -29,7 +30,22 @@ export default function GlobalHeader({ title, subtitle, children, desktop, aksi,
   const router = useRouter();
   const W = usePalet();
   const viewer = useQuery(api.users.viewer) as any;
+  const tambahan = useAksiHalaman(title);
   if (Platform.OS === "web" && width >= 900 && desktop !== undefined) return <>{desktop}</>;
+  // Halaman kerja: satu baris (judul + ikon aksi). Ketuk judul untuk melihat keterangannya.
+  if (!beranda) return (
+    <View style={[s.wadah, { backgroundColor: W.bg }]}>
+      <View style={[s.baris, { marginBottom: 0, minHeight: 40 }]}>
+        <TouchableOpacity style={{ flex: 1, minWidth: 0 }} disabled={typeof subtitle !== "string"} onPress={() => Alert.alert(title ?? "", String(subtitle))}>
+          <Text style={[s.judul, { color: W.teks, fontSize: 18 }]} numberOfLines={1}>{title}</Text>
+        </TouchableOpacity>
+        <TitikStatus />
+        {tambahan.map((a) => <TombolHeader key={a.label} icon={a.icon} label={a.label} aktif={a.aktif} onPress={a.onPress} />)}
+        {aksi}
+      </View>
+      {children}
+    </View>
+  );
   const sekarang = new Date();
   const jam = new Date(sekarang.getTime() + 7 * 3600000).getUTCHours();
   const sapa = jam < 11 ? "Pagi" : jam < 15 ? "Siang" : jam < 18 ? "Sore" : "Malam";
@@ -95,10 +111,10 @@ const s = StyleSheet.create({
 });
 
 // Tombol ringkas untuk slot `aksi` di header.
-export function TombolHeader({ icon, label, onPress, disabled }: { icon: any; label: string; onPress: () => void; disabled?: boolean }) {
+export function TombolHeader({ icon, label, onPress, disabled, aktif }: { icon: any; label: string; onPress: () => void; disabled?: boolean; aktif?: boolean }) {
   const W = usePalet();
   return (
-    <TouchableOpacity accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={[s.tombol, { backgroundColor: W.tombol }, disabled && { opacity: 0.5 }]}>
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} onLongPress={() => Alert.alert(label)} style={[s.tombol, { backgroundColor: W.tombol }, aktif && { borderWidth: 2, borderColor: W.aksen }, disabled && { opacity: 0.5 }]}>
       <AppIcon name={icon} size={18} color={W.aksen} />
     </TouchableOpacity>
   );

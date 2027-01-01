@@ -1,3 +1,4 @@
+import { useIngat } from "../lib/useIngat";
 import { useEffect } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import PilihBanyak from "./PilihBanyak";
@@ -75,8 +76,8 @@ export default function CrmOrder({ gulirKe }: { gulirKe?: (node: any) => void })
   const simpan = useMutation(api.orderCrm.simpan);
   const viewer = useQuery(api.users.viewer) as any;
   const isSuper = viewer?.role === "supervisor";
-  const bisaIsi = isSuper; // telemarketing hanya melihat di CRM Orderan
-  const [pilihTab, setTab] = useState<"ringkas" | "cek" | "pending" | "reminder" | "revisi" | "laporan" | "input">("cek");
+  const bisaIsi = isSuper || viewer?.role === "telemarketing";
+  const [pilihTab, setTab] = useIngat<"ringkas" | "cek" | "pending" | "reminder" | "revisi" | "laporan" | "input">("crm.tab", "cek");
   const tab = pilihTab === "input" && !isSuper ? "cek" : pilihTab;
   const [pesan, setPesan] = useState("");
   const [tanggal, setTanggal] = useState(tanggalAwal);
@@ -151,14 +152,14 @@ export default function CrmOrder({ gulirKe }: { gulirKe?: (node: any) => void })
   const hapusBaris = (n: number) => { setBaris((a) => a.filter((_, i) => i !== n)); setVarian(null); };
   return (
     <View style={[s.wrap, lebar && { maxWidth: 1200 }]}>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4, padding: 4, borderRadius: 16, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, borderRadius: 16, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface }} contentContainerStyle={{ flexGrow: 1, gap: 4, padding: 4 }}>
         {([["ringkas", "Ringkasan"], ["cek", "Cek order"], ["reminder", "Pending"], ...(isSuper ? [["revisi", "Revisi"], ["laporan", "Laporan"], ["input", "Input"]] : [])] as const).map(([k, label]) => (
           <TouchableOpacity key={k} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} onPress={() => setTab(k as any)}
-            style={{ flexGrow: 1, flexBasis: lebar ? 0 : "30%", minHeight: 42, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: tab === k ? C.primary : "transparent" }}>
+            style={{ flexGrow: 1, paddingHorizontal: 16, minHeight: 42, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: tab === k ? C.primary : "transparent" }}>
             <Text style={{ fontSize: 12.5, fontWeight: "800", color: tab === k ? C.onPrimary : C.inkMuted }}>{label}</Text>
           </TouchableOpacity>
         ))}
-      </View>
+      </ScrollView>
       {!!info && <Text style={teks}>{info}</Text>}
 
       {tab === "input" && <View style={[kotak, lebar && { flexDirection: "row", alignItems: "flex-start", gap: 20 }]}>

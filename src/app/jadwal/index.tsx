@@ -177,6 +177,7 @@ export default function JadwalList() {
   const [area, setArea] = useState<string>(AREA_ALL);
   const [statusFilter, setStatusFilter] = useState<Filter>("ALL");
   const [calOpen, setCalOpen] = useState(false);
+  const [rinci, setRinci] = useState(false);
 
   // ← penyambungan nama toko ↔ master toko (Kelola Toko)
   const [onlyMissing, setOnlyMissing] = useState(false);
@@ -467,51 +468,28 @@ export default function JadwalList() {
         ) : null}
       </View>
         }
-        aksi={isSuper ? <TombolHeader icon="download" label="Unduh laporan jadwal" onPress={() => router.push("/jadwal/laporan" as any)} /> : null}
+        aksi={<>
+          {canAdd ? <TombolHeader icon="calendar" label="Susun Jadwal" onPress={() => router.push("/jadwal/susun" as any)} /> : null}
+          {canAdd ? <TombolHeader icon="plus" label="Toko luar jadwal" onPress={() => router.push("/jadwal/luar" as any)} /> : null}
+          {isSuper ? <TombolHeader icon="download" label="Unduh laporan jadwal" onPress={() => router.push("/jadwal/laporan" as any)} /> : null}
+        </>}
       >
-        {/* ===== Pemilih tanggal: panah ‹ › + ketuk untuk kalender ===== */}
-        <View style={styles.dateRow}>
-          <TouchableOpacity style={styles.arrowBtn} onPress={() => shiftDay(-1)}>
-            <Text style={styles.arrowBtnText}>‹</Text>
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <TouchableOpacity accessibilityLabel="Hari sebelumnya" style={{ paddingHorizontal: 18, paddingVertical: 4 }} onPress={() => shiftDay(-1)}><Text style={styles.arrowBtnText}>‹</Text></TouchableOpacity>
+          <TouchableOpacity style={{ flex: 1, alignItems: "center", paddingVertical: 6 }} onPress={() => setCalOpen(true)}>
+            <Text style={styles.dateBtnText}>{dk === todayKeyWIB() ? "Hari ini · " : ""}{fmtShort(dk)} ▾</Text>
           </TouchableOpacity>
-
-          <TouchableOpacity style={styles.dateBtn} onPress={() => setCalOpen(true)} activeOpacity={0.85}>
-            <AppIcon name="calendar" size={16} color={C.primary} style={{ marginRight: 8 }} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.dateBtnText}>{fmtShort(dk)}</Text>
-              <Text style={styles.dateBtnSub}>
-                {dk === todayKeyWIB() ? "Hari ini" : fmtTanggal(dk)}
-              </Text>
-            </View>
-            <Text style={styles.dateBtnHint}>Ubah</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.arrowBtn} onPress={() => shiftDay(1)}>
-            <Text style={styles.arrowBtnText}>›</Text>
-          </TouchableOpacity>
+          <TouchableOpacity accessibilityLabel="Hari berikutnya" style={{ paddingHorizontal: 18, paddingVertical: 4 }} onPress={() => shiftDay(1)}><Text style={styles.arrowBtnText}>›</Text></TouchableOpacity>
         </View>
-
-        {/* ===== Aksi: susun jadwal sendiri · tambah toko di luar jadwal (dua jalur terpisah) ===== */}
-        {canAdd ? (
-          <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
-            <TouchableOpacity
-              style={[styles.addBtn, { flex: 1, marginTop: 0, backgroundColor: C.primary, borderColor: C.primary }]}
-              onPress={() => router.push("/jadwal/susun" as any)}
-              activeOpacity={0.85}
-            >
-              <AppIcon name="calendar" size={15} color={C.onPrimary} style={{ marginRight: 6 }} />
-              <Text style={[styles.addBtnText, { color: C.onPrimary }]}>Susun Jadwal</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.addBtn, { flex: 1, marginTop: 0 }]} onPress={() => router.push("/jadwal/luar" as any)} activeOpacity={0.85}>
-              <AppIcon name="plus" size={15} color={C.status.danger.fg} style={{ marginRight: 6 }} />
-              <Text style={styles.addBtnText}>Toko luar jadwal</Text>
-            </TouchableOpacity>
-          </View>
-        ) : null}
       </GlobalHeader>
 
       {/* Ringkasan: angka, progres, dan target minimal dalam satu kartu */}
-      <View style={{ marginHorizontal: 16, marginTop: 12, padding: 14, gap: 10, borderRadius: 18, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface }}>
+      <View style={{ marginHorizontal: 16, marginTop: 12, padding: 10, gap: 8, borderRadius: 18, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface }}>
+        <TouchableOpacity style={{ flexDirection: "row", alignItems: "center", gap: 10 }} onPress={() => setRinci(!rinci)}>
+          <View style={[styles.progressTrack, { flex: 1 }]}><View style={[styles.progressFill, { width: (`${persen}%`) as any }]} /></View>
+          <Text style={{ fontSize: 12, fontWeight: "800", color: C.ink }}>{done}/{total} selesai {rinci ? "▴" : "▾"}</Text>
+        </TouchableOpacity>
+        {rinci ? <>
         <View style={{ flexDirection: "row" }}>
           {([["Total", total, C.ink], ["Selesai", done, C.status.success.fg], ["Berjalan", ongoing, C.status.warning.fg], ["Belum", planned, C.status.info.fg]] as const).map(([label, n, warna], i) => (
             <View key={label} style={{ flex: 1, alignItems: "center", borderLeftWidth: i ? 1 : 0, borderColor: C.border }}>
@@ -520,14 +498,12 @@ export default function JadwalList() {
             </View>
           ))}
         </View>
-        <View style={styles.progressTrack}>
-          <View style={[styles.progressFill, { width: (`${persen}%`) as any }]} />
-        </View>
         <Text style={{ fontSize: 12, textAlign: "center", color: total > 0 && kurang > 0 ? C.status.warning.fg : C.inkMuted }}>
           {total === 0 ? `Belum ada toko terjadwal. Minimal ${minHari} toko/hari.`
             : kurang > 0 ? `Kurang ${kurang} toko dari minimal ${minHari} per hari.`
             : `Sudah memenuhi minimal ${minHari} toko per hari.`}
         </Text>
+        </> : null}
       </View>
 
       {/* ← Pengajuan perubahan jadwal */}

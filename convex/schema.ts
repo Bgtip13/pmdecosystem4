@@ -740,7 +740,9 @@ export default defineSchema({
     rows: v.array(v.object({ tanggal: v.string(), barang: v.string(), qty: v.number(), rp: v.number() })),
   }).index("by_toko_bulan", ["tokoKey", "bulan"]).index("by_bulan_gen", ["bulan", "gen"]),
   order_belajar: defineTable({ frasa: v.string(), barang: v.string(), n: v.number() }).index("by_frasa", ["frasa", "barang"]),
+  hari_libur: defineTable({ tanggal: v.string() }).index("by_tanggal", ["tanggal"]),
   order_crm: defineTable({
+    pending: v.optional(v.boolean()), ditunda: v.optional(v.string()),
     riwayat: v.optional(v.array(v.object({ oleh: v.string(), at: v.number(), ubah: v.string() }))),
     tokoKey: v.string(), toko: v.string(), area: v.string(), tanggal: v.string(), pesan: v.string(),
     items: v.array(v.object({ tambahan: v.optional(v.boolean()), ket: v.optional(v.string()), barang: v.string(), qty: v.number(), qtyAwal: v.optional(v.number()), harga: v.optional(v.number()), estimasi: v.optional(v.boolean()), ada: v.optional(v.number()), raw: v.optional(v.string()), mix: v.optional(v.boolean()),

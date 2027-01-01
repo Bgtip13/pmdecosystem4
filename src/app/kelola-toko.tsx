@@ -1,3 +1,4 @@
+import DiHeader from "../components/DiHeader";
 import Pilih from "../components/Pilih";
 import GlobalHeader, { LencanaArea, TombolHeader } from "../components/GlobalHeader";
 import { tglJam } from "../../convex/lib/tgl";
@@ -359,7 +360,7 @@ export default function KelolaToko() {
         ) : null}
 
         {/* ← BARU: kotak cari dengan tombol bersihkan */}
-        <View style={styles.searchBox}>
+        <DiHeader judul="Kelola Toko" aktif={!!q} bersihkan={() => setQ("")}><View style={styles.searchBox}>
           <TextInput
             style={styles.searchInput}
             placeholder="Cari nama / alamat / no HP..."
@@ -373,7 +374,7 @@ export default function KelolaToko() {
               <Text style={styles.clearText}>✕</Text>
             </TouchableOpacity>
           ) : null}
-        </View>
+        </View></DiHeader>
 
         <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
           {showAreaChips

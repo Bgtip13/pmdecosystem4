@@ -1,3 +1,4 @@
+import DiHeader from "../components/DiHeader";
 import Pilih from "../components/Pilih";
 import GlobalHeader from "../components/GlobalHeader";
 import { useState } from "react";
@@ -38,10 +39,10 @@ export default function PiutangSemua() {
       <GlobalHeader title="Piutang Semua Area" subtitle={<>{summary?.hasData ? `Sinkron ${fmtSynced(summary.syncedAt)}` : "Belum ada data — sinkronkan di menu Sinkronisasi Data"}</>}
       />
 
-      <View style={st.filters}>
+      <DiHeader judul="Piutang Semua Area" icon="filter" label="Filter area" aktif={area !== "ALL"} bersihkan={() => setArea("ALL" as any)}><View style={st.filters}>
         <Pilih label="Area" value={area} onChange={(v) => setArea(v as any)} options={FILTERS.map((f) => [f, f === "ALL" ? "Semua" : f] as [string, string])} />
-      </View>
-      <View style={st.searchWrap}>
+      </View></DiHeader>
+      <DiHeader judul="Piutang Semua Area" aktif={!!search} bersihkan={() => setSearch("")}><View style={st.searchWrap}>
         <TextInput
           style={st.search}
           placeholder="Cari nama pelanggan…"
@@ -51,7 +52,7 @@ export default function PiutangSemua() {
           autoCapitalize="none"
           autoCorrect={false}
         />
-      </View>
+      </View></DiHeader>
 
       {rows === undefined ? (
         <View style={st.center}><IOSSpinner size="large" color={C.primary} /></View>

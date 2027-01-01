@@ -491,6 +491,7 @@ export const supervisorCloseMany = mutation({
     let closed = 0;
     const skipped: string[] = [];
     let noRespon = 0;
+    const tokoNoRespon: string[] = [];
     const now = Date.now();
 
     for (const taskId of ids) {
@@ -499,7 +500,7 @@ export const supervisorCloseMany = mutation({
       const wf = task.workflowStatus as string | undefined;
       if (wf === "CLSD") continue;                  // sudah beres, tidak dihitung
       if (wf !== "INPG") { skipped.push(task.storeName); continue; }
-      if (task.hasil === "no_respon") { noRespon++; continue; }
+      if (task.hasil === "no_respon") { noRespon++; tokoNoRespon.push(task.storeName); continue; }
 
       await ctx.db.patch(task._id, {
         status: "done",
@@ -524,7 +525,7 @@ export const supervisorCloseMany = mutation({
       closed++;
     }
 
-    return { noRespon, closed, skippedCount: skipped.length, skipped };
+    return { tokoNoRespon: [...new Set(tokoNoRespon)], noRespon, closed, skippedCount: skipped.length, skipped };
   },
 });
 

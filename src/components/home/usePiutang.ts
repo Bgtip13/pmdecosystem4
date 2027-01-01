@@ -48,16 +48,21 @@ export const fmtSynced = (ms?: number | null) =>
     : "belum pernah";
 
 
-// Tanggal nota untuk tampilan: timestamp ISO (UTC) → dd/mm/yyyy WIB; format lain ditampilkan apa adanya.
+// Tanggal nota untuk tampilan: selalu dd-mm-yyyy (timestamp ISO dibaca dalam WIB).
 export const fmtTagihanTgl = (raw?: string | null) => {
   const t = String(raw ?? "").trim();
   if (!t) return "";
+  const p = (n: string | number) => String(n).padStart(2, "0");
   if (/^\d{4}-\d{2}-\d{2}T.*(Z|[+-]\d{2}:?\d{2})$/i.test(t)) {
     const ms = Date.parse(t);
     if (!isNaN(ms)) {
       const w = new Date(ms + 7 * 3600 * 1000);
-      return `${String(w.getUTCDate()).padStart(2, "0")}/${String(w.getUTCMonth() + 1).padStart(2, "0")}/${w.getUTCFullYear()}`;
+      return `${p(w.getUTCDate())}-${p(w.getUTCMonth() + 1)}-${w.getUTCFullYear()}`;
     }
   }
+  const iso = t.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  if (iso) return `${p(iso[3])}-${p(iso[2])}-${iso[1]}`;
+  const dmy = t.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/);
+  if (dmy) return `${p(dmy[1])}-${p(dmy[2])}-${dmy[3]}`;
   return t;
 };

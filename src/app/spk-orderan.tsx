@@ -32,7 +32,7 @@ export default function Screen() {
       </View>
         }
       />
-      <ScrollView ref={gulir} scrollEventThrottle={32} onScroll={(e) => { posisi.current = e.nativeEvent.contentOffset.y; }} contentContainerStyle={{ padding: 16, paddingBottom: 150 + insets.bottom }} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={gulir} scrollEventThrottle={32} onScroll={(e) => { const y = e.nativeEvent.contentOffset.y; posisi.current = y; }} contentContainerStyle={{ padding: 16, paddingBottom: 150 + insets.bottom }} keyboardShouldPersistTaps="handled">
         <CrmDaftar mode="spk" bisaIsi={viewer?.role !== "ppic"} isSuper={false} gulirKe={(node) => node?.measureInWindow((_x: number, y: number) => gulir.current?.scrollTo({ y: Math.max(0, posisi.current + y - 200), animated: false }))} />
       </ScrollView>
       <TabBar active="spk" />

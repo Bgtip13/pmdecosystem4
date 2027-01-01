@@ -1,3 +1,4 @@
+import DiHeader from "../components/DiHeader";
 import GlobalHeader from "../components/GlobalHeader";
 import { tgl } from "../../convex/lib/tgl";
 import IOSSpinner from "../components/IOSSpinner";
@@ -195,8 +196,8 @@ export default function Riwayat() {
       <GlobalHeader title="Riwayat Kunjungan"
       />
 
-      <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4, backgroundColor: C.card }}>
-        <SearchBar value={rq} onChangeText={setRq} placeholder="Cari toko / sales (semua tanggal)" />
+      <DiHeader judul="Riwayat Kunjungan" aktif={!!rq} bersihkan={() => setRq("")}><View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4, backgroundColor: C.card }}>
+        <SearchBar value={rq} onChangeText={setRq} placeholder="Cari toko / sales (semua tanggal)" /></DiHeader>
       </View>
 
       {searching ? (

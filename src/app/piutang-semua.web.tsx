@@ -1,3 +1,4 @@
+import { tgl } from "../../convex/lib/tgl";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useQuery } from "convex/react";
@@ -52,7 +53,7 @@ export default function PiutangSemuaWeb() {
   const exportCsv = () => {
     if (!rows?.length) return;
     downloadCsv(
-      `piutang-semua-area-${new Date().toISOString().slice(0, 10)}.csv`,
+      `piutang-semua-area-${tgl(Date.now())}.csv`,
       ["Pelanggan", "Area", "Tagihan", "Usia terlama (hari)", "Total", "Cicil", "Retur", "Piutang"],
       rows.map((r: any) => [r.storeName, r.area, r.tagihan, r.usiaMax || "", r.total, r.cicil, r.retur, r.piutang]),
     );

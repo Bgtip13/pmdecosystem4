@@ -14,7 +14,7 @@ export const hariKerja = () => {
   return new Date(t + "T00:00:00Z").getUTCDay() === 0 ? geserHari(t, -1) : t;
 };
 
-export default function TombolTanggal({ label, value, onPick }: { label: string; value: string; onPick: (t: string) => void }) {
+export default function TombolTanggal({ label, value, onPick, teks }: { label: string; value: string; teks?: string; onPick: (t: string) => void }) {
   const C: any = useColors();
   const [buka, setBuka] = useState(false);
   return (
@@ -24,7 +24,7 @@ export default function TombolTanggal({ label, value, onPick }: { label: string;
         <AppIcon name="calendar" size={18} color={C.primary} />
         <View style={{ flex: 1 }}>
           <Text style={{ color: C.inkMuted, fontSize: 11 }}>{label}</Text>
-          <Text style={{ color: C.ink, fontWeight: "700" }}>{tgl(value)}</Text>
+          <Text style={{ color: C.ink, fontWeight: "700" }}>{teks ?? tgl(value)}</Text>
         </View>
       </TouchableOpacity>
       <DatePickerModal visible={buka} value={value} minDate="2020-01-01" maxDate={geserHari(hariIniWIB(), 365)} tanpaMinggu

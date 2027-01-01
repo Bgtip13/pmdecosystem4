@@ -1,4 +1,6 @@
-import GlobalHeader from "../components/GlobalHeader";
+import GlobalHeader, { TombolHeader } from "../components/GlobalHeader";
+import DiHeader from "../components/DiHeader";
+import Pilih from "../components/Pilih";
 import IOSSpinner from "../components/IOSSpinner";
 import { useEffect, useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, FlatList, Modal, Alert, ScrollView } from "react-native";
@@ -151,29 +153,17 @@ export default function KelolaAkun() {
   return (
     <View style={styles.screen}>
       <GlobalHeader title="Kelola Akun" subtitle="Kelola akun sales lapangan & telemarketing"
+        aksi={<TombolHeader icon="plus" label="Tambah akun" onPress={() => setShowAdd(true)} />}
       >
-        <View style={styles.headRow}>
-          <View style={{ flex: 1 }}>
-          </View>
-          <TouchableOpacity style={styles.addBtn} onPress={() => setShowAdd(true)}>
-            <AppIcon name="plus" size={15} color="#fff" style={{ marginRight: 4 }} />
-            <Text style={styles.addBtnText}>Tambah</Text>
-          </TouchableOpacity>
-        </View>
+        <DiHeader judul="Kelola Akun" aktif={!!q} bersihkan={() => setQ("")}>
         <View style={styles.searchBox}>
           <TextInput style={styles.searchInput} placeholder="Cari nama / ID..."
             value={q} onChangeText={setQ} autoCapitalize="none" />
         </View>
-        <View style={styles.chipRow}>
-                    {[["ALL", "Semua"], ["owner", "Owner"], ["hr", "HR"], ["akunting", "Akunting"], ["supervisor", "SPV"], ["field", "Field"], ["telemarketing", "Telmark"]].map(([k, lbl]: any) => {
-            const on = role === k;
-            return (
-              <TouchableOpacity key={k} style={[styles.chip, on && styles.chipActive]} onPress={() => setRole(k)}>
-                <Text style={[styles.chipText, on && styles.chipTextActive]}>{lbl}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+        </DiHeader>
+        <DiHeader judul="Kelola Akun" icon="filter" label="Filter role" aktif={role !== "ALL"} bersihkan={() => setRole("ALL")}>
+          <Pilih label="Role" value={role} onChange={(v) => setRole(v as any)} options={[["ALL", "Semua"], ["owner", "Owner"], ["hr", "HR"], ["akunting", "Akunting"], ["supervisor", "SPV"], ["field", "Field"], ["telemarketing", "Telmark"]] as [string, string][]} />
+        </DiHeader>
       </GlobalHeader>
 
       {rows === undefined ? (

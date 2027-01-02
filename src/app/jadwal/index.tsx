@@ -474,12 +474,26 @@ export default function JadwalList() {
           {isSuper ? <TombolHeader icon="download" label="Unduh laporan jadwal" onPress={() => router.push("/jadwal/laporan" as any)} /> : null}
         </>}
       >
-        <View style={{ flexDirection: "row", alignItems: "center" }}>
-          <TouchableOpacity accessibilityLabel="Hari sebelumnya" style={{ paddingHorizontal: 18, paddingVertical: 4 }} onPress={() => shiftDay(-1)}><Text style={styles.arrowBtnText}>‹</Text></TouchableOpacity>
-          <TouchableOpacity style={{ flex: 1, alignItems: "center", paddingVertical: 6 }} onPress={() => setCalOpen(true)}>
-            <Text style={styles.dateBtnText}>{dk === todayKeyWIB() ? "Hari ini · " : ""}{fmtShort(dk)} ▾</Text>
+        {/* ===== Pemilih tanggal: panah ‹ › + ketuk untuk kalender ===== */}
+        <View style={styles.dateRow}>
+          <TouchableOpacity style={styles.arrowBtn} onPress={() => shiftDay(-1)}>
+            <Text style={styles.arrowBtnText}>‹</Text>
           </TouchableOpacity>
-          <TouchableOpacity accessibilityLabel="Hari berikutnya" style={{ paddingHorizontal: 18, paddingVertical: 4 }} onPress={() => shiftDay(1)}><Text style={styles.arrowBtnText}>›</Text></TouchableOpacity>
+
+          <TouchableOpacity style={styles.dateBtn} onPress={() => setCalOpen(true)} activeOpacity={0.85}>
+            <AppIcon name="calendar" size={16} color={C.primary} style={{ marginRight: 8 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.dateBtnText}>{fmtShort(dk)}</Text>
+              <Text style={styles.dateBtnSub}>
+                {dk === todayKeyWIB() ? "Hari ini" : fmtTanggal(dk)}
+              </Text>
+            </View>
+            <Text style={styles.dateBtnHint}>Ubah</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.arrowBtn} onPress={() => shiftDay(1)}>
+            <Text style={styles.arrowBtnText}>›</Text>
+          </TouchableOpacity>
         </View>
       </GlobalHeader>
 

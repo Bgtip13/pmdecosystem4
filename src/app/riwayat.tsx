@@ -196,9 +196,9 @@ export default function Riwayat() {
       <GlobalHeader title="Riwayat Kunjungan"
       />
 
-      <DiHeader judul="Riwayat Kunjungan" aktif={!!rq} bersihkan={() => setRq("")}><View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4, backgroundColor: C.card }}>
-        <SearchBar value={rq} onChangeText={setRq} placeholder="Cari toko / sales (semua tanggal)" />
-      </View></DiHeader>
+      <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4, backgroundColor: C.card }}>
+        <DiHeader judul="Riwayat Kunjungan" aktif={!!rq} bersihkan={() => setRq("")}><SearchBar value={rq} onChangeText={setRq} placeholder="Cari toko / sales (semua tanggal)" /></DiHeader>
+      </View>
 
       {searching ? (
         <View style={styles.searchBanner}>

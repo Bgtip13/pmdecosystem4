@@ -32,20 +32,6 @@ export default function GlobalHeader({ title, subtitle, children, desktop, aksi,
   const viewer = useQuery(api.users.viewer) as any;
   const tambahan = useAksiHalaman(title);
   if (Platform.OS === "web" && width >= 900 && desktop !== undefined) return <>{desktop}</>;
-  // Halaman kerja: satu baris (judul + ikon aksi). Ketuk judul untuk melihat keterangannya.
-  if (!beranda) return (
-    <View style={[s.wadah, { backgroundColor: W.bg }]}>
-      <View style={[s.baris, { marginBottom: 0, minHeight: 40 }]}>
-        <TouchableOpacity style={{ flex: 1, minWidth: 0 }} disabled={typeof subtitle !== "string"} onPress={() => Alert.alert(title ?? "", String(subtitle))}>
-          <Text style={[s.judul, { color: W.teks, fontSize: 18 }]} numberOfLines={1}>{title}</Text>
-        </TouchableOpacity>
-        <TitikStatus />
-        {tambahan.map((a) => <TombolHeader key={a.label} icon={a.icon} label={a.label} aktif={a.aktif} onPress={a.onPress} />)}
-        {aksi}
-      </View>
-      {children}
-    </View>
-  );
   const sekarang = new Date();
   const jam = new Date(sekarang.getTime() + 7 * 3600000).getUTCHours();
   const sapa = jam < 11 ? "Pagi" : jam < 15 ? "Siang" : jam < 18 ? "Sore" : "Malam";
@@ -79,7 +65,10 @@ export default function GlobalHeader({ title, subtitle, children, desktop, aksi,
         </>)}
       </View>
       {beranda && <Text style={[s.sub, { color: W.redup }]}>Selamat {sapa}, {tanggal}</Text>}
-      <Text style={[s.judul, { color: W.teks }]} numberOfLines={1}>{beranda ? `Halo, ${viewer?.name ?? ""} 👋` : title}</Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <Text style={[s.judul, { color: W.teks, flex: 1, minWidth: 0 }]} numberOfLines={1}>{beranda ? `Halo, ${viewer?.name ?? ""} 👋` : title}</Text>
+        {!beranda && tambahan.map((a) => <TombolHeader key={a.label} icon={a.icon} label={a.label} aktif={a.aktif} onPress={a.onPress} />)}
+      </View>
       <View style={s.info}>
         {!beranda && <Text style={[s.sub, { color: W.redup }]} numberOfLines={1}>{subtitle}</Text>}
         {!!viewer?.role && (

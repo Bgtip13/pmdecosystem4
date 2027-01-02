@@ -1720,9 +1720,7 @@ export default function Spk() {
             contentContainerStyle={{ padding: 16, paddingBottom: bulk.pilih ? 200 : 110 }}
             ListHeaderComponent={
               <>
-                <DiHeader judul={secLabel} aktif={!!adminQ} bersihkan={() => setAdminQ("")}>
-                  <SearchBar value={adminQ} onChangeText={(t) => { setAdminQ(t); bulk.reset(); }} placeholder="Cari toko" style={{ marginBottom: 4 }} />
-                </DiHeader>
+                <DiHeader judul={secLabel} aktif={!!adminQ} bersihkan={() => setAdminQ("")}><SearchBar value={adminQ} onChangeText={(t) => { setAdminQ(t); bulk.reset(); }} placeholder="Cari toko" style={{ marginBottom: 4 }} /></DiHeader>
                 {segmen([["all", `Semua (${adminCards})`], ["piutang", `Piutang (${cardPiutang})`], ["order", `Orderan (${cardOrder})`]], adminFilter, (k) => { if (!bulk.pilih) { setAdminFilter(k); bulk.reset(); } }, { marginTop: 4 })}
 
                 {adminCount > 0 ? (
@@ -1755,15 +1753,15 @@ export default function Spk() {
         ) : effSec === "done" ? (
           /* ================= RIWAYAT FOLLOW-UP ================= */
           <>
-            <DiHeader judul={secLabel} aktif={!!dq} bersihkan={() => setDq("")}><View style={styles.searchBox}>
-              <SearchBar value={dq} onChangeText={setDq} placeholder="Cari toko / petugas (semua tanggal)" />
-            </View></DiHeader>
+            <View style={styles.searchBox}>
+              <DiHeader judul={secLabel} aktif={!!dq} bersihkan={() => setDq("")}><SearchBar value={dq} onChangeText={setDq} placeholder="Cari toko / petugas (semua tanggal)" /></DiHeader>
+            </View>
             {fuSearching
               ? searchBanner(dq.trim(), done === undefined || orderDone === undefined ? undefined : histGroups.length, "toko", () => setDq(""))
               : dateNav}
-            <DiHeader judul={secLabel} icon="filter" label="Filter hasil" aktif={fuHasil !== "all"} bersihkan={() => setFuHasil("all" as any)}><View style={{ flexDirection: "row", paddingHorizontal: 16, paddingVertical: 6 }}>
-              <Pilih label="Hasil" value={fuHasil} onChange={(v) => setFuHasil(v as any)} options={(["all", "janji_bayar", "lunas", "cicil", "no_respon", "order", "tidak_order"] as const).map((k) => [k, `${{ all: "Semua", janji_bayar: "Janji bayar", lunas: "Lunas", cicil: "Cicil", no_respon: "No respon", order: "Order", tidak_order: "Tidak order" }[k]} (${fuHasilCount(k)})`] as [string, string])} />
-            </View></DiHeader>
+            <View style={{ flexDirection: "row", paddingHorizontal: 16, paddingVertical: 6 }}>
+              <DiHeader judul={secLabel} icon="filter" label="Filter hasil" aktif={fuHasil !== "all"} bersihkan={() => setFuHasil("all" as any)}><Pilih label="Hasil" value={fuHasil} onChange={(v) => setFuHasil(v as any)} options={(["all", "janji_bayar", "lunas", "cicil", "no_respon", "order", "tidak_order"] as const).map((k) => [k, `${{ all: "Semua", janji_bayar: "Janji bayar", lunas: "Lunas", cicil: "Cicil", no_respon: "No respon", order: "Order", tidak_order: "Tidak order" }[k]} (${fuHasilCount(k)})`] as [string, string])} /></DiHeader>
+            </View>
             <FlatList
               style={{ flex: 1 }}
               data={histGroups}
@@ -1790,16 +1788,16 @@ export default function Spk() {
         ) : (
           /* ================= RIWAYAT KUNJUNGAN ================= */
           <>
-            <DiHeader judul={secLabel} aktif={!!rq} bersihkan={() => setRq("")}><View style={styles.searchBox}>
-              <SearchBar value={rq} onChangeText={setRq} placeholder="Cari toko / sales (semua tanggal)" />
-            </View></DiHeader>
+            <View style={styles.searchBox}>
+              <DiHeader judul={secLabel} aktif={!!rq} bersihkan={() => setRq("")}><SearchBar value={rq} onChangeText={setRq} placeholder="Cari toko / sales (semua tanggal)" /></DiHeader>
+            </View>
             {rvSearching
               ? searchBanner(rq.trim(), hist === undefined ? undefined : rvRows.length, "kunjungan", () => setRq(""))
               : dateNav}
             {canRvFilter && (rvSalesList ?? []).length > 0 ? (
-              <DiHeader judul={secLabel} icon="filter" label="Filter sales" aktif={!!rvSalesId} bersihkan={() => setRvSalesId(undefined)}><View style={{ flexDirection: "row", paddingHorizontal: 16, paddingVertical: 6 }}>
-                <Pilih label="Sales" value={rvSalesId ?? ""} onChange={(v) => setRvSalesId(v || undefined)} options={[["", "Semua sales"], ...(rvSalesList ?? []).map((x: any) => [String(x._id), String(x.name)] as [string, string])]} />
-              </View></DiHeader>
+              <View style={{ flexDirection: "row", paddingHorizontal: 16, paddingVertical: 6 }}>
+                <DiHeader judul={secLabel} icon="filter" label="Filter sales" aktif={!!rvSalesId} bersihkan={() => setRvSalesId(undefined)}><Pilih label="Sales" value={rvSalesId ?? ""} onChange={(v) => setRvSalesId(v || undefined)} options={[["", "Semua sales"], ...(rvSalesList ?? []).map((x: any) => [String(x._id), String(x.name)] as [string, string])]} /></DiHeader>
+              </View>
             ) : null}
             {isSuper && !bulkV.pilih && rvInpg.length > 0 ? (
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingTop: 10 }}>
